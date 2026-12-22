@@ -22,6 +22,7 @@ import { sameTarget } from "../shared/entries"
 import { effectivePermission } from "../shared/permissions"
 import { previewProblem } from "../shared/preview"
 import { askInline, type InlineApprovals } from "./approval"
+import type { ApprovalAsks } from "./approval-asks"
 import type { ConnectorAttachments } from "./attachments"
 import type { ConnectionGateway } from "./connection-gateway"
 import type { ConnectorRegistry } from "./connectors"
@@ -71,6 +72,7 @@ export interface PipelineDeps {
   readonly exclusive: ExclusiveRuns
   readonly pending: PendingCalls
   readonly inlineApprovals: () => InlineApprovals | undefined
+  readonly asks: ApprovalAsks
   readonly newId: () => string
   readonly now: () => number
   readonly log: (message: string) => void
@@ -510,6 +512,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       result = await askInline(
         {
           approvals,
+          asks: deps.asks,
           newId: deps.newId,
           now: deps.now,
           log: deps.log,

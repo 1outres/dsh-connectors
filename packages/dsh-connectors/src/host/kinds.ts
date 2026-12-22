@@ -24,6 +24,7 @@ export interface TargetKindOperations {
 export interface TargetKindRegistry {
   register(kind: TargetKind): TargetKindHandle
   get(kindId: string): TargetKind | undefined
+  list(): readonly TargetKind[]
   targets(): readonly TargetView[]
   disposeAll(): void
 }
@@ -130,6 +131,9 @@ export function createTargetKindRegistry(deps: TargetKindRegistryDeps): TargetKi
     },
     get(kindId) {
       return records.get(kindId)?.kind
+    },
+    list() {
+      return [...records.values()].map((record) => record.kind)
     },
     targets() {
       return [...records.values()].flatMap((record) => [...record.kind.list()])

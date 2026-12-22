@@ -44,3 +44,11 @@ export function packageEntries(directoryName, packageDir) {
 export function entryPointMap(entries) {
   return Object.fromEntries(entries.map((entry) => [entry.output, entry.path]))
 }
+
+export const CLIENT_EXTENSIONS = ["tsx", "ts"]
+
+export function clientEntry(packageDir) {
+  return CLIENT_EXTENSIONS.map((extension) =>
+    join(packageDir, "src", "client", `index.${extension}`),
+  ).find((path) => existsSync(path))
+}

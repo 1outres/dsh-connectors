@@ -170,6 +170,39 @@ describe("inline approvals", () => {
     ])
   })
 
+  it("shows the call's preview to the browser while the user decides", async () => {
+    const shown: unknown[] = []
+    const s = setup({
+      approvals: {
+        async request() {
+          shown.push(s.fixture.runtime.asks.list())
+          return "allowed-once"
+        },
+      },
+    })
+    let changes = 0
+    s.fixture.runtime.asks.subscribe(() => {
+      changes++
+    })
+    await s.add()
+    await s.call("wiki_edit", { account: "ann@acme.test", page: "p" })
+    expect(shown).toEqual([
+      [
+        {
+          id: expect.any(String),
+          toolName: "wiki_edit",
+          args: { account: "ann@acme.test", page: "p" },
+          connector: { en: "Wiki", ja: "ウィキ" },
+          account: "ann@acme.test",
+          title: "Edit p at revision 7?",
+          fields: [],
+        },
+      ],
+    ])
+    expect(s.fixture.runtime.asks.list()).toEqual([])
+    expect(changes).toBe(2)
+  })
+
   it("names the account with its label and email when they differ", async () => {
     const requests: InlineApprovalRequest[] = []
     const connections = fakeConnections({

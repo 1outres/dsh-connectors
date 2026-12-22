@@ -7,6 +7,7 @@ import {
   approvalRefusalText,
 } from "../shared/approval"
 import { previewProblem } from "../shared/preview"
+import type { ApprovalAsks } from "./approval-asks"
 
 export interface InlineApprovalRequest {
   readonly sessionId: string
@@ -22,6 +23,7 @@ export interface InlineApprovals {
 
 export interface InlineAskDeps {
   readonly approvals: InlineApprovals | undefined
+  readonly asks: ApprovalAsks
   readonly newId: () => string
   readonly now: () => number
   readonly log: (message: string) => void
@@ -79,6 +81,15 @@ export async function askInline(
   const reason = approvalReason(request.connectorName.en, request.account, preview.title)
   const displayReason = approvalDisplayReason(request.connectorName, request.account, preview.title)
   let outcome: ApprovalOutcome
+  const closeAsk = deps.asks.open({
+    toolName: request.toolName,
+    args: request.args,
+    connector: request.connectorName,
+    ...(request.account === undefined ? {} : { account: request.account }),
+    title: preview.title,
+    fields: preview.fields.map((field) => ({ label: field.label, value: field.value })),
+    ...(preview.body === undefined ? {} : { body: preview.body }),
+  })
   try {
     outcome = await deps.approvals.request({
       sessionId: request.sessionId,
@@ -93,6 +104,8 @@ export async function askInline(
       `connector-hub: connector approval "${actionId}" asked for ${request.toolName}: ${reason}. The question failed: ${problem}.`,
     )
     throw new Error(`${request.toolName} could not ask the user for approval: ${problem}`)
+  } finally {
+    closeAsk()
   }
   deps.log(
     `connector-hub: connector approval "${actionId}" asked for ${request.toolName} in session ${request.sessionId}: ${reason}. The answer was ${outcome}.`,

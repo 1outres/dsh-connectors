@@ -6,3 +6,5 @@ export function splitHostBuildOptions(
   entryPoints: readonly string[] | Readonly<Record<string, string>>,
   outdir: string,
 ): BuildOptions
+export const CLIENT_EXTERNALS: readonly string[]
+export function clientBuildOptions(entry: string): BuildOptions & { readonly write: false }

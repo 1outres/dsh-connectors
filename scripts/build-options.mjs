@@ -21,3 +21,19 @@ export function hostBuildOptions(entry, outfile) {
 export function splitHostBuildOptions(entryPoints, outdir) {
   return { ...HOST_OPTIONS, entryPoints, outdir, splitting: true, chunkNames: CHUNK_NAMES }
 }
+
+export const CLIENT_EXTERNALS = ["react", "react/jsx-runtime", "react-dom", "@loutres/*"]
+
+export function clientBuildOptions(entry) {
+  return {
+    entryPoints: [entry],
+    bundle: true,
+    external: CLIENT_EXTERNALS,
+    format: "cjs",
+    platform: "browser",
+    target: "es2020",
+    jsx: "automatic",
+    logLevel: "warning",
+    write: false,
+  }
+}

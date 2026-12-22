@@ -1,14 +1,18 @@
 import {
   type AnyConnectorDefinition,
+  type AnyConnectorSource,
   CONTRACT_VERSION,
   type ConnectorCaller,
+  type ConnectorEntry,
   type ConnectorHub,
   type Disposer,
   type TargetKind,
   type TargetRef,
 } from "../contract"
+import type { ResolutionEntry } from "../shared/resolution"
 import type { ConnectionAccountsRuntime } from "./accounts/accounts"
 import type { InlineApprovals } from "./approval"
+import { type ApprovalAsks, createApprovalAsks } from "./approval-asks"
 import { createConnectorAttachments } from "./attachments"
 import { createConnectorRegistry } from "./connectors"
 import { type ConsentStore, createConsentStore } from "./consents"
@@ -27,6 +31,13 @@ import { createReadiness } from "./readiness"
 import type { ConnectorRepository } from "./repository"
 import { createSourceRegistry } from "./sources"
 import { createTargetSurface, type SurfaceDeps } from "./surfaces"
+
+export interface HubInsight {
+  resolve(entry: ConnectorEntry): ResolutionEntry
+  connectors(): readonly AnyConnectorDefinition[]
+  source(sourceId: string): AnyConnectorSource | undefined
+  kinds(): readonly TargetKind[]
+}
 
 export interface ConnectorHubDeps {
   readonly repository: ConnectorRepository
@@ -47,6 +58,8 @@ export interface ConnectorHubRuntime {
   readonly hub: ConnectorHub
   readonly connections: ConnectionAccountsRuntime
   readonly consents: ConsentStore
+  readonly insight: HubInsight
+  readonly asks: ApprovalAsks
   mountHostSurface(
     kindId: string,
     tools: HostToolMount,
@@ -87,6 +100,7 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
   })
   const attachments = createConnectorAttachments({ warn: deps.warn })
   const exclusive = createExclusiveRuns()
+  const asks = createApprovalAsks({ newId: deps.newId })
 
   let pipeline: Pipeline | undefined
   let surfaceDeps: SurfaceDeps | undefined
@@ -176,6 +190,7 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     exclusive,
     pending,
     inlineApprovals,
+    asks,
     newId: deps.newId,
     now: deps.now,
     log: deps.log,
@@ -226,6 +241,13 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     hub,
     connections,
     consents,
+    insight: {
+      resolve: (entry) => definitions.resolve(entry),
+      connectors: () => connectors.list(),
+      source: (sourceId) => sources.get(sourceId),
+      kinds: () => kinds.list(),
+    },
+    asks,
     mountHostSurface(kindId, tools, caller) {
       const dispose = mountHostSurface({
         kindId,

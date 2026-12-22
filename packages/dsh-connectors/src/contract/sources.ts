@@ -19,6 +19,7 @@ export interface ConnectorSource<Input extends ConnectorJson, State extends Conn
   initialState(input: Input): State
   reviseState(previous: State, input: Input): State
   connectorOf(input: Input): string
+  summary?(input: Input): string
   build(input: Input, state: State, catalog: SourceCatalogView): SourceBuild
 }
 

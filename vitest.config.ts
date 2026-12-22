@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
+import { transform } from "esbuild"
 import { configDefaults, defineConfig, type Plugin } from "vitest/config"
 
 const textFiles: Plugin = {
@@ -11,14 +12,34 @@ const textFiles: Plugin = {
   },
 }
 
+const decorators: Plugin = {
+  name: "decorators",
+  enforce: "pre",
+  async transform(code, id) {
+    if (!/\.[cm]?tsx?$/.test(id) || !/^\s*@[A-Za-z_$]/m.test(code)) return undefined
+    const result = await transform(code, {
+      loader: id.endsWith("x") ? "tsx" : "ts",
+      target: "es2022",
+      sourcemap: true,
+    })
+    return { code: result.code, map: result.map }
+  },
+}
+
 export default defineConfig({
-  plugins: [textFiles],
+  plugins: [textFiles, decorators],
   resolve: {
     alias: [
       {
         find: /^@loutres\/dsh-connectors$/,
         replacement: fileURLToPath(
           new URL("./packages/dsh-connectors/src/index.ts", import.meta.url),
+        ),
+      },
+      {
+        find: /^@loutres\/dsh-connectors\/client$/,
+        replacement: fileURLToPath(
+          new URL("./packages/dsh-connectors/src/client/index.tsx", import.meta.url),
         ),
       },
       {

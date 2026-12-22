@@ -1,0 +1,44 @@
+import { useId } from "react"
+import type { Choice } from "./choices"
+import type { DataMarks } from "./marks"
+
+export interface SegmentedProps<Value extends string> {
+  readonly value: Value
+  readonly choices: readonly Choice<Value>[]
+  onChange(value: Value): void
+  readonly label: string
+  readonly disabled?: boolean
+  readonly marks?: DataMarks
+}
+
+export function Segmented<Value extends string>(props: SegmentedProps<Value>) {
+  const { value, choices, onChange, label, disabled, marks } = props
+  const name = useId()
+  return (
+    <fieldset className="dshc-ui-segmented" aria-label={label} disabled={disabled} {...marks}>
+      {choices.map((choice) => {
+        const checked = choice.value === value
+        return (
+          <label
+            key={choice.value}
+            className="dshc-ui-segment"
+            title={choice.title}
+            data-checked={checked ? "" : undefined}
+            data-disabled={choice.disabled === true ? "" : undefined}
+          >
+            <input
+              type="radio"
+              className="dshc-ui-segment-input"
+              name={name}
+              value={choice.value}
+              checked={checked}
+              disabled={choice.disabled}
+              onChange={() => onChange(choice.value)}
+            />
+            {choice.label}
+          </label>
+        )
+      })}
+    </fieldset>
+  )
+}

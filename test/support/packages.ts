@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { parse } from "yaml"
+import { clientEntry } from "../../scripts/build-entries.mjs"
 import {
   BASE_DIRECTORY,
   DEFAULT_DIRECTORY,
@@ -97,6 +98,9 @@ export function expectedExports(root: string, directoryName: string): Record<str
       exports["."] = "./lib/index.js"
     }
     for (const name of baseModuleNames(root)) exports[`./${name}`] = `./lib/${name}.js`
+  }
+  if (clientEntry(join(root, "packages", directoryName)) !== undefined) {
+    exports["./client"] = "./lib/client.js"
   }
   exports["./cordis.patch.yml"] = "./cordis.patch.yml"
   exports["./locale/*.json"] = "./locale/*.json"

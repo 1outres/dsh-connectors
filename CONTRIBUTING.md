@@ -29,6 +29,8 @@ Install a local checkout into DSH with `pnpm link-profile <profile>`: it adds `p
 
 `packages/dsh-connectors/src/index.ts` is the base plugin row. A file under `packages/dsh-connectors/src/modules/<name>.ts` is built to `lib/<name>.js` and exported as `./<name>`; the public modules (`contract`, `service`, `mcp`, `kit`) are published this way.
 
+A package with `src/client/index.tsx` also builds a browser bundle, `lib/client.js`, which registers itself with DSH's module loader under the package name; the manifest exports it as `./client` and declares `dsh.client`. For the base package this is the connector pages in DSH's settings and the public client module `@loutres/dsh-connectors/client` (the target page component and the slot contracts `connectorHub.source.input`, `connectorHub.entry.section`, `connectorHub.account.signIn` and `connectorHub.page.notices`). The browser talks to the Host through the Remote: `src/host/remote/` holds the handlers (owner check and strict input schemas), and `src/remote/services.ts` holds the thin Remote service classes, which take a Cordis `Context` and so live outside `host/`.
+
 A default connector row lives at `packages/dsh-connectors-default/src/<name>/index.ts`, with its icon, locales and README under `packages/dsh-connectors-default/rows/<name>/`. The build writes it to `lib/<name>/index.js`, and the manifest exports it as `./<name>`, `./<name>/icon` and `./<name>/locale/*.json`.
 
 A package imports another package only through its public entry (design rule 15). The build keeps every `@loutres/*` import and every package import external, so neither package is built into the other.

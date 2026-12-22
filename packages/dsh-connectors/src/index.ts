@@ -35,6 +35,10 @@ import type { HostToolMount } from "./host/host-tools"
 import { createConnectorHub } from "./host/hub"
 import { createImageCaller, type ImageServices } from "./host/images"
 import { createWriteQueue } from "./host/queue"
+import { createAccountsHandlers } from "./host/remote/accounts"
+import { createAsksHandlers } from "./host/remote/asks"
+import { createEntriesHandlers } from "./host/remote/entries"
+import { registerRemoteContract, type TypertRegistry } from "./host/remote/registration"
 import { type ConnectorTable, createConnectorRepository } from "./host/repository"
 import type { WorkspaceFileReader } from "./host/workspace-files"
 import { createWorkspaceKind, type WorkspaceTarget } from "./host/workspace-kind"
@@ -46,6 +50,11 @@ import {
   type WorkspaceProcess,
   type WorkspaceShell,
 } from "./host/workspace-write"
+import {
+  HubAccountsRemoteService,
+  HubAsksRemoteService,
+  HubEntriesRemoteService,
+} from "./remote/services"
 
 export const name = "connector-hub"
 
@@ -373,6 +382,18 @@ export async function apply(ctx: Context): Promise<void> {
     )
   })
   host.provide(HUB_SERVICE, runtime.hub)
+
+  host.inject(["typert"], (scoped) => {
+    const { typert } = scoped as unknown as { readonly typert: TypertRegistry }
+    scoped.effect(() => registerRemoteContract(typert), "connector-hub: Remote contract")
+    const remoteCtx = scoped as unknown as Context
+    new HubEntriesRemoteService(
+      remoteCtx,
+      createEntriesHandlers({ hub: runtime.hub, insight: runtime.insight }),
+    )
+    new HubAccountsRemoteService(remoteCtx, createAccountsHandlers(runtime.hub.accounts))
+    new HubAsksRemoteService(remoteCtx, createAsksHandlers(runtime.asks))
+  })
 
   host.effect(() => {
     const off = host.on("domain/changed", (change) => {
