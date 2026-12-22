@@ -28,6 +28,7 @@
     "sh-syntax": "^0.8.7",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "@deepseek-ai/dsh-storage-domain": "0.3.0-rc.4"
   }
 }

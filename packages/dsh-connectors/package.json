@@ -11,6 +11,8 @@
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./contract": "./lib/contract.js",
+    "./service": "./lib/service.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
@@ -42,13 +44,16 @@
     "node": "^24.22.3"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.2.1"
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.4"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.2.1"
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.4"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "~3.20.1"
+    "@deepseek-ai/schemastery": "~3.20.1",
+    "zod": "4.4.3"
   },
   "dsh": {
     "bundle": {

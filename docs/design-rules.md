@@ -45,4 +45,4 @@ How: **G** is a GritQL plugin under `.biome/plugins/`, **I** is a Biome restrict
 
 ## What is not enforced yet
 
-The rules of the connector platform design are added with the code they apply to. Stage 1 checks the layout, package metadata, bundle patches, comments and these general rules.
+The rules of the connector platform design are added with the code they apply to. Stage 1 checks the layout, package metadata, bundle patches, comments and these general rules. Stage 2 checks the connector platform rules in `packages/dsh-connectors/test`; the rules of later stages are not enforced yet.

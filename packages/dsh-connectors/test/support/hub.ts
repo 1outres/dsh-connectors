@@ -1,0 +1,209 @@
+import type {
+  Admission,
+  AdmissionRequest,
+  AnyConnectorDefinition,
+  CapabilityKey,
+  ConnectorEntry,
+  ConnectorScope,
+  ConnectorSettingField,
+  ConnectorTool,
+  EntryValues,
+  EscalationRequest,
+  NewEntry,
+  Permission,
+  SessionClass,
+  SourceHandle,
+  TargetKind,
+  TargetKindHandle,
+  TargetView,
+  ToolPermissionDefault,
+} from "../../src/contract"
+import { defineConnector } from "../../src/contract"
+import { catalogSource } from "../../src/host/catalog-source"
+import type { EntryOverrideRecord, EntryStateRecord } from "../../src/host/domain"
+import { type ConnectorHubRuntime, createConnectorHub } from "../../src/host/hub"
+import {
+  type ConnectorRepository,
+  type ConnectorTable,
+  createConnectorRepository,
+} from "../../src/host/repository"
+
+function table<V>(map: Map<string, V>): ConnectorTable<V> {
+  return {
+    get: (key) => map.get(key),
+    entries: () => map.entries(),
+    put: async (key, value) => {
+      map.set(key, value)
+    },
+    delete: async (key) => map.delete(key),
+  }
+}
+
+export interface HubFixture {
+  readonly runtime: ConnectorHubRuntime
+  readonly hub: ConnectorHubRuntime["hub"]
+  readonly entries: Map<string, ConnectorEntry>
+  readonly states: Map<string, EntryStateRecord>
+  readonly overrides: Map<string, EntryOverrideRecord>
+  close(): Promise<void>
+}
+
+export function hubFixture(
+  options: {
+    readonly newId?: () => string
+    readonly now?: () => number
+    readonly wrapRepository?: (repository: ConnectorRepository) => ConnectorRepository
+  } = {},
+): HubFixture {
+  const entries = new Map<string, ConnectorEntry>()
+  const states = new Map<string, EntryStateRecord>()
+  const overrides = new Map<string, EntryOverrideRecord>()
+  let counter = 0
+  const base = createConnectorRepository({
+    entries: table(entries),
+    states: table(states),
+    overrides: table(overrides),
+  })
+  const runtime = createConnectorHub({
+    repository: options.wrapRepository === undefined ? base : options.wrapRepository(base),
+    newId: options.newId ?? (() => `entry-${++counter}`),
+    now: options.now ?? (() => 1_000),
+  })
+  return {
+    runtime,
+    hub: runtime.hub,
+    entries,
+    states,
+    overrides,
+    close: () => runtime.dispose(),
+  }
+}
+
+export const tool = (
+  name: string,
+  permission: ToolPermissionDefault = { default: "allow" },
+): ConnectorTool => ({
+  name,
+  description: `The ${name} tool.`,
+  inputSchema: { type: "object" },
+  permission,
+  preview: () => ({ title: name, fields: [] }),
+  execute: async () => ({ text: name }),
+})
+
+export function connector(
+  id: string,
+  over: Partial<Parameters<typeof defineConnector>[0]> = {},
+): AnyConnectorDefinition {
+  return defineConnector({
+    id,
+    name: { en: id },
+    description: { en: `The ${id} connector.` },
+    icon: { kind: "builtin", name: "book" },
+    tools: [tool("search")],
+    ...over,
+  })
+}
+
+export const modeField: ConnectorSettingField = {
+  key: "mode",
+  kind: "toggle",
+  label: { en: "Mode" },
+  agent: { note: "Turns the mode on.", change: "free" },
+  default: true,
+}
+
+export const wikiDefinition = (
+  over: Partial<Parameters<typeof defineConnector>[0]> = {},
+): AnyConnectorDefinition =>
+  connector("wiki", {
+    settings: [modeField],
+    tools: [
+      tool("search", { default: "allow", byTargetKind: { bot: "ask" } }),
+      tool("edit", { default: "disallow" }),
+    ],
+    ...over,
+  })
+
+export const emptyValues = (over: Partial<EntryValues> = {}): EntryValues => ({
+  accounts: [],
+  settings: {},
+  permissions: {},
+  ...over,
+})
+
+export function target(id: string, kind = "bot"): TargetView {
+  return { kind, id, title: `${kind} ${id}` }
+}
+
+export interface TargetKindOptions {
+  readonly id: string
+  readonly ownsScope?: boolean
+  readonly targets?: readonly TargetView[]
+  readonly capabilities?: readonly CapabilityKey[]
+  readonly sessionClasses?: readonly SessionClass[]
+  readonly admit?: (request: AdmissionRequest) => Admission
+  readonly escalate?: (request: EscalationRequest) => Permission
+}
+
+export function targetKind(options: TargetKindOptions): TargetKind {
+  const ownsScope = options.ownsScope ?? true
+  return {
+    id: options.id,
+    name: { en: options.id },
+    ownsScope,
+    surface: { kind: "self" },
+    approval: { kind: "inline" },
+    ...(options.sessionClasses === undefined ? {} : { sessionClasses: options.sessionClasses }),
+    list: () => options.targets ?? [],
+    subscribe: () => () => {},
+    capabilities: () => ({
+      keys: options.capabilities ?? [],
+      open: () => {
+        throw new Error("test capabilities do not open")
+      },
+    }),
+    ...(options.admit === undefined ? {} : { admit: options.admit }),
+    ...(options.escalate === undefined ? {} : { escalate: options.escalate }),
+  }
+}
+
+export interface EntrySetup {
+  readonly fixture: HubFixture
+  readonly hub: ConnectorHubRuntime["hub"]
+  readonly kind: TargetKindHandle
+  readonly bot1: TargetView
+  readonly bot2: TargetView
+  readonly wiki: AnyConnectorDefinition
+  readonly catalog: SourceHandle
+}
+
+export function entrySetup(options: Parameters<typeof hubFixture>[0] = {}): EntrySetup {
+  const fixture = hubFixture(options)
+  const wiki = wikiDefinition()
+  const catalog = fixture.hub.registerSource(catalogSource)
+  fixture.hub.registerConnector(wiki)
+  fixture.hub.registerConnector(connector("other"))
+  const bot1 = target("b1")
+  const bot2 = target("b2")
+  const kind = fixture.hub.registerTargetKind(
+    targetKind({ id: "bot", ownsScope: true, targets: [bot1, bot2] }),
+  )
+  return { fixture, hub: fixture.hub, kind, bot1, bot2, wiki, catalog }
+}
+
+export const addCatalogEntry = async (
+  setup: EntrySetup,
+  connectorId: string,
+  scope: ConnectorScope = { kind: "global" },
+  over: Partial<Pick<NewEntry, "base" | "initially">> = {},
+) => {
+  const result = await setup.hub.entries.add({
+    source: { id: "catalog", input: { connector: connectorId } },
+    scope,
+    base: emptyValues(),
+    ...over,
+  })
+  if (!result.ok) throw new Error(JSON.stringify(result.refusal))
+  return result.entry
+}

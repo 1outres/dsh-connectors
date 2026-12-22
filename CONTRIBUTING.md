@@ -22,12 +22,12 @@ Install a local checkout into DSH with `pnpm link-profile <profile>`: it adds `p
 
 ## Packages
 
-| Package                           | Row id                                                                 | What it does                                                                                                                                                                                       |
-| --------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@loutres/dsh-connectors`         | `connector-hub`                                                        | The connector platform. Its row is the plugin at `src/index.ts`. For now the row exports only `name`, an empty `Config` schema and an `apply` that provides nothing; stage 2 designs the contract. |
-| `@loutres/dsh-connectors-default` | `connector-hub` (inserted from the base bundle; no row of its own yet) | The default connectors. For now its patch only inserts the base bundle's `connector-hub` row.                                                                                                      |
+| Package                           | Row id                                                                 | What it does                                                                                                                                                                                                                                                      |
+| --------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@loutres/dsh-connectors`         | `connector-hub`                                                        | The connector platform. Its row is the plugin at `src/index.ts`. The row opens and closes the storage domain `dsh_connectors`, registers the `catalog` source, and provides the Host service `connectorHub` (`@loutres/dsh-connectors/service` has the accessor). |
+| `@loutres/dsh-connectors-default` | `connector-hub` (inserted from the base bundle; no row of its own yet) | The default connectors. For now its patch only inserts the base bundle's `connector-hub` row.                                                                                                                                                                     |
 
-`packages/dsh-connectors/src/index.ts` is the base plugin row. A file under `packages/dsh-connectors/src/modules/<name>.ts` is built to `lib/<name>.js` and exported as `./<name>`; the public modules (`contract`, `mcp`, `kit`) will be published this way.
+`packages/dsh-connectors/src/index.ts` is the base plugin row. A file under `packages/dsh-connectors/src/modules/<name>.ts` is built to `lib/<name>.js` and exported as `./<name>`; the public modules (`contract`, `service`, `mcp`, `kit`) are published this way.
 
 A default connector row lives at `packages/dsh-connectors-default/src/<name>/index.ts`, with its icon, locales and README under `packages/dsh-connectors-default/rows/<name>/`. The build writes it to `lib/<name>/index.js`, and the manifest exports it as `./<name>`, `./<name>/icon` and `./<name>/locale/*.json`.
 
@@ -45,7 +45,7 @@ A plugin that uses the base service:
 
 1. `@loutres/dsh-connectors-default` lists `@loutres/dsh-connectors` in `dependencies`, not in `peerDependencies`: DSH does not install peers, and it loads a row from a bundle only when that bundle lists the row's package in its own `dependencies`. The row imports only its types.
 2. Declare `export const inject = [...]` so the row stays inactive without the services it needs.
-3. Read the service with the typed accessor the base package exports, not with `ctx.get()` directly in every module.
+3. Read the service with the typed `connectorHubOf(ctx)` accessor from `@loutres/dsh-connectors/service`, not with `ctx.get()` directly in every module.
 
 ## Design rules
 

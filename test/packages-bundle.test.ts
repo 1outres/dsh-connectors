@@ -87,11 +87,11 @@ describe("the default package's entries", () => {
 })
 
 describe("the base package's entries", () => {
-  it("include the connector-hub row entry", () => {
+  it("include the connector-hub row entry and the public modules", () => {
     expect(
       packageEntries(BASE_DIRECTORY, join(root, "packages", BASE_DIRECTORY)).map(
         (entry) => entry.output,
       ),
-    ).toEqual(["index"])
+    ).toEqual(["index", "contract", "service"])
   })
 })
