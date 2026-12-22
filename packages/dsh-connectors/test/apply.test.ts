@@ -39,6 +39,9 @@ describe("the connector-hub row", () => {
         if (typeof disposer === "function") disposers.push(disposer as () => unknown)
         return disposer
       },
+      on() {
+        return () => {}
+      },
       provide(serviceName: string, value: unknown) {
         services.set(serviceName, value)
       },

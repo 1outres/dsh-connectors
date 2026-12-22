@@ -1,30 +1,52 @@
 import {
   type AnyConnectorDefinition,
   CONTRACT_VERSION,
+  type ConnectorCaller,
   type ConnectorHub,
   type Disposer,
+  type TargetKind,
+  type TargetRef,
 } from "../contract"
 import type { ConnectionAccountsRuntime } from "./accounts/accounts"
+import type { InlineApprovals } from "./approval"
+import { createConnectorAttachments } from "./attachments"
 import { createConnectorRegistry } from "./connectors"
+import { type ConsentStore, createConsentStore } from "./consents"
 import { createDefinitionResolver } from "./definitions"
 import { createConnectorEntries } from "./entries"
-import { createTargetKindRegistry } from "./kinds"
+import { createExclusiveRuns } from "./exclusive"
+import { type HostToolMount, mountHostSurface } from "./host-tools"
+import { createTargetKindRegistry, type TargetKindOperations } from "./kinds"
+import { createPendingCalls } from "./pending-calls"
+import { createPipeline, type Pipeline } from "./pipeline"
 import { createWriteQueue } from "./queue"
+import { createReadiness } from "./readiness"
 import type { ConnectorRepository } from "./repository"
 import { createSourceRegistry } from "./sources"
+import { createTargetSurface, type SurfaceDeps } from "./surfaces"
 
 export interface ConnectorHubDeps {
   readonly repository: ConnectorRepository
-  readonly newId: () => string
-  readonly now: () => number
   readonly connections: (
     connectors: () => readonly AnyConnectorDefinition[],
   ) => ConnectionAccountsRuntime
+  readonly inlineApprovals?: InlineApprovals | (() => InlineApprovals | undefined)
+  readonly newId: () => string
+  readonly now: () => number
+  readonly later: (ms: number, work: () => void) => () => void
+  readonly log: (message: string) => void
+  readonly warn: (message: string) => void
 }
 
 export interface ConnectorHubRuntime {
   readonly hub: ConnectorHub
   readonly connections: ConnectionAccountsRuntime
+  readonly consents: ConsentStore
+  mountHostSurface(
+    kindId: string,
+    tools: HostToolMount,
+    caller?: (sessionId: string, signal: AbortSignal) => ConnectorCaller | undefined,
+  ): Disposer
   dispose(): Promise<void>
 }
 
@@ -42,15 +64,46 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
   }
   const connectors = createConnectorRegistry({ onChange: notify })
   const connections = deps.connections(() => connectors.list())
+  const gateway = connections.gateway
   const sources = createSourceRegistry({
     repository: deps.repository,
     queue,
     onChange: notify,
   })
+  const consents = createConsentStore({
+    repository: deps.repository,
+    now: deps.now,
+    onChange: notify,
+  })
+  const pending = createPendingCalls({
+    repository: deps.repository,
+    newId: deps.newId,
+    now: deps.now,
+  })
+  const attachments = createConnectorAttachments({ warn: deps.warn })
+  const exclusive = createExclusiveRuns()
+
+  let pipeline: Pipeline | undefined
+  let surfaceDeps: SurfaceDeps | undefined
+  const operations: TargetKindOperations = {
+    surface(_kind: TargetKind, target) {
+      if (surfaceDeps === undefined) throw new Error("connector-hub: the surface is not ready")
+      return createTargetSurface(surfaceDeps, target)
+    },
+    runApproved(kind, run) {
+      if (pipeline === undefined) throw new Error("connector-hub: the execution is not ready")
+      return pipeline.runApproved(kind.id, run)
+    },
+  }
   const kinds = createTargetKindRegistry({
     repository: deps.repository,
     queue,
     onChange: notify,
+    consents,
+    pending,
+    attachments,
+    operations,
+    warn: deps.warn,
   })
   const definitions = createDefinitionResolver({
     sources,
@@ -64,11 +117,69 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     connectors,
     kinds,
     definitions,
+    consents,
+    pending,
+    attachments,
     newId: deps.newId,
     now: deps.now,
     onChange: notify,
     subscribe,
   })
+  const readiness = createReadiness({
+    repository: deps.repository,
+    definitions,
+    connectors,
+    kinds,
+    entries,
+    connections: gateway,
+    consents,
+    attachments,
+    now: deps.now,
+    later: deps.later,
+    warn: deps.warn,
+  })
+  const inlineApprovals =
+    typeof deps.inlineApprovals === "function"
+      ? deps.inlineApprovals
+      : () => deps.inlineApprovals as InlineApprovals | undefined
+  pipeline = createPipeline({
+    repository: deps.repository,
+    definitions,
+    connectors,
+    kinds,
+    entries,
+    connections: gateway,
+    attachments,
+    exclusive,
+    pending,
+    inlineApprovals,
+    newId: deps.newId,
+    now: deps.now,
+    log: deps.log,
+    warn: deps.warn,
+  })
+  surfaceDeps = { kinds, pipeline, subscribe }
+  let scheduledReadiness: (() => void) | undefined
+  const scheduleReadiness = (): void => {
+    if (scheduledReadiness !== undefined) return
+    scheduledReadiness = deps.later(0, () => {
+      scheduledReadiness = undefined
+      readiness.sync()
+    })
+  }
+  const connectionSubscription = gateway.subscribe(notify)
+  const readinessSubscription = subscribe(scheduleReadiness)
+  const readinessView = {
+    readiness(target: TargetRef, entryId: string) {
+      readiness.sync()
+      return readiness.readiness(target, entryId)
+    },
+    retry(target: TargetRef, entryId: string) {
+      readiness.sync()
+      return readiness.retry(target, entryId)
+    },
+    subscribe: readiness.subscribe,
+  }
   const hub: ConnectorHub = {
     contract: CONTRACT_VERSION,
     registerConnector: (definition) => connectors.register(definition),
@@ -80,14 +191,41 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     targets: () => kinds.targets(),
     entries,
     accounts: connections.accounts,
+    readiness: readinessView,
+    consents,
   }
+  const hostMounts = new Set<() => void>()
   return {
     hub,
     connections,
+    consents,
+    mountHostSurface(kindId, tools, caller) {
+      const dispose = mountHostSurface({
+        kindId,
+        kinds,
+        pipeline: pipeline as Pipeline,
+        subscribe,
+        tools,
+        ...(caller === undefined ? {} : { caller }),
+      })
+      hostMounts.add(dispose)
+      return () => {
+        if (!hostMounts.delete(dispose)) return
+        dispose()
+      }
+    },
     async dispose() {
       await queue.idle()
-      await connections.dispose()
+      connectionSubscription()
+      readinessSubscription()
+      scheduledReadiness?.()
+      scheduledReadiness = undefined
+      readiness.dispose()
+      for (const dispose of [...hostMounts]) dispose()
+      hostMounts.clear()
       kinds.disposeAll()
+      await attachments.dispose()
+      await connections.dispose()
       listeners.clear()
     },
   }

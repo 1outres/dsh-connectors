@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest"
 import type { ConnectorEntry, TargetOverride, TargetRef } from "../src/contract"
 import {
   CONNECTORS_DOMAIN,
+  type ConsentRecord,
+  consentRecordSchema,
   type EntryOverrideRecord,
   type EntryStateRecord,
   entryOverrideRecordSchema,
   entryRecordSchema,
   entryStateRecordSchema,
+  type PendingCallRecord,
+  pendingCallRecordSchema,
 } from "../src/host/domain"
 import { type ConnectorTable, createConnectorRepository } from "../src/host/repository"
 import { memoryFacility } from "./support/storage-facility"
@@ -15,6 +19,8 @@ interface ConnectorsDomain {
   table(name: "entries"): ConnectorTable<ConnectorEntry>
   table(name: "entry_states"): ConnectorTable<EntryStateRecord>
   table(name: "overrides"): ConnectorTable<EntryOverrideRecord>
+  table(name: "pending_calls"): ConnectorTable<PendingCallRecord>
+  table(name: "consents"): ConnectorTable<ConsentRecord>
   close(): Promise<void>
 }
 
@@ -41,18 +47,23 @@ const openRepository = async () => {
     entries: domain.table("entries"),
     states: domain.table("entry_states"),
     overrides: domain.table("overrides"),
+    pendingCalls: domain.table("pending_calls"),
+    consents: domain.table("consents"),
   })
   return { facility, domain, repository }
 }
 
 describe("the connectors storage domain", () => {
-  it("is dsh_connectors version 1 with entries, entry states and overrides tables", () => {
+  it("is dsh_connectors version 2 with the entry, pending call and consent tables", () => {
     expect(CONNECTORS_DOMAIN.name).toBe("dsh_connectors")
-    expect(CONNECTORS_DOMAIN.version).toBe(1)
+    expect(CONNECTORS_DOMAIN.version).toBe(2)
+    expect(CONNECTORS_DOMAIN.compatibleVersions).toEqual([1])
     expect(Object.keys(CONNECTORS_DOMAIN.tables).sort()).toEqual([
+      "consents",
       "entries",
       "entry_states",
       "overrides",
+      "pending_calls",
     ])
   })
 
@@ -80,6 +91,38 @@ describe("the connectors storage domain", () => {
         entryId: "e1",
         override: { permissions: { search: { permission: "sometimes" } } },
       }).success,
+    ).toBe(false)
+    expect(
+      pendingCallRecordSchema.safeParse({
+        token: "t1",
+        target: bot,
+        entryId: "e1",
+        toolName: "wiki_search",
+        args: { query: "x" },
+        preview: { title: "Search", fields: [] },
+        waitMs: 1000,
+        ttlMs: 2000,
+        createdAt: 10,
+      }).success,
+    ).toBe(true)
+    expect(
+      pendingCallRecordSchema.safeParse({
+        token: "",
+        target: bot,
+        entryId: "e1",
+        toolName: "wiki_search",
+        args: null,
+        preview: { title: "Search", fields: [] },
+        waitMs: 1000,
+        ttlMs: 2000,
+        createdAt: 10,
+      }).success,
+    ).toBe(false)
+    expect(
+      consentRecordSchema.safeParse({ entryId: "e1", digest: "d1", grantedAt: 10 }).success,
+    ).toBe(true)
+    expect(
+      consentRecordSchema.safeParse({ entryId: "", digest: "d1", grantedAt: 10 }).success,
     ).toBe(false)
   })
 
@@ -146,6 +189,45 @@ describe("the connector repository", () => {
     await domain.close()
   })
 
+  it("stores pending calls and consents and deletes them by entry or target", async () => {
+    const { repository, domain } = await openRepository()
+    const record = {
+      token: "t1",
+      target: bot,
+      entryId: "e1",
+      toolName: "wiki_search",
+      args: { query: "x" },
+      account: "c1",
+      preview: { title: "Search", fields: [] },
+      waitMs: 100,
+      ttlMs: 1000,
+      createdAt: 10,
+    }
+    await repository.putPendingCall(record)
+    await repository.putPendingCall({ ...record, token: "t2", target: workspace })
+    expect(repository.pendingCall("t1")).toEqual(record)
+    await repository.deletePendingCallsOfEntry("e1")
+    expect(repository.pendingCall("t1")).toBeUndefined()
+    expect(repository.pendingCall("t2")).toBeUndefined()
+    await repository.putPendingCall(record)
+    await repository.deletePendingCallsOfTarget(bot)
+    expect(repository.pendingCall("t1")).toBeUndefined()
+    await repository.putPendingCall(record)
+    await repository.deletePendingCall("t1")
+    expect(repository.pendingCall("t1")).toBeUndefined()
+    await repository.putConsent({ entryId: "e1", digest: "d1", grantedAt: 10 })
+    await repository.putConsent({ entryId: "e1", digest: "d2", grantedAt: 11 })
+    await repository.putConsent({ entryId: "e2", digest: "d1", grantedAt: 12 })
+    expect(repository.consent("e1", "d1")?.digest).toBe("d1")
+    await repository.deleteConsent("e1", "d1")
+    expect(repository.consent("e1", "d1")).toBeUndefined()
+    expect(repository.consent("e1", "d2")?.grantedAt).toBe(11)
+    await repository.deleteConsentsOfEntry("e1")
+    expect(repository.consent("e1", "d2")).toBeUndefined()
+    expect(repository.consent("e2", "d1")?.grantedAt).toBe(12)
+    await domain.close()
+  })
+
   it("keeps its records after the domain is closed and opened again", async () => {
     const facility = memoryFacility()
     const first = await facility.open<ConnectorsDomain>(CONNECTORS_DOMAIN)
@@ -153,6 +235,8 @@ describe("the connector repository", () => {
       entries: first.table("entries"),
       states: first.table("entry_states"),
       overrides: first.table("overrides"),
+      pendingCalls: first.table("pending_calls"),
+      consents: first.table("consents"),
     })
     const stored = entry("e1")
     await repository.putEntry(stored)
@@ -164,6 +248,8 @@ describe("the connector repository", () => {
       entries: second.table("entries"),
       states: second.table("entry_states"),
       overrides: second.table("overrides"),
+      pendingCalls: second.table("pending_calls"),
+      consents: second.table("consents"),
     })
     expect(reopened.entry("e1")).toEqual(stored)
     expect(reopened.state("e1")).toEqual({ cursor: 3 })

@@ -10,8 +10,11 @@ import type {
 } from "./entries"
 import type { ConnectorJson, ConnectorText, Disposer } from "./json"
 import type { ConnectionProvider } from "./providers"
+import type { ConnectorConsents, ConnectorReadinessView } from "./readiness"
 import type { AnyConnectorSource, SourceHandle } from "./sources"
+import type { ApprovedRun, TargetSurfaceView } from "./surface"
 import type { TargetKind, TargetRef, TargetView } from "./targets"
+import type { ToolOutcome } from "./tools"
 
 export const CONTRACT_VERSION = "0.1.0"
 
@@ -108,6 +111,8 @@ export interface SourceItem {
 export interface TargetKindHandle {
   changed(): void
   removed(target: TargetRef): Promise<void>
+  surface(target: TargetRef): TargetSurfaceView
+  runApproved(run: ApprovedRun): Promise<ToolOutcome>
   dispose: Disposer
 }
 
@@ -122,4 +127,6 @@ export interface ConnectorHub {
   targets(): readonly TargetView[]
   readonly entries: ConnectorEntries
   readonly accounts: ConnectionAccounts
+  readonly readiness: ConnectorReadinessView
+  readonly consents: ConnectorConsents
 }

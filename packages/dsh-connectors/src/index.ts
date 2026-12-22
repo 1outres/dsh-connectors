@@ -1,7 +1,13 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto"
+import { accessSync, constants, realpathSync, statSync } from "node:fs"
 import type { Context } from "@deepseek-ai/cordis"
 import z from "@deepseek-ai/schemastery"
-import { CONNECTION_CALLBACK_PATH, type ConnectorEntry, HUB_SERVICE } from "./contract"
+import {
+  CONNECTION_CALLBACK_PATH,
+  type ConnectorEntry,
+  type ConnectorText,
+  HUB_SERVICE,
+} from "./contract"
 import { createConnectionAccounts } from "./host/accounts/accounts"
 import type { CredentialFetch } from "./host/accounts/credential-http"
 import {
@@ -12,11 +18,30 @@ import {
 } from "./host/accounts/domain"
 import type { OAuthFetch } from "./host/accounts/oauth"
 import type { CredentialRecords } from "./host/accounts/secret-record"
+import { HostAgentTools } from "./host/agent-tools"
 import { catalogSource } from "./host/catalog-source"
-import { CONNECTORS_DOMAIN, type EntryOverrideRecord, type EntryStateRecord } from "./host/domain"
+import {
+  CONNECTORS_DOMAIN,
+  type ConsentRecord,
+  type EntryOverrideRecord,
+  type EntryStateRecord,
+  type PendingCallRecord,
+} from "./host/domain"
+import type { HostToolMount } from "./host/host-tools"
 import { createConnectorHub } from "./host/hub"
+import { createImageCaller, type ImageServices } from "./host/images"
 import { createWriteQueue } from "./host/queue"
 import { type ConnectorTable, createConnectorRepository } from "./host/repository"
+import type { WorkspaceFileReader } from "./host/workspace-files"
+import { createWorkspaceKind, type WorkspaceTarget } from "./host/workspace-kind"
+import type { HostSubprocess } from "./host/workspace-process"
+import {
+  type ConfinedArgv,
+  createWorkspaceWriting,
+  type SandboxExecutionPolicy,
+  type WorkspaceProcess,
+  type WorkspaceShell,
+} from "./host/workspace-write"
 
 export const name = "connector-hub"
 
@@ -28,6 +53,8 @@ interface ConnectorsDomain {
   table(name: "entries"): ConnectorTable<ConnectorEntry>
   table(name: "entry_states"): ConnectorTable<EntryStateRecord>
   table(name: "overrides"): ConnectorTable<EntryOverrideRecord>
+  table(name: "pending_calls"): ConnectorTable<PendingCallRecord>
+  table(name: "consents"): ConnectorTable<ConsentRecord>
   close(): Promise<void>
 }
 
@@ -59,16 +86,113 @@ interface WebServerServices {
   }
 }
 
-interface HostServices {
+interface AgentLike {
+  readonly id: string
+  readonly session: {
+    readonly header: {
+      readonly origin?: string
+      readonly parentSession?: string
+    }
+  }
+  readonly model: {
+    current(): { readonly provider: string; readonly model: string } | undefined
+  }
+}
+
+interface ApprovalService {
+  request(request: {
+    readonly agent: AgentLike
+    readonly toolName: string
+    readonly reason: string
+    readonly displayReason: ConnectorText
+    readonly signal: AbortSignal
+  }): Promise<"allowed-once" | "rejected" | "cancelled" | "unavailable">
+}
+
+interface AgentsService {
+  list(): readonly AgentLike[]
+  get(id: string): AgentLike | undefined
+}
+
+interface WorkspaceRecord {
+  readonly id: string
+  readonly title: string
+  readonly path: string
+  readonly sessionIds: readonly string[]
+}
+
+interface WorkspaceRegistryService {
+  list(): readonly WorkspaceRecord[]
+}
+
+interface SandboxService {
+  confine(
+    argv: readonly string[],
+    policy: SandboxExecutionPolicy,
+    signal?: AbortSignal,
+  ): Promise<ConfinedArgv>
+}
+
+interface SandboxPolicyService {
+  resolve(request?: { readonly session?: AgentLike["session"] }): SandboxExecutionPolicy
+}
+
+interface SubprocessService extends HostSubprocess {
+  terminalEnvironment(): Promise<{ readonly platform: WorkspaceShell }>
+}
+
+interface ToolsService {
+  include(registry: HostAgentTools["entries"]): () => void
+}
+
+interface HostContext {
   storageDomain: {
     open(spec: typeof CONNECTORS_DOMAIN): Promise<ConnectorsDomain>
     open(spec: typeof CONNECTOR_ACCOUNTS_DOMAIN): Promise<AccountsDomain>
   }
+  effect(setup: () => unknown, label?: string): unknown
+  provide(name: string, value: unknown): void
+  inject(names: readonly string[], callback: (context: HostContext) => void): unknown
+  on(name: "domain/changed", listener: (change: { readonly domain: string }) => void): () => void
+  on(name: "agent/created", listener: (event: { readonly agent: AgentLike }) => void): () => void
+  on(
+    name: "agent/status",
+    listener: (event: { readonly agent: AgentLike; readonly status: string }) => void,
+  ): () => void
+  on(name: "agent/disposed", listener: (event: { readonly agent: AgentLike }) => void): () => void
+  on(name: "agent-preset/selected", listener: (sessionId: string) => void): () => void
+  logger: {
+    info(message: string): void
+    warn(message: string): void
+  }
+}
+
+function canonicalPathOf(path: string): string {
+  try {
+    return realpathSync.native(path)
+  } catch {
+    return path
+  }
+}
+
+function usableWorkdir(path: string): boolean {
+  try {
+    if (!statSync(path).isDirectory()) return false
+    accessSync(path, constants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function hashOf(text: string): string {
+  return createHash("sha256").update(text).digest("hex")
 }
 
 export async function apply(ctx: Context): Promise<void> {
-  const services = ctx as unknown as HostServices
-  const warn = (message: string) => ctx.logger.warn(message)
+  const host = ctx as unknown as HostContext
+  const warn = (message: string) => host.logger.warn(message)
+  const log = (message: string) => host.logger.info(message)
 
   const timers = new Set<ReturnType<typeof setTimeout>>()
   const later = (ms: number, work: () => void) => {
@@ -82,7 +206,7 @@ export async function apply(ctx: Context): Promise<void> {
       timers.delete(timer)
     }
   }
-  ctx.effect(
+  host.effect(
     () => () => {
       for (const timer of timers) clearTimeout(timer)
       timers.clear()
@@ -102,7 +226,7 @@ export async function apply(ctx: Context): Promise<void> {
     modifyRecord: (key, mutate) => credentials().modifyRecord(key, mutate),
     deleteRecord: (key) => credentials().deleteRecord(key),
   }
-  ctx.inject(["credentials"], (credentialsCtx) => {
+  host.inject(["credentials"], (credentialsCtx) => {
     const records = (credentialsCtx as unknown as { credentials: CredentialService }).credentials
     credentialsCtx.effect(() => {
       credentialService = records
@@ -112,20 +236,44 @@ export async function apply(ctx: Context): Promise<void> {
     }, "connector-hub: account credentials")
   })
 
-  const domain = await services.storageDomain.open(CONNECTORS_DOMAIN)
-  const accountsDomain = await services.storageDomain.open(CONNECTOR_ACCOUNTS_DOMAIN)
+  const domain = await host.storageDomain.open(CONNECTORS_DOMAIN)
+  const accountsDomain = await host.storageDomain.open(CONNECTOR_ACCOUNTS_DOMAIN)
   const repository = createConnectorRepository({
     entries: domain.table("entries"),
     states: domain.table("entry_states"),
     overrides: domain.table("overrides"),
+    pendingCalls: domain.table("pending_calls"),
+    consents: domain.table("consents"),
   })
   const oauthFetch: OAuthFetch = (url, init) => fetch(url, init)
   const credentialFetch: CredentialFetch = (url, init) => fetch(url, init)
   const accountsQueue = createWriteQueue()
+  let approvalService: ApprovalService | undefined
+  let agentsService: AgentsService | undefined
+  let fsService: WorkspaceFileReader | undefined
+  let sandbox: SandboxService | undefined
+  let sandboxPolicy: SandboxPolicyService | undefined
+  let subprocessService: SubprocessService | undefined
+  let shell: WorkspaceShell | undefined
+  let imageServices: ImageServices | undefined
+  const workspaceListeners = new Set<() => void>()
+  const workspaceChanged = (): void => {
+    for (const listener of [...workspaceListeners]) listener()
+  }
+  const workspaceSubscribe = (listener: () => void): (() => void) => {
+    workspaceListeners.add(listener)
+    return () => {
+      workspaceListeners.delete(listener)
+    }
+  }
+
   const runtime = createConnectorHub({
     repository,
     newId: () => randomUUID(),
     now: Date.now,
+    later,
+    log,
+    warn,
     connections: (connectors) =>
       createConnectionAccounts({
         queue: accountsQueue,
@@ -146,8 +294,28 @@ export async function apply(ctx: Context): Promise<void> {
         deadline: (ms) => AbortSignal.timeout(ms),
         warn,
       }),
+    inlineApprovals: () => {
+      if (approvalService === undefined || agentsService === undefined) return undefined
+      const approvals = approvalService
+      const agents = agentsService
+      return {
+        async request(request) {
+          const agent = agents.get(request.sessionId)
+          if (agent === undefined) {
+            throw new Error(`the session "${request.sessionId}" is not running`)
+          }
+          return approvals.request({
+            agent,
+            toolName: request.toolName,
+            reason: request.reason,
+            displayReason: request.displayReason,
+            signal: request.signal,
+          })
+        },
+      }
+    },
   })
-  ctx.inject(["credentials"], (credentialsCtx) => {
+  host.inject(["credentials"], (credentialsCtx) => {
     const records = (credentialsCtx as unknown as { credentials: CredentialService }).credentials
     credentialsCtx.effect(() => {
       credentialService = records
@@ -157,7 +325,7 @@ export async function apply(ctx: Context): Promise<void> {
       }
     }, "connector-hub: account credentials")
   })
-  ctx.effect(
+  host.effect(
     () => async () => {
       await runtime.dispose()
       await domain.close()
@@ -166,8 +334,13 @@ export async function apply(ctx: Context): Promise<void> {
     "connector-hub: storage and state",
   )
   const source = runtime.hub.registerSource(catalogSource)
-  ctx.effect(() => () => source.dispose(), "connector-hub: catalog source")
-  ctx.inject(["webServer"], (webCtx) => {
+  host.effect(
+    () => () => {
+      source.dispose()
+    },
+    "connector-hub: catalog source",
+  )
+  host.inject(["webServer"], (webCtx) => {
     const { webServer } = webCtx as unknown as WebServerServices
     webCtx.effect(
       () =>
@@ -179,5 +352,228 @@ export async function apply(ctx: Context): Promise<void> {
       "connector-hub: OAuth callback route",
     )
   })
-  ctx.provide(HUB_SERVICE, runtime.hub)
+  host.provide(HUB_SERVICE, runtime.hub)
+
+  host.effect(() => {
+    const off = host.on("domain/changed", (change) => {
+      if (change.domain === "workspace") workspaceChanged()
+    })
+    return () => {
+      off()
+    }
+  }, "connector-hub: workspace changes")
+
+  host.inject(["approval"], (scoped) => {
+    const service = (scoped as unknown as { readonly approval: ApprovalService }).approval
+    scoped.effect(() => {
+      approvalService = service
+      return () => {
+        if (approvalService === service) approvalService = undefined
+      }
+    }, "connector-hub: approval service")
+  })
+
+  host.inject(["agents"], (scoped) => {
+    const service = (scoped as unknown as { readonly agents: AgentsService }).agents
+    scoped.effect(() => {
+      agentsService = service
+      return () => {
+        if (agentsService === service) agentsService = undefined
+      }
+    }, "connector-hub: agents service")
+  })
+
+  host.inject(["fs"], (scoped) => {
+    const service = (scoped as unknown as { readonly fs: WorkspaceFileReader }).fs
+    scoped.effect(() => {
+      fsService = service
+      workspaceChanged()
+      return () => {
+        if (fsService === service) fsService = undefined
+        workspaceChanged()
+      }
+    }, "connector-hub: host file system")
+  })
+
+  host.inject(["sandbox"], (scoped) => {
+    const service = (scoped as unknown as { readonly sandbox: SandboxService }).sandbox
+    scoped.effect(() => {
+      sandbox = service
+      workspaceChanged()
+      return () => {
+        if (sandbox === service) sandbox = undefined
+        workspaceChanged()
+      }
+    }, "connector-hub: host sandbox")
+  })
+
+  host.inject(["sandboxPolicy"], (scoped) => {
+    const service = (scoped as unknown as { readonly sandboxPolicy: SandboxPolicyService })
+      .sandboxPolicy
+    scoped.effect(() => {
+      sandboxPolicy = service
+      return () => {
+        if (sandboxPolicy === service) sandboxPolicy = undefined
+      }
+    }, "connector-hub: host sandbox policy")
+  })
+
+  host.inject(["subprocess"], (scoped) => {
+    const service = (scoped as unknown as { readonly subprocess: SubprocessService }).subprocess
+    scoped.effect(() => {
+      subprocessService = service
+      workspaceChanged()
+      let live = true
+      void service.terminalEnvironment().then(
+        (environment) => {
+          if (!live) return
+          shell = environment.platform
+          workspaceChanged()
+        },
+        (error: unknown) => {
+          if (live) {
+            host.logger.warn(
+              `connector-hub: could not read the shell of the subprocess service: ${String(error)}`,
+            )
+          }
+        },
+      )
+      return () => {
+        live = false
+        if (subprocessService === service) subprocessService = undefined
+        shell = undefined
+        workspaceChanged()
+      }
+    }, "connector-hub: host subprocess")
+  })
+
+  host.inject(["attachments", "llm"], (scoped) => {
+    const services = scoped as unknown as {
+      readonly attachments: ImageServices["attachments"]
+      readonly llm: ImageServices["llm"]
+    }
+    scoped.effect(() => {
+      imageServices = { attachments: services.attachments, llm: services.llm }
+      return () => {
+        imageServices = undefined
+      }
+    }, "connector-hub: image services")
+  })
+
+  host.inject(["workspaceRegistry", "agents", "tools"], (scoped) => {
+    const services = scoped as unknown as {
+      readonly workspaceRegistry: WorkspaceRegistryService
+      readonly agents: AgentsService
+      readonly tools: ToolsService
+    }
+    const workspaceRegistry = services.workspaceRegistry
+    const agents = services.agents
+    const writing = createWorkspaceWriting({
+      sandbox: () => sandbox,
+      processes: () =>
+        subprocessService === undefined
+          ? undefined
+          : {
+              spawn: (spec) => {
+                if (subprocessService === undefined)
+                  throw new Error("this host has no process service")
+                return subprocessService.spawn(spec) as WorkspaceProcess
+              },
+            },
+      shell: () => shell,
+      policy(sessionId) {
+        if (sandboxPolicy === undefined) {
+          throw new Error("DSH's sandbox policy service is not available")
+        }
+        const agent = agents.get(sessionId)
+        if (agent === undefined) throw new Error(`the session "${sessionId}" is not running`)
+        return sandboxPolicy.resolve({ session: agent.session })
+      },
+      deadline: (ms) => AbortSignal.timeout(ms),
+      canonicalPath: canonicalPathOf,
+      usableWorkdir,
+    })
+    const workspaceOfSession = (sessionId: string): string | undefined =>
+      workspaceRegistry.list().find((workspace) => workspace.sessionIds.includes(sessionId))?.id
+    const targets = (): readonly WorkspaceTarget[] =>
+      workspaceRegistry.list().map((workspace) => ({
+        id: workspace.id,
+        title: workspace.title,
+        path: workspace.path,
+      }))
+    const kind = createWorkspaceKind({
+      targets,
+      workspace: (id) => targets().find((workspace) => workspace.id === id),
+      subscribe: workspaceSubscribe,
+      sessionLink: (sessionId) => {
+        const agent = agents.get(sessionId)
+        if (agent === undefined) return undefined
+        return agent.session.header.origin === "subagent"
+          ? { kind: "subagent", parent: agent.session.header.parentSession }
+          : { kind: "root" }
+      },
+      workspaceOfSession,
+      readonlyFiles: () => fsService,
+      writing,
+      consents: runtime.consents,
+      hash: hashOf,
+      subprocess: () => subprocessService,
+      maxDepth: 32,
+    })
+    const hostTools = new HostAgentTools()
+    scoped.effect(() => {
+      workspaceChanged()
+      const kindHandle = runtime.hub.registerTargetKind(kind)
+      const included = services.tools.include(hostTools.entries)
+      const offs = [
+        scoped.on("agent/created", ({ agent }) => {
+          hostTools.refresh(agent as unknown as Parameters<HostAgentTools["refresh"]>[0])
+        }),
+        scoped.on("agent/status", ({ agent, status }) => {
+          if (status === "running")
+            hostTools.refresh(agent as unknown as Parameters<HostAgentTools["refresh"]>[0])
+        }),
+        scoped.on("agent/disposed", ({ agent }) => {
+          hostTools.forget(agent as unknown as Parameters<HostAgentTools["forget"]>[0])
+        }),
+        scoped.on("agent-preset/selected", (sessionId) => {
+          const agent = agents.get(sessionId)
+          if (agent !== undefined)
+            hostTools.refresh(agent as unknown as Parameters<HostAgentTools["refresh"]>[0])
+        }),
+      ]
+      for (const agent of agents.list())
+        hostTools.refresh(agent as unknown as Parameters<HostAgentTools["refresh"]>[0])
+      const mount: HostToolMount = {
+        register: (definition, available) => hostTools.register(definition, available),
+        refreshAll: () => {
+          hostTools.refreshAll()
+        },
+      }
+      const unmount = runtime.mountHostSurface("workspace", mount, (sessionId, signal) => {
+        const agent = agents.get(sessionId)
+        return createImageCaller(
+          {
+            services: () => imageServices,
+            route: () => {
+              const current = agent?.model.current()
+              return current === undefined
+                ? undefined
+                : { provider: current.provider, model: current.model }
+            },
+            newId: () => `img-${randomUUID().replaceAll("-", "").slice(0, 10)}`,
+          },
+          sessionId,
+          signal,
+        )
+      })
+      return () => {
+        unmount()
+        included()
+        for (const off of offs) off()
+        kindHandle.dispose()
+        workspaceChanged()
+      }
+    }, "connector-hub: workspace target kind and host tools")
+  })
 }

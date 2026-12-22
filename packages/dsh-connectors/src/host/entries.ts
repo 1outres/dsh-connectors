@@ -21,9 +21,12 @@ import {
 import { duplicateTargets, isVisible, sameTarget, visibleEntries } from "../shared/entries"
 import { type ResolutionEntry, type ResolutionKind, resolveTarget } from "../shared/resolution"
 import { checkEntryValues, checkOverride } from "../shared/values"
+import type { ConnectorAttachments } from "./attachments"
 import type { ConnectorRegistry } from "./connectors"
+import type { ConsentStore } from "./consents"
 import type { DefinitionResolver } from "./definitions"
 import type { TargetKindRegistry } from "./kinds"
+import type { PendingCalls } from "./pending-calls"
 import type { WriteQueue } from "./queue"
 import type { ConnectorRepository } from "./repository"
 import type { SourceRegistry } from "./sources"
@@ -35,6 +38,9 @@ export interface ConnectorEntriesDeps {
   readonly connectors: ConnectorRegistry
   readonly kinds: TargetKindRegistry
   readonly definitions: DefinitionResolver
+  readonly consents: ConsentStore
+  readonly pending: PendingCalls
+  readonly attachments: ConnectorAttachments
   readonly newId: () => string
   readonly now: () => number
   readonly onChange: () => void
@@ -207,6 +213,8 @@ export function createConnectorEntries(deps: ConnectorEntriesDeps): ConnectorEnt
         await deps.repository.deleteEntry(entryId)
         await deps.repository.deleteState(entryId)
         await deps.repository.deleteOverridesOfEntry(entryId)
+        await deps.consents.revoke(entryId)
+        await deps.attachments.releaseEntry(entryId)
         deps.definitions.forget(entryId)
         deps.onChange()
       })
@@ -259,6 +267,9 @@ export function createConnectorEntries(deps: ConnectorEntriesDeps): ConnectorEnt
         }
         await deps.repository.putEntry(updated)
         await deps.repository.putState(entryId, nextState)
+        await deps.consents.revoke(entryId)
+        await deps.pending.deleteEntry(entryId)
+        await deps.attachments.releaseEntry(entryId)
         deps.definitions.forget(entryId)
         deps.onChange()
         return { ok: true, entry: updated }

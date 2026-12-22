@@ -2,7 +2,9 @@ import type {
   Admission,
   AdmissionRequest,
   AnyConnectorDefinition,
+  Capabilities,
   CapabilityKey,
+  CapabilityScope,
   ConnectorEntry,
   ConnectorScope,
   ConnectorSettingField,
@@ -15,14 +17,25 @@ import type {
   SourceHandle,
   TargetKind,
   TargetKindHandle,
+  TargetRef,
   TargetView,
   ToolPermissionDefault,
 } from "../../src/contract"
 import { defineConnector } from "../../src/contract"
-import { createConnectionAccounts } from "../../src/host/accounts/accounts"
+import {
+  type ConnectionAccountsRuntime,
+  createConnectionAccounts,
+} from "../../src/host/accounts/accounts"
 import type { ClientRecord, ConnectionRecord, RemovalRecord } from "../../src/host/accounts/domain"
+import type { InlineApprovals } from "../../src/host/approval"
 import { catalogSource } from "../../src/host/catalog-source"
-import type { EntryOverrideRecord, EntryStateRecord } from "../../src/host/domain"
+import type { ConnectionGateway } from "../../src/host/connection-gateway"
+import type {
+  ConsentRecord,
+  EntryOverrideRecord,
+  EntryStateRecord,
+  PendingCallRecord,
+} from "../../src/host/domain"
 import { type ConnectorHubRuntime, createConnectorHub } from "../../src/host/hub"
 import { createWriteQueue } from "../../src/host/queue"
 import {
@@ -49,58 +62,90 @@ export interface HubFixture {
   readonly entries: Map<string, ConnectorEntry>
   readonly states: Map<string, EntryStateRecord>
   readonly overrides: Map<string, EntryOverrideRecord>
+  readonly pendingCalls: Map<string, PendingCallRecord>
+  readonly consentRecords: Map<string, ConsentRecord>
   close(): Promise<void>
+}
+
+function fakeAccountsRuntime(gateway: ConnectionGateway): ConnectionAccountsRuntime {
+  return {
+    gateway,
+    providers: {
+      register: () => () => {},
+    },
+    accounts: {},
+    dispose: async () => {},
+  } as unknown as ConnectionAccountsRuntime
 }
 
 export function hubFixture(
   options: {
     readonly newId?: () => string
     readonly now?: () => number
+    readonly later?: (ms: number, work: () => void) => () => void
+    readonly connections?: ConnectionGateway
+    readonly inlineApprovals?: InlineApprovals | (() => InlineApprovals | undefined)
+    readonly log?: (message: string) => void
+    readonly warn?: (message: string) => void
     readonly wrapRepository?: (repository: ConnectorRepository) => ConnectorRepository
   } = {},
 ): HubFixture {
   const entries = new Map<string, ConnectorEntry>()
   const states = new Map<string, EntryStateRecord>()
   const overrides = new Map<string, EntryOverrideRecord>()
-  const connections = new Map<string, ConnectionRecord>()
-  const clients = new Map<string, ClientRecord>()
-  const removals = new Map<string, RemovalRecord>()
+  const pendingCalls = new Map<string, PendingCallRecord>()
+  const consentRecords = new Map<string, ConsentRecord>()
+  const connectionRecords = new Map<string, ConnectionRecord>()
+  const clientRecords = new Map<string, ClientRecord>()
+  const removalRecords = new Map<string, RemovalRecord>()
   let counter = 0
   let connectionCounter = 0
   let attemptCounter = 0
+  const now = options.now ?? (() => 1_000)
+  const later = options.later ?? (() => () => {})
+  const warn = options.warn ?? (() => {})
   const base = createConnectorRepository({
     entries: table(entries),
     states: table(states),
     overrides: table(overrides),
+    pendingCalls: table(pendingCalls),
+    consents: table(consentRecords),
   })
   const runtime = createConnectorHub({
     repository: options.wrapRepository === undefined ? base : options.wrapRepository(base),
     newId: options.newId ?? (() => `entry-${++counter}`),
-    now: options.now ?? (() => 1_000),
-    connections: (connectors) =>
-      createConnectionAccounts({
-        queue: createWriteQueue(),
-        connections: table(connections),
-        clients: table(clients),
-        removals: table(removals),
-        connectors,
-        credentials: memoryCredentials(),
-        credentialsReady: () => true,
-        oauthFetch: async () => {
-          throw new Error("no OAuth in hub tests")
-        },
-        credentialFetch: async () => {
-          throw new Error("no HTTP in hub tests")
-        },
-        now: options.now ?? (() => 1_000),
-        newConnectionId: () => `conn-${++connectionCounter}`,
-        newAttemptId: () => `att-${++attemptCounter}`,
-        secret: () => `secret-${++connectionCounter}`,
-        challenge: (verifier) => verifier,
-        later: () => () => {},
-        deadline: () => new AbortController().signal,
-        warn: () => {},
-      }),
+    now,
+    later,
+    log: options.log ?? (() => {}),
+    warn,
+    ...(options.inlineApprovals === undefined ? {} : { inlineApprovals: options.inlineApprovals }),
+    connections:
+      options.connections === undefined
+        ? (connectors) =>
+            createConnectionAccounts({
+              queue: createWriteQueue(),
+              connections: table(connectionRecords),
+              clients: table(clientRecords),
+              removals: table(removalRecords),
+              connectors,
+              credentials: memoryCredentials(),
+              credentialsReady: () => true,
+              oauthFetch: async () => {
+                throw new Error("no OAuth in hub tests")
+              },
+              credentialFetch: async () => {
+                throw new Error("no HTTP in hub tests")
+              },
+              now,
+              newConnectionId: () => `conn-${++connectionCounter}`,
+              newAttemptId: () => `att-${++attemptCounter}`,
+              secret: () => `secret-${++connectionCounter}`,
+              challenge: (verifier) => verifier,
+              later,
+              deadline: () => new AbortController().signal,
+              warn,
+            })
+        : () => fakeAccountsRuntime(options.connections as ConnectionGateway),
   })
   return {
     runtime,
@@ -108,6 +153,8 @@ export function hubFixture(
     entries,
     states,
     overrides,
+    pendingCalls,
+    consentRecords,
     close: () => runtime.dispose(),
   }
 }
@@ -172,8 +219,13 @@ export function target(id: string, kind = "bot"): TargetView {
 export interface TargetKindOptions {
   readonly id: string
   readonly ownsScope?: boolean
+  readonly surface?: TargetKind["surface"]
+  readonly approval?: TargetKind["approval"]
   readonly targets?: readonly TargetView[]
   readonly capabilities?: readonly CapabilityKey[]
+  readonly open?: (key: CapabilityKey, scope: CapabilityScope) => unknown
+  readonly generation?: (target: TargetRef) => string | undefined
+  readonly subscribe?: (listener: () => void) => () => void
   readonly sessionClasses?: readonly SessionClass[]
   readonly admit?: (request: AdmissionRequest) => Admission
   readonly escalate?: (request: EscalationRequest) => Permission
@@ -185,19 +237,21 @@ export function targetKind(options: TargetKindOptions): TargetKind {
     id: options.id,
     name: { en: options.id },
     ownsScope,
-    surface: { kind: "self" },
-    approval: { kind: "inline" },
+    surface: options.surface ?? { kind: "self" },
+    approval: options.approval ?? { kind: "inline" },
     ...(options.sessionClasses === undefined ? {} : { sessionClasses: options.sessionClasses }),
     list: () => options.targets ?? [],
-    subscribe: () => () => {},
+    subscribe: options.subscribe ?? (() => () => {}),
     capabilities: () => ({
       keys: options.capabilities ?? [],
-      open: () => {
-        throw new Error("test capabilities do not open")
+      open: <K extends CapabilityKey>(key: K, scope: CapabilityScope): Capabilities[K] => {
+        if (options.open === undefined) throw new Error("test capabilities do not open")
+        return options.open(key, scope) as Capabilities[K]
       },
     }),
     ...(options.admit === undefined ? {} : { admit: options.admit }),
     ...(options.escalate === undefined ? {} : { escalate: options.escalate }),
+    ...(options.generation === undefined ? {} : { generation: options.generation }),
   }
 }
 

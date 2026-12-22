@@ -26,6 +26,7 @@ export interface CapabilityScope {
   readonly target: TargetRef
   readonly entry: ConnectorEntryView
   readonly signal: AbortSignal
+  readonly sessionId?: string
 }
 
 export interface TargetCapabilities {

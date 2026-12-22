@@ -1,3 +1,5 @@
+import type { ConnectorAccountRule } from "../contract"
+
 import {
   type ConnectionInfo,
   MAX_CONNECTION_LABEL,
@@ -105,5 +107,70 @@ export function parseOAuthClientChange(input: unknown): OAuthClientChange {
     }
     default:
       throw new Error("clientSecret must be keep, set or clear")
+  }
+}
+
+export type AccountChoice =
+  { readonly ok: true; readonly id: string } | { readonly ok: false; readonly reason: string }
+
+export interface AccountSource {
+  readonly ids: readonly string[]
+  readonly usable: readonly string[]
+  info(connectionId: string): ConnectionInfo | undefined
+}
+
+function namesOf(ids: readonly string[], info: (id: string) => ConnectionInfo | undefined): string {
+  return ids
+    .map((id) => {
+      const connection = info(id)
+      if (connection === undefined) return id
+      return connection.label
+    })
+    .join(", ")
+}
+
+function matches(connection: ConnectionInfo, wanted: string): boolean {
+  return (
+    connection.account.email?.toLowerCase() === wanted || connection.label.toLowerCase() === wanted
+  )
+}
+
+export function chooseAccount(
+  _rule: ConnectorAccountRule,
+  source: AccountSource,
+  requested: string,
+): AccountChoice {
+  if (source.ids.length === 0) {
+    return { ok: false, reason: "the connector needs an account, and no account is assigned" }
+  }
+  if (source.usable.length === 0) {
+    return {
+      ok: false,
+      reason: "the connector needs an account, and no assigned account can be used now",
+    }
+  }
+  const wanted = requested.trim().toLowerCase()
+  const usable = source.usable.filter((id) => {
+    const info = source.info(id)
+    return info !== undefined && matches(info, wanted)
+  })
+  if (usable.length > 1) {
+    return {
+      ok: false,
+      reason: `"${requested}" names more than one account: use the email of the account`,
+    }
+  }
+  const [chosen] = usable
+  if (chosen !== undefined) return { ok: true, id: chosen }
+  const assigned = source.ids.find((id) => {
+    const info = source.info(id)
+    return info !== undefined && matches(info, wanted)
+  })
+  if (assigned !== undefined) {
+    return { ok: false, reason: `the account "${requested}" cannot be used now` }
+  }
+  return {
+    ok: false,
+    reason: `no account "${requested}" of this connector; its accounts: ${namesOf(source.ids, source.info)}`,
   }
 }

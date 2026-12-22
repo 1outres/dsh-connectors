@@ -1,9 +1,11 @@
 import type { AnyConnectorDefinition, CatalogItem, Disposer } from "../contract"
 import { definitionProblem } from "../shared/definition"
+import { type CompiledTool, compiledTool, compiledTools } from "./tools"
 
 export interface ConnectorRegistry {
   register(definition: AnyConnectorDefinition): Disposer
   get(connectorId: string): AnyConnectorDefinition | undefined
+  tool(connectorId: string, fullName: string): CompiledTool | undefined
   catalog(): readonly CatalogItem[]
   list(): readonly AnyConnectorDefinition[]
   generation(): number
@@ -20,6 +22,16 @@ export function createConnectorRegistry(deps: ConnectorRegistryDeps): ConnectorR
     register(definition) {
       const problem = definitionProblem(definition)
       if (problem !== undefined) throw new Error(`connector-hub: ${problem}`)
+      for (const tool of definition.tools) {
+        try {
+          compiledTool(definition, tool)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          throw new Error(
+            `connector-hub: connector "${definition.id}": tool "${tool.name}" ${message}`,
+          )
+        }
+      }
       if (definitions.has(definition.id)) {
         throw new Error(`connector-hub: connector "${definition.id}" is already registered`)
       }
@@ -41,6 +53,11 @@ export function createConnectorRegistry(deps: ConnectorRegistryDeps): ConnectorR
     },
     list() {
       return [...definitions.values()]
+    },
+    tool(connectorId, fullName) {
+      const definition = definitions.get(connectorId)
+      if (definition === undefined) return undefined
+      return compiledTools(definition).find((tool) => tool.name === fullName)
     },
     catalog() {
       return [...definitions.values()].map((definition) => ({
