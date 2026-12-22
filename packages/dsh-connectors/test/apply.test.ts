@@ -72,7 +72,7 @@ describe("the connector-hub row", () => {
     expect(hub).toBeDefined()
     if (hub === undefined) return
     expect(hub.contract).toBe(CONTRACT_VERSION)
-    expect(hub.sources().map((source) => source.id)).toEqual(["catalog"])
+    expect(hub.sources().map((source) => source.id)).toEqual(["catalog", "mcp"])
     expect(hub.events.streams({ kind: "bot", id: "b1" })).toEqual([])
     expect(hub.inquiries.open()).toEqual([])
     hub.registerConnector(connector("wiki"))

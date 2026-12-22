@@ -98,6 +98,6 @@ describe("the base package's entries", () => {
       packageEntries(BASE_DIRECTORY, join(root, "packages", BASE_DIRECTORY)).map(
         (entry) => entry.output,
       ),
-    ).toEqual(["index", "contract", "service"])
+    ).toEqual(["index", "contract", "mcp", "service"])
   })
 })

@@ -131,7 +131,7 @@ describe("the connector-hub row wiring", () => {
     expect(hub).toBeDefined()
     if (hub === undefined) return
     expect(hub.targets()).toEqual([{ kind: "workspace", id: "w1", title: "Project" }])
-    expect(hub.sources().map((source) => source.id)).toEqual(["catalog"])
+    expect(hub.sources().map((source) => source.id)).toEqual(["catalog", "mcp"])
     const definition = defineConnector({
       id: "wiki",
       name: { en: "Wiki" },

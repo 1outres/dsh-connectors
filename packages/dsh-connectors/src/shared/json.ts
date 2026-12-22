@@ -18,3 +18,11 @@ export function canonicalJson(value: ConnectorJson): string {
   const keys = Object.keys(record).sort()
   return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key] as ConnectorJson)}`).join(",")}}`
 }
+
+export function isConnectorJsonObject(
+  value: unknown,
+): value is { readonly [key: string]: ConnectorJson } {
+  return (
+    isConnectorJson(value) && typeof value === "object" && value !== null && !Array.isArray(value)
+  )
+}

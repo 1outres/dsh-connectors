@@ -12,6 +12,7 @@
   "exports": {
     ".": "./lib/index.js",
     "./contract": "./lib/contract.js",
+    "./mcp": "./lib/mcp.js",
     "./service": "./lib/service.js",
     "./client": "./lib/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",

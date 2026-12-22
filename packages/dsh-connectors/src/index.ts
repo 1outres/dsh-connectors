@@ -5,10 +5,12 @@ import z from "@deepseek-ai/schemastery"
 import {
   CONNECTION_CALLBACK_PATH,
   type ConnectorEntry,
+  type ConnectorEntryView,
   type ConnectorText,
   type EventRecord,
   HUB_SERVICE,
   type Inquiry,
+  type TargetKind,
 } from "./contract"
 import { createConnectionAccounts } from "./host/accounts/accounts"
 import type { CredentialFetch } from "./host/accounts/credential-http"
@@ -34,6 +36,8 @@ import { CONNECTOR_FEED_DOMAIN } from "./host/feed/domain"
 import type { HostToolMount } from "./host/host-tools"
 import { createConnectorHub } from "./host/hub"
 import { createImageCaller, type ImageServices } from "./host/images"
+import { createMcpOperations } from "./host/mcp/operations"
+import { createMcpSource } from "./host/mcp/source"
 import { createWriteQueue } from "./host/queue"
 import { createAccountsHandlers } from "./host/remote/accounts"
 import { createAsksHandlers } from "./host/remote/asks"
@@ -50,6 +54,7 @@ import {
   type WorkspaceProcess,
   type WorkspaceShell,
 } from "./host/workspace-write"
+import type { McpFetch } from "./mcp/fetch"
 import {
   HubAccountsRemoteService,
   HubAsksRemoteService,
@@ -278,6 +283,7 @@ export async function apply(ctx: Context): Promise<void> {
   let subprocessService: SubprocessService | undefined
   let shell: WorkspaceShell | undefined
   let imageServices: ImageServices | undefined
+  let workspaceKind: TargetKind | undefined
   const workspaceListeners = new Set<() => void>()
   const workspaceChanged = (): void => {
     for (const listener of [...workspaceListeners]) listener()
@@ -368,6 +374,48 @@ export async function apply(ctx: Context): Promise<void> {
       source.dispose()
     },
     "connector-hub: catalog source",
+  )
+  const mcpFetch: McpFetch = (url, init) => fetch(url, init)
+  const mcpSource = createMcpSource({
+    fetch: mcpFetch,
+    deadline: (ms) => AbortSignal.timeout(ms),
+    readState: (entryId) => repository.state(entryId),
+    writeState: (entryId, state) => mcpSourceHandle.writeState(entryId, state),
+    warn,
+  })
+  const mcpSourceHandle = runtime.hub.registerSource(mcpSource)
+  host.effect(
+    () => () => {
+      mcpSourceHandle.dispose()
+    },
+    "connector-hub: mcp source",
+  )
+  const mcpEntryView = (entry: ConnectorEntry): ConnectorEntryView => ({
+    id: entry.id,
+    source: entry.source.id,
+    scope: entry.scope,
+  })
+  const mcpOperations = createMcpOperations({
+    hub: runtime.hub,
+    repository,
+    gateway: runtime.connections.gateway,
+    fetch: mcpFetch,
+    deadline: (ms) => AbortSignal.timeout(ms),
+    now: Date.now,
+    writeState: (entryId, state) => mcpSourceHandle.writeState(entryId, state),
+    processFor: (target, entry, signal) => {
+      if (workspaceKind === undefined || target.kind !== workspaceKind.id) return undefined
+      const capabilities = workspaceKind.capabilities(target)
+      if (!capabilities.keys.includes("process")) return undefined
+      return capabilities.open("process", { target, entry: mcpEntryView(entry), signal })
+    },
+    warn,
+  })
+  host.effect(
+    () => () => {
+      mcpOperations.dispose()
+    },
+    "connector-hub: mcp operations",
   )
   host.inject(["webServer"], (webCtx) => {
     const { webServer } = webCtx as unknown as WebServerServices
@@ -564,6 +612,7 @@ export async function apply(ctx: Context): Promise<void> {
     const hostTools = new HostAgentTools()
     scoped.effect(() => {
       workspaceChanged()
+      workspaceKind = kind
       const kindHandle = runtime.hub.registerTargetKind(kind)
       const included = services.tools.include(hostTools.entries)
       const offs = [
@@ -613,6 +662,7 @@ export async function apply(ctx: Context): Promise<void> {
         included()
         for (const off of offs) off()
         kindHandle.dispose()
+        if (workspaceKind === kind) workspaceKind = undefined
         workspaceChanged()
       }
     }, "connector-hub: workspace target kind and host tools")
