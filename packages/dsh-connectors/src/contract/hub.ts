@@ -8,6 +8,8 @@ import type {
   NewEntry,
   TargetOverride,
 } from "./entries"
+import type { ConnectorEventFeed } from "./events"
+import type { ConnectorInquiries } from "./inquiries"
 import type { ConnectorJson, ConnectorText, Disposer } from "./json"
 import type { ConnectionProvider } from "./providers"
 import type { ConnectorConsents, ConnectorReadinessView } from "./readiness"
@@ -129,4 +131,6 @@ export interface ConnectorHub {
   readonly accounts: ConnectionAccounts
   readonly readiness: ConnectorReadinessView
   readonly consents: ConnectorConsents
+  readonly events: ConnectorEventFeed
+  readonly inquiries: ConnectorInquiries
 }

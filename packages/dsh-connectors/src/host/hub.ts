@@ -14,8 +14,11 @@ import { createConnectorRegistry } from "./connectors"
 import { type ConsentStore, createConsentStore } from "./consents"
 import { createDefinitionResolver } from "./definitions"
 import { createConnectorEntries } from "./entries"
+import { createEventFeed } from "./events/feed"
 import { createExclusiveRuns } from "./exclusive"
+import type { ConnectorFeedTables } from "./feed/domain"
 import { type HostToolMount, mountHostSurface } from "./host-tools"
+import { createInquiries } from "./inquiries/service"
 import { createTargetKindRegistry, type TargetKindOperations } from "./kinds"
 import { createPendingCalls } from "./pending-calls"
 import { createPipeline, type Pipeline } from "./pipeline"
@@ -32,6 +35,8 @@ export interface ConnectorHubDeps {
   ) => ConnectionAccountsRuntime
   readonly inlineApprovals?: InlineApprovals | (() => InlineApprovals | undefined)
   readonly newId: () => string
+  readonly newInquiryId?: () => string
+  readonly feed: ConnectorFeedTables
   readonly now: () => number
   readonly later: (ms: number, work: () => void) => () => void
   readonly log: (message: string) => void
@@ -138,6 +143,24 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     later: deps.later,
     warn: deps.warn,
   })
+  const events = createEventFeed({
+    streams: deps.feed.streams,
+    records: deps.feed.records,
+    repository: deps.repository,
+    entries,
+    definitions,
+    gateway,
+    now: deps.now,
+    later: deps.later,
+    warn: deps.warn,
+  })
+  const inquiries = createInquiries({
+    inquiries: deps.feed.inquiries,
+    newId: deps.newInquiryId ?? deps.newId,
+    now: deps.now,
+    later: deps.later,
+    warn: deps.warn,
+  })
   const inlineApprovals =
     typeof deps.inlineApprovals === "function"
       ? deps.inlineApprovals
@@ -169,6 +192,8 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
   }
   const connectionSubscription = gateway.subscribe(notify)
   const readinessSubscription = subscribe(scheduleReadiness)
+  const eventFeedSubscription = subscribe(() => events.sync())
+  const readinessFeedSubscription = readiness.subscribe(() => events.sync())
   const readinessView = {
     readiness(target: TargetRef, entryId: string) {
       readiness.sync()
@@ -193,6 +218,8 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     accounts: connections.accounts,
     readiness: readinessView,
     consents,
+    events: events.feed,
+    inquiries: inquiries.inquiries,
   }
   const hostMounts = new Set<() => void>()
   return {
@@ -215,6 +242,10 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
       }
     },
     async dispose() {
+      eventFeedSubscription()
+      readinessFeedSubscription()
+      await events.dispose()
+      await inquiries.dispose()
       await queue.idle()
       connectionSubscription()
       readinessSubscription()

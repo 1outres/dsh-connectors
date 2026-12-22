@@ -33,6 +33,7 @@ export interface ConnectorRepository {
   override(target: TargetRef, entryId: string): TargetOverride | undefined
   putOverride(target: TargetRef, entryId: string, override: TargetOverride): Promise<void>
   deleteOverride(target: TargetRef, entryId: string): Promise<void>
+  overridesOfEntry(entryId: string): readonly EntryOverrideRecord[]
   deleteOverridesOfEntry(entryId: string): Promise<void>
   deleteOverridesOfTarget(target: TargetRef): Promise<void>
   pendingCall(token: string): PendingCallRecord | undefined
@@ -96,6 +97,11 @@ export function createConnectorRepository(tables: ConnectorTables): ConnectorRep
     },
     async deleteOverride(target, entryId) {
       await tables.overrides.delete(overrideKey(target, entryId))
+    },
+    overridesOfEntry(entryId) {
+      return [...tables.overrides.entries()]
+        .map(([, record]) => record)
+        .filter((record) => record.entryId === entryId)
     },
     async deleteOverridesOfEntry(entryId) {
       await deleteOverridesWhere((record) => record.entryId === entryId)

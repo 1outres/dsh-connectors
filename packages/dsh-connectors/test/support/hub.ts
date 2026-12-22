@@ -11,6 +11,8 @@ import type {
   ConnectorTool,
   EntryValues,
   EscalationRequest,
+  EventRecord,
+  Inquiry,
   NewEntry,
   Permission,
   SessionClass,
@@ -36,6 +38,8 @@ import type {
   EntryStateRecord,
   PendingCallRecord,
 } from "../../src/host/domain"
+import type { EventStreamRecord } from "../../src/host/events/domain"
+import type { ConnectorFeedTables } from "../../src/host/feed/domain"
 import { type ConnectorHubRuntime, createConnectorHub } from "../../src/host/hub"
 import { createWriteQueue } from "../../src/host/queue"
 import {
@@ -64,6 +68,7 @@ export interface HubFixture {
   readonly overrides: Map<string, EntryOverrideRecord>
   readonly pendingCalls: Map<string, PendingCallRecord>
   readonly consentRecords: Map<string, ConsentRecord>
+  readonly feed: ConnectorFeedTables
   close(): Promise<void>
 }
 
@@ -87,6 +92,8 @@ export function hubFixture(
     readonly inlineApprovals?: InlineApprovals | (() => InlineApprovals | undefined)
     readonly log?: (message: string) => void
     readonly warn?: (message: string) => void
+    readonly feed?: ConnectorFeedTables
+    readonly newInquiryId?: () => string
     readonly wrapRepository?: (repository: ConnectorRepository) => ConnectorRepository
   } = {},
 ): HubFixture {
@@ -98,12 +105,21 @@ export function hubFixture(
   const connectionRecords = new Map<string, ConnectionRecord>()
   const clientRecords = new Map<string, ClientRecord>()
   const removalRecords = new Map<string, RemovalRecord>()
+  const streamRecords = new Map<string, EventStreamRecord>()
+  const eventRecords = new Map<string, EventRecord>()
+  const inquiryRecords = new Map<string, Inquiry>()
   let counter = 0
   let connectionCounter = 0
   let attemptCounter = 0
   const now = options.now ?? (() => 1_000)
   const later = options.later ?? (() => () => {})
   const warn = options.warn ?? (() => {})
+  const newId = options.newId ?? (() => `entry-${++counter}`)
+  const feed = options.feed ?? {
+    streams: table(streamRecords),
+    records: table(eventRecords),
+    inquiries: table(inquiryRecords),
+  }
   const base = createConnectorRepository({
     entries: table(entries),
     states: table(states),
@@ -113,11 +129,13 @@ export function hubFixture(
   })
   const runtime = createConnectorHub({
     repository: options.wrapRepository === undefined ? base : options.wrapRepository(base),
-    newId: options.newId ?? (() => `entry-${++counter}`),
+    newId,
+    newInquiryId: options.newInquiryId ?? newId,
     now,
     later,
     log: options.log ?? (() => {}),
     warn,
+    feed,
     ...(options.inlineApprovals === undefined ? {} : { inlineApprovals: options.inlineApprovals }),
     connections:
       options.connections === undefined
@@ -155,6 +173,7 @@ export function hubFixture(
     overrides,
     pendingCalls,
     consentRecords,
+    feed,
     close: () => runtime.dispose(),
   }
 }

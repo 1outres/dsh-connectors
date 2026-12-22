@@ -6,7 +6,9 @@ import {
   CONNECTION_CALLBACK_PATH,
   type ConnectorEntry,
   type ConnectorText,
+  type EventRecord,
   HUB_SERVICE,
+  type Inquiry,
 } from "./contract"
 import { createConnectionAccounts } from "./host/accounts/accounts"
 import type { CredentialFetch } from "./host/accounts/credential-http"
@@ -27,6 +29,8 @@ import {
   type EntryStateRecord,
   type PendingCallRecord,
 } from "./host/domain"
+import type { EventStreamRecord } from "./host/events/domain"
+import { CONNECTOR_FEED_DOMAIN } from "./host/feed/domain"
 import type { HostToolMount } from "./host/host-tools"
 import { createConnectorHub } from "./host/hub"
 import { createImageCaller, type ImageServices } from "./host/images"
@@ -62,6 +66,13 @@ interface AccountsDomain {
   table(name: "connections"): ConnectorTable<ConnectionRecord>
   table(name: "clients"): ConnectorTable<ClientRecord>
   table(name: "removals"): ConnectorTable<RemovalRecord>
+  close(): Promise<void>
+}
+
+interface FeedDomain {
+  table(name: "streams"): ConnectorTable<EventStreamRecord>
+  table(name: "records"): ConnectorTable<EventRecord>
+  table(name: "inquiries"): ConnectorTable<Inquiry>
   close(): Promise<void>
 }
 
@@ -149,6 +160,7 @@ interface HostContext {
   storageDomain: {
     open(spec: typeof CONNECTORS_DOMAIN): Promise<ConnectorsDomain>
     open(spec: typeof CONNECTOR_ACCOUNTS_DOMAIN): Promise<AccountsDomain>
+    open(spec: typeof CONNECTOR_FEED_DOMAIN): Promise<FeedDomain>
   }
   effect(setup: () => unknown, label?: string): unknown
   provide(name: string, value: unknown): void
@@ -238,6 +250,7 @@ export async function apply(ctx: Context): Promise<void> {
 
   const domain = await host.storageDomain.open(CONNECTORS_DOMAIN)
   const accountsDomain = await host.storageDomain.open(CONNECTOR_ACCOUNTS_DOMAIN)
+  const feedDomain = await host.storageDomain.open(CONNECTOR_FEED_DOMAIN)
   const repository = createConnectorRepository({
     entries: domain.table("entries"),
     states: domain.table("entry_states"),
@@ -270,6 +283,12 @@ export async function apply(ctx: Context): Promise<void> {
   const runtime = createConnectorHub({
     repository,
     newId: () => randomUUID(),
+    newInquiryId: () => `inq-${randomUUID()}`,
+    feed: {
+      streams: feedDomain.table("streams"),
+      records: feedDomain.table("records"),
+      inquiries: feedDomain.table("inquiries"),
+    },
     now: Date.now,
     later,
     log,
@@ -330,6 +349,7 @@ export async function apply(ctx: Context): Promise<void> {
       await runtime.dispose()
       await domain.close()
       await accountsDomain.close()
+      await feedDomain.close()
     },
     "connector-hub: storage and state",
   )
