@@ -5,6 +5,7 @@ export interface ConnectorRegistry {
   register(definition: AnyConnectorDefinition): Disposer
   get(connectorId: string): AnyConnectorDefinition | undefined
   catalog(): readonly CatalogItem[]
+  list(): readonly AnyConnectorDefinition[]
   generation(): number
 }
 
@@ -37,6 +38,9 @@ export function createConnectorRegistry(deps: ConnectorRegistryDeps): ConnectorR
     },
     get(connectorId) {
       return definitions.get(connectorId)
+    },
+    list() {
+      return [...definitions.values()]
     },
     catalog() {
       return [...definitions.values()].map((definition) => ({

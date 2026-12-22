@@ -19,14 +19,18 @@ import type {
   ToolPermissionDefault,
 } from "../../src/contract"
 import { defineConnector } from "../../src/contract"
+import { createConnectionAccounts } from "../../src/host/accounts/accounts"
+import type { ClientRecord, ConnectionRecord, RemovalRecord } from "../../src/host/accounts/domain"
 import { catalogSource } from "../../src/host/catalog-source"
 import type { EntryOverrideRecord, EntryStateRecord } from "../../src/host/domain"
 import { type ConnectorHubRuntime, createConnectorHub } from "../../src/host/hub"
+import { createWriteQueue } from "../../src/host/queue"
 import {
   type ConnectorRepository,
   type ConnectorTable,
   createConnectorRepository,
 } from "../../src/host/repository"
+import { memoryCredentials } from "./accounts"
 
 function table<V>(map: Map<string, V>): ConnectorTable<V> {
   return {
@@ -58,7 +62,12 @@ export function hubFixture(
   const entries = new Map<string, ConnectorEntry>()
   const states = new Map<string, EntryStateRecord>()
   const overrides = new Map<string, EntryOverrideRecord>()
+  const connections = new Map<string, ConnectionRecord>()
+  const clients = new Map<string, ClientRecord>()
+  const removals = new Map<string, RemovalRecord>()
   let counter = 0
+  let connectionCounter = 0
+  let attemptCounter = 0
   const base = createConnectorRepository({
     entries: table(entries),
     states: table(states),
@@ -68,6 +77,30 @@ export function hubFixture(
     repository: options.wrapRepository === undefined ? base : options.wrapRepository(base),
     newId: options.newId ?? (() => `entry-${++counter}`),
     now: options.now ?? (() => 1_000),
+    connections: (connectors) =>
+      createConnectionAccounts({
+        queue: createWriteQueue(),
+        connections: table(connections),
+        clients: table(clients),
+        removals: table(removals),
+        connectors,
+        credentials: memoryCredentials(),
+        credentialsReady: () => true,
+        oauthFetch: async () => {
+          throw new Error("no OAuth in hub tests")
+        },
+        credentialFetch: async () => {
+          throw new Error("no HTTP in hub tests")
+        },
+        now: options.now ?? (() => 1_000),
+        newConnectionId: () => `conn-${++connectionCounter}`,
+        newAttemptId: () => `att-${++attemptCounter}`,
+        secret: () => `secret-${++connectionCounter}`,
+        challenge: (verifier) => verifier,
+        later: () => () => {},
+        deadline: () => new AbortController().signal,
+        warn: () => {},
+      }),
   })
   return {
     runtime,

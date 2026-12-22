@@ -1,4 +1,5 @@
 import type { CapabilityKey } from "./capabilities"
+import type { ConnectionAccounts } from "./connections"
 import type { AnyConnectorDefinition, ConnectorIcon } from "./definition"
 import type {
   ConnectorEntry,
@@ -8,6 +9,7 @@ import type {
   TargetOverride,
 } from "./entries"
 import type { ConnectorJson, ConnectorText, Disposer } from "./json"
+import type { ConnectionProvider } from "./providers"
 import type { AnyConnectorSource, SourceHandle } from "./sources"
 import type { TargetKind, TargetRef, TargetView } from "./targets"
 
@@ -112,10 +114,12 @@ export interface TargetKindHandle {
 export interface ConnectorHub {
   readonly contract: string
   registerConnector(definition: AnyConnectorDefinition): Disposer
+  registerProvider(provider: ConnectionProvider): Disposer
   registerSource(source: AnyConnectorSource): SourceHandle
   registerTargetKind(kind: TargetKind): TargetKindHandle
   catalog(): readonly CatalogItem[]
   sources(): readonly SourceItem[]
   targets(): readonly TargetView[]
   readonly entries: ConnectorEntries
+  readonly accounts: ConnectionAccounts
 }
