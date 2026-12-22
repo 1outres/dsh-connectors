@@ -1,0 +1,7 @@
+or { JsStringLiteralExpression(), JsTemplateChunkElement() } as $text where {
+  $text <: r"(?is).*(?:#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\().*",
+  register_diagnostic(
+    span = $text,
+    message = "Design rule 32: do not write color literals in stylesheets; use a var(--dsw-alias-*) theme token, so connector UI follows the DSH light and dark themes."
+  )
+}

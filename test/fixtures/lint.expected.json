@@ -1,0 +1,17 @@
+{
+  "packages/dsh-connectors/src/bad-augment.ts": ["1:22"],
+  "packages/dsh-connectors/src/bad-deep-import.ts": ["1:15"],
+  "packages/dsh-connectors/src/client/bad-document-body.ts": ["2:31"],
+  "packages/dsh-connectors/src/client/bad-imports.ts": ["1:10", "2:10"],
+  "packages/dsh-connectors/src/client/styles-bad.ts": ["1:32"],
+  "packages/dsh-connectors/src/host/bad-clock.ts": ["2:26", "3:26"],
+  "packages/dsh-connectors/src/host/bad-context.ts": ["3:13"],
+  "packages/dsh-connectors/src/host/bad-disposer-void.ts": ["4:98"],
+  "packages/dsh-connectors/src/host/bad-double-cast.ts": ["1:24"],
+  "packages/dsh-connectors/src/host/bad-imports.ts": ["1:14", "2:14", "3:11"],
+  "packages/dsh-connectors/src/host/bad-remote-remove.ts": ["2:21"],
+  "packages/dsh-connectors/src/host/bad-restrict-allow.ts": ["2:23"],
+  "packages/dsh-connectors/src/host/bad-service-private.ts": ["2:20"],
+  "packages/dsh-connectors/src/shared/bad-imports.ts": ["1:9", "2:9", "3:9"],
+  "packages/dsh-connectors/src/shared/bad-mutable.ts": ["2:29"]
+}

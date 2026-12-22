@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Connectors",
+    "description": "The connector platform of DeepSeek Harness: a Host service that connector plugins use to register connectors, providers and sources."
+  }
+}

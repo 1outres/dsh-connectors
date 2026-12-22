@@ -1,0 +1,6 @@
+`document.body` as $body where {
+  register_diagnostic(
+    span = $body,
+    message = "Design rule 31: do not use document.body; render through DSH slots or the renderer's portal, because the page and its body belong to DSH."
+  )
+}

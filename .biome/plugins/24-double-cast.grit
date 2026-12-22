@@ -1,0 +1,6 @@
+`$value as unknown as $type` as $cast where {
+  register_diagnostic(
+    span = $cast,
+    message = "Design rule 24: do not use as unknown as outside an index.ts; type the value properly or receive it already narrowed from the composition root, because a double cast silences real type errors."
+  )
+}

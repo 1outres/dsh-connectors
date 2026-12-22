@@ -1,0 +1,387 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!pnpm-lock.yaml",
+      "!test/fixtures/lint",
+      "!docs/specs/connector-platform.md"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": [
+                  "@loutres/*/src",
+                  "@loutres/*/src/**",
+                  "@loutres/*/lib",
+                  "@loutres/*/lib/**",
+                  "**/dsh-connectors/src/**",
+                  "**/dsh-connectors/lib/**",
+                  "**/dsh-connectors-default/src/**",
+                  "**/dsh-connectors-default/lib/**"
+                ],
+                "message": "Design rule 15: do not import another package's src/ or lib/; import its public entry (e.g. @loutres/dsh-connectors), because internal paths change without notice."
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "asNeeded",
+      "trailingCommas": "all"
+    }
+  },
+  "plugins": [
+    {
+      "path": "./.biome/plugins/13-context-parameter.grit",
+      "includes": [
+        "packages/dsh-connectors/src/host/**",
+        "packages/dsh-connectors-default/src/*/host/**"
+      ]
+    },
+    {
+      "path": "./.biome/plugins/20-service-private-members.grit",
+      "includes": ["packages/*/src/**"]
+    },
+    {
+      "path": "./.biome/plugins/21-remote-remove-method.grit",
+      "includes": ["packages/*/src/**"]
+    },
+    {
+      "path": "./.biome/plugins/22-cordis-augmentation.grit",
+      "includes": ["**/*.ts", "**/*.tsx"]
+    },
+    {
+      "path": "./.biome/plugins/23-restrict-allow.grit",
+      "includes": ["packages/*/src/**"]
+    },
+    {
+      "path": "./.biome/plugins/24-double-cast.grit",
+      "includes": [
+        "packages/*/src/**",
+        "!packages/*/src/index.ts",
+        "!packages/dsh-connectors-default/src/*/index.ts"
+      ]
+    },
+    {
+      "path": "./.biome/plugins/26-host-clock.grit",
+      "includes": ["packages/*/src/host/**", "packages/dsh-connectors-default/src/*/host/**"]
+    },
+    {
+      "path": "./.biome/plugins/29-shared-readonly.grit",
+      "includes": ["packages/*/src/shared/**", "packages/dsh-connectors-default/src/*/shared/**"]
+    },
+    {
+      "path": "./.biome/plugins/31-document-body.grit",
+      "includes": ["packages/*/src/client/**", "packages/dsh-connectors-default/src/*/client/**"]
+    },
+    {
+      "path": "./.biome/plugins/32-style-colors.grit",
+      "includes": [
+        "packages/*/src/client/styles*.ts",
+        "packages/*/src/client/ui/styles*.ts",
+        "packages/dsh-connectors-default/src/*/client/styles*.ts"
+      ]
+    },
+    {
+      "path": "./.biome/plugins/98-disposer-void.grit",
+      "includes": ["packages/*/src/**"]
+    }
+  ],
+  "overrides": [
+    {
+      "includes": ["packages/*/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@loutres/*/src",
+                      "@loutres/*/src/**",
+                      "@loutres/*/lib",
+                      "@loutres/*/lib/**",
+                      "**/dsh-connectors/src/**",
+                      "**/dsh-connectors/lib/**",
+                      "**/dsh-connectors-default/src/**",
+                      "**/dsh-connectors-default/lib/**"
+                    ],
+                    "message": "Design rule 15: do not import another package's src/ or lib/; import its public entry (e.g. @loutres/dsh-connectors), because internal paths change without notice."
+                  }
+                ]
+              }
+            }
+          },
+          "nursery": {
+            "noFloatingPromises": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/*/src/**", "!packages/*/src/index.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@loutres/*/src",
+                      "@loutres/*/src/**",
+                      "@loutres/*/lib",
+                      "@loutres/*/lib/**",
+                      "**/dsh-connectors/src/**",
+                      "**/dsh-connectors/lib/**",
+                      "**/dsh-connectors-default/src/**",
+                      "**/dsh-connectors-default/lib/**"
+                    ],
+                    "message": "Design rule 15: do not import another package's src/ or lib/; import its public entry (e.g. @loutres/dsh-connectors), because internal paths change without notice."
+                  },
+                  {
+                    "group": ["node:fs", "node:fs/**", "fs", "fs/**", "node:os", "os"],
+                    "message": "Design rule 14: only src/index.ts may import node:fs and node:os; inject the file system or home directory as a dependency, so modules stay testable."
+                  },
+                  {
+                    "group": ["node:crypto", "crypto"],
+                    "message": "Design rule 14: only src/index.ts may import node:crypto; take ids from an injected newId(), so modules stay deterministic."
+                  }
+                ]
+              }
+            }
+          },
+          "nursery": {
+            "noFloatingPromises": "error"
+          }
+        }
+      }
+    },
+    {
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@loutres/*/src",
+                      "@loutres/*/src/**",
+                      "@loutres/*/lib",
+                      "@loutres/*/lib/**",
+                      "**/dsh-connectors/src/**",
+                      "**/dsh-connectors/lib/**",
+                      "**/dsh-connectors-default/src/**",
+                      "**/dsh-connectors-default/lib/**"
+                    ],
+                    "message": "Design rule 15: do not import another package's src/ or lib/; import its public entry (e.g. @loutres/dsh-connectors), because internal paths change without notice."
+                  },
+                  {
+                    "group": [
+                      "client",
+                      "client/**",
+                      "./client",
+                      "./client/**",
+                      "../client",
+                      "../client/**",
+                      "../../client",
+                      "../../client/**",
+                      "../../../client",
+                      "../../../client/**"
+                    ],
+                    "message": "Design rule 11: host/ must not import client/; share types and functions through shared/, because browser code does not run on the Host."
+                  },
+                  {
+                    "group": ["node:fs", "node:fs/**", "fs", "fs/**", "node:os", "os"],
+                    "message": "Design rule 14: only src/index.ts may import node:fs and node:os; inject the file system or home directory as a dependency, so modules stay testable."
+                  },
+                  {
+                    "group": ["node:crypto", "crypto"],
+                    "message": "Design rule 14: only src/index.ts may import node:crypto; take ids from an injected newId(), so modules stay deterministic."
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "setTimeout": "Design rule 26: do not call setTimeout in a Host module; take a later()/scheduler dependency wired in src/index.ts, so the module stays deterministic under test.",
+                  "setInterval": "Design rule 26: do not call setInterval in a Host module; take a later()/scheduler dependency wired in src/index.ts, so the module stays deterministic under test."
+                }
+              }
+            }
+          },
+          "nursery": {
+            "noFloatingPromises": "error"
+          }
+        }
+      },
+      "includes": [
+        "packages/dsh-connectors/src/host/**",
+        "packages/dsh-connectors-default/src/*/host/**"
+      ]
+    },
+    {
+      "includes": [
+        "packages/dsh-connectors/src/shared/**",
+        "packages/dsh-connectors-default/src/*/shared/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@loutres/*/src",
+                      "@loutres/*/src/**",
+                      "@loutres/*/lib",
+                      "@loutres/*/lib/**",
+                      "**/dsh-connectors/src/**",
+                      "**/dsh-connectors/lib/**",
+                      "**/dsh-connectors-default/src/**",
+                      "**/dsh-connectors-default/lib/**"
+                    ],
+                    "message": "Design rule 15: do not import another package's src/ or lib/; import its public entry (e.g. @loutres/dsh-connectors), because internal paths change without notice."
+                  },
+                  {
+                    "group": [
+                      "host",
+                      "host/**",
+                      "./host",
+                      "./host/**",
+                      "../host",
+                      "../host/**",
+                      "../../host",
+                      "../../host/**",
+                      "../../../host",
+                      "../../../host/**"
+                    ],
+                    "message": "Design rule 9: shared/ must not import host/; move the code to shared/ or into the Host module, because shared/ is pure and also runs in the browser."
+                  },
+                  {
+                    "group": [
+                      "client",
+                      "client/**",
+                      "./client",
+                      "./client/**",
+                      "../client",
+                      "../client/**",
+                      "../../client",
+                      "../../client/**",
+                      "../../../client",
+                      "../../../client/**"
+                    ],
+                    "message": "Design rule 9: shared/ must not import client/; move the code to shared/, because shared/ is the pure layer both halves import."
+                  },
+                  {
+                    "group": ["node:*", "node:*/**"],
+                    "message": "Design rule 9: shared/ must not import Node built-ins; keep shared/ pure, because the browser half imports it too."
+                  },
+                  {
+                    "group": ["@deepseek-ai/*", "@deepseek-ai/*/**"],
+                    "message": "Design rule 9: shared/ must not import @deepseek-ai packages; keep shared/ as plain types and functions, so it stays browser-safe and free of DSH versions."
+                  }
+                ]
+              }
+            }
+          },
+          "nursery": {
+            "noFloatingPromises": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/dsh-connectors/src/client/**",
+        "packages/dsh-connectors-default/src/*/client/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@loutres/*/src",
+                      "@loutres/*/src/**",
+                      "@loutres/*/lib",
+                      "@loutres/*/lib/**",
+                      "**/dsh-connectors/src/**",
+                      "**/dsh-connectors/lib/**",
+                      "**/dsh-connectors-default/src/**",
+                      "**/dsh-connectors-default/lib/**"
+                    ],
+                    "message": "Design rule 15: do not import another package's src/ or lib/; import its public entry (e.g. @loutres/dsh-connectors), because internal paths change without notice."
+                  },
+                  {
+                    "group": [
+                      "host",
+                      "host/**",
+                      "./host",
+                      "./host/**",
+                      "../host",
+                      "../host/**",
+                      "../../host",
+                      "../../host/**",
+                      "../../../host",
+                      "../../../host/**"
+                    ],
+                    "message": "Design rule 10: client/ must not import host/; share types and functions through shared/, because Host code does not run in the browser."
+                  },
+                  {
+                    "group": ["node:*", "node:*/**"],
+                    "message": "Design rule 10: client/ must not import Node built-ins; the browser half has no Node runtime, so use browser APIs or move the work to the Host."
+                  }
+                ]
+              }
+            }
+          },
+          "nursery": {
+            "noFloatingPromises": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": [".biome/plugins/**"],
+      "formatter": {
+        "enabled": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "name": "@loutres/dsh-connectors-default",
+  "version": "0.1.0",
+  "description": "The default connectors of the connector platform of DeepSeek Harness.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1outres/dsh-connectors.git",
+    "directory": "packages/dsh-connectors-default"
+  },
+  "type": "module",
+  "exports": {
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "src",
+    "rows",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "scripts": {
+    "prepublishOnly": "node ../../scripts/build.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "connector",
+    "deepseek-harness"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "dsh": ">=0.3.0-rc.1 <0.4.0-0",
+    "node": "^24.22.3"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.2.1"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "~4.2.1"
+  },
+  "dependencies": {
+    "@loutres/dsh-connectors": "workspace:*"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": [
+        "./cordis.patch.yml"
+      ]
+    }
+  }
+}
