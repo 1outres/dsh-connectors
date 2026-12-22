@@ -57,6 +57,7 @@ describe("process consents", () => {
       entryId: "e1",
       digest: "d4",
       argv: ["echo"],
+      cwd: "/work",
       envKeys: [],
     })
     let changes = 0

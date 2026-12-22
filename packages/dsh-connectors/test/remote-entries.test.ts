@@ -132,6 +132,7 @@ describe("the entries Remote", () => {
       entryId: wiki.id,
       digest: "abc",
       argv: ["node", "server.js"],
+      cwd: "/work",
       envKeys: [],
     })
     expect(await s.handlers.grantConsent(owner, wiki.id, "abc")).toEqual({

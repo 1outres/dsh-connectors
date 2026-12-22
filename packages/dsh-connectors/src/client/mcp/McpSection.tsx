@@ -265,10 +265,15 @@ function ChangedTools(props: BodyProps & { readonly view: McpEntryView }) {
 function ActiveTools(props: { readonly tools: readonly McpToolView[] }) {
   const { t } = useFace()
   const unused = props.tools.filter((tool) => !isMcpToolViewUsable(tool))
-  const used = props.tools.length - unused.length
+  const total = props.tools.length
+  const usable = total - unused.length
+  const count =
+    unused.length === 0
+      ? t("mcp.tools.count", { total })
+      : t("mcp.tools.countUnused", { total, usable })
   return (
     <Group title={t("mcp.tools.title")} marks={{ "data-dshc-mcp-tools": "active" }}>
-      <NoteRow text={t("mcp.tools.count", { count: used })} />
+      <NoteRow text={count} />
       {unused.map((tool) => (
         <Row
           key={tool.mcpName}

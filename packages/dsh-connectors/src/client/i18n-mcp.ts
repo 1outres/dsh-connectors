@@ -92,7 +92,9 @@ export const mcpEn = {
   "mcp.tools.permission": "What {tool} may do",
   "mcp.tools.readOnly": "Read only",
   "mcp.tools.unused": "Not used",
-  "mcp.tools.count": "{count} tools from the server. Choose what each may do in Tools above.",
+  "mcp.tools.count": "{total} tools from the server. Choose what each may do in Tools above.",
+  "mcp.tools.countUnused":
+    "{total} tools from the server, {usable} usable. Choose what each may do in Tools above.",
   "mcp.changes.title": "What changed",
   "mcp.changes.added": "Added",
   "mcp.changes.removed": "Removed",
@@ -195,7 +197,9 @@ export const mcpJa: { readonly [Key in keyof typeof mcpEn]: string } = {
   "mcp.tools.readOnly": "読むだけ",
   "mcp.tools.unused": "使いません",
   "mcp.tools.count":
-    "サーバーのツールは {count} 個です。何をしてよいかは上の「ツール」で決めます。",
+    "サーバーのツールは {total} 個です。何をしてよいかは上の「ツール」で決めます。",
+  "mcp.tools.countUnused":
+    "サーバーのツールは {total} 個で、{usable} 個を使えます。何をしてよいかは上の「ツール」で決めます。",
   "mcp.changes.title": "変わったところ",
   "mcp.changes.added": "追加",
   "mcp.changes.removed": "削除",

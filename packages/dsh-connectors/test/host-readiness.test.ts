@@ -220,6 +220,7 @@ describe("readiness", () => {
       entryId: entry.id,
       digest: "d1",
       argv: ["echo", "hi"],
+      cwd: "/work",
       envKeys: ["A"],
     })
     expect(s.hub.readiness.readiness(bot, entry.id)).toEqual({
@@ -376,6 +377,7 @@ describe("readiness", () => {
       entryId: entry.id,
       digest: "d1",
       argv: ["node", "server.js"],
+      cwd: "/work",
       envKeys: [],
     })
     expect(s.hub.readiness.readiness(bot, entry.id)).toMatchObject({

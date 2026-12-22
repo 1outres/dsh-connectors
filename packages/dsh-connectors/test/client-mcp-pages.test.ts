@@ -155,7 +155,15 @@ describe("the MCP section of an entry", () => {
       mcpView({ transport: "stdio", load: "target" }),
       undefined,
       draftEntry({
-        consents: [{ entryId: "m1", digest: "d1", argv: ["node", "server.js"], envKeys: [] }],
+        consents: [
+          {
+            entryId: "m1",
+            digest: "d1",
+            argv: ["node", "server.js"],
+            cwd: "/work",
+            envKeys: [],
+          },
+        ],
       }),
     )
     expect(html).toContain('data-dshc-mcp-consent=""')
@@ -179,6 +187,52 @@ describe("the MCP section of an entry", () => {
     )
     expect(html).toContain('data-dshc-mcp-tools="active"')
     expect(html).toContain("Not used")
+  })
+
+  it("shows how many tools the server has and how many are usable", () => {
+    const html = section(
+      mcpView({
+        phase: "active",
+        tools: [
+          {
+            mcpName: "Read Note",
+            name: "read_note",
+            description: "Read a note",
+            readOnly: true,
+            permission: "allow",
+          },
+          { mcpName: "bad", description: "Bad", readOnly: false, unusable: "no schema" },
+        ],
+      }),
+    )
+    expect(html).toContain(
+      "2 tools from the server, 1 usable. Choose what each may do in Tools above.",
+    )
+  })
+
+  it("shows only the server count when every tool is usable", () => {
+    const html = section(
+      mcpView({
+        phase: "active",
+        tools: [
+          {
+            mcpName: "Read Note",
+            name: "read_note",
+            description: "Read a note",
+            readOnly: true,
+            permission: "allow",
+          },
+          {
+            mcpName: "Write Note",
+            name: "write_note",
+            description: "Write a note",
+            readOnly: false,
+            permission: "ask",
+          },
+        ],
+      }),
+    )
+    expect(html).toContain("2 tools from the server. Choose what each may do in Tools above.")
   })
 })
 

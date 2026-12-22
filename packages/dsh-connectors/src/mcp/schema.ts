@@ -13,12 +13,41 @@ type TypeName = (typeof TYPE_NAMES)[number]
 
 const SCALAR_TYPES: readonly TypeName[] = ["string", "number", "integer", "boolean", "null"]
 
+const OBJECT_KEYWORDS = [
+  "properties",
+  "required",
+  "additionalProperties",
+  "propertyNames",
+  "minProperties",
+  "maxProperties",
+  "dependentRequired",
+] as const
+
+const ARRAY_KEYWORDS = [
+  "items",
+  "minItems",
+  "maxItems",
+  "uniqueItems",
+  "minContains",
+  "maxContains",
+] as const
+
+const NUMBER_KEYWORDS = [
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "multipleOf",
+] as const
+
+const STRING_KEYWORDS = ["minLength", "maxLength", "pattern", "format"] as const
+
 const KEYWORDS_OF_TYPE: Readonly<Record<TypeName, readonly string[]>> = {
-  object: ["properties", "required", "additionalProperties", "propertyNames"],
-  array: ["items"],
-  number: ["minimum", "maximum"],
-  integer: ["minimum", "maximum"],
-  string: [],
+  object: OBJECT_KEYWORDS,
+  array: ARRAY_KEYWORDS,
+  number: NUMBER_KEYWORDS,
+  integer: NUMBER_KEYWORDS,
+  string: STRING_KEYWORDS,
   boolean: [],
   null: [],
 }
@@ -40,13 +69,97 @@ const described = (node: SchemaNode, notes: readonly string[]) => {
   }
 }
 
+function keywordText(value: unknown, path: string, key: string): string {
+  if (typeof value !== "string") throw new Error(`${path}.${key} is not text`)
+  return value
+}
+
+function keywordNumber(value: unknown, path: string, key: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(`${path}.${key} is not a number`)
+  }
+  return value
+}
+
+function keywordCount(value: unknown, path: string, key: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new Error(`${path}.${key} is not a non-negative integer`)
+  }
+  return value
+}
+
+function keywordBoolean(value: unknown, path: string, key: string): boolean {
+  if (typeof value !== "boolean") throw new Error(`${path}.${key} is not a boolean`)
+  return value
+}
+
+function dependentRequiredNotes(value: unknown, path: string, key: string): readonly string[] {
+  if (!isNode(value)) throw new Error(`${path}.${key} is not an object of name lists`)
+  const notes: string[] = []
+  for (const [name, needs] of Object.entries(value)) {
+    if (!Array.isArray(needs) || needs.some((need) => typeof need !== "string")) {
+      throw new Error(`${path}.${key} is not an object of name lists`)
+    }
+    if (needs.length > 0) {
+      notes.push(`when ${name} is present, also required: ${needs.join(", ")}`)
+    }
+  }
+  return notes
+}
+
+function constraintNotes(key: string, value: unknown, path: string): readonly string[] | undefined {
+  switch (key) {
+    case "minimum":
+      return [`at least ${String(keywordNumber(value, path, key))}`]
+    case "maximum": {
+      const limit = keywordNumber(value, path, key)
+      return limit === Number.MAX_SAFE_INTEGER ? [] : [`at most ${String(limit)}`]
+    }
+    case "exclusiveMinimum":
+      return [`more than ${String(keywordNumber(value, path, key))}`]
+    case "exclusiveMaximum":
+      return [`less than ${String(keywordNumber(value, path, key))}`]
+    case "multipleOf": {
+      const factor = keywordNumber(value, path, key)
+      if (factor <= 0) throw new Error(`${path}.${key} is not a positive number`)
+      return [`a multiple of ${String(factor)}`]
+    }
+    case "minLength":
+      return [`at least ${String(keywordCount(value, path, key))} characters`]
+    case "maxLength":
+      return [`at most ${String(keywordCount(value, path, key))} characters`]
+    case "pattern":
+      return [`matching ${keywordText(value, path, key)}`]
+    case "format":
+      return [`format ${keywordText(value, path, key)}`]
+    case "minItems":
+      return [`at least ${String(keywordCount(value, path, key))} items`]
+    case "maxItems":
+      return [`at most ${String(keywordCount(value, path, key))} items`]
+    case "uniqueItems":
+      return keywordBoolean(value, path, key) ? ["unique items"] : []
+    case "minContains":
+      return [`at least ${String(keywordCount(value, path, key))} matching items`]
+    case "maxContains":
+      return [`at most ${String(keywordCount(value, path, key))} matching items`]
+    case "minProperties":
+      return [`at least ${String(keywordCount(value, path, key))} properties`]
+    case "maxProperties":
+      return [`at most ${String(keywordCount(value, path, key))} properties`]
+    case "dependentRequired":
+      return dependentRequiredNotes(value, path, key)
+    default:
+      return undefined
+  }
+}
+
 function convert(node: unknown, path: string): SchemaNode {
   if (!isNode(node)) throw new Error(`${path} is not a schema object`)
   if (Array.isArray(node.type)) return convertTypeList(node, path)
   const out: Record<string, unknown> = {}
   const notes: string[] = []
   for (const [key, value] of Object.entries(node)) {
-    if (key === "$schema") continue
+    if (key === "$schema" || key.startsWith("x-")) continue
     if (TEXT.has(key)) {
       if (typeof value !== "string") throw new Error(`${path}.${key} is not text`)
       out[key] = value
@@ -76,12 +189,12 @@ function convert(node: unknown, path: string): SchemaNode {
       if (!isNode(value) || value.type !== "string" || Object.keys(value).length !== 1) {
         throw new Error(`${path}.propertyNames is more than "any string"`)
       }
-    } else if (key === "minimum") {
-      notes.push(`at least ${String(value)}`)
-    } else if (key === "maximum") {
-      if (value !== Number.MAX_SAFE_INTEGER) notes.push(`at most ${String(value)}`)
     } else {
-      throw new Error(`${path}.${key} is a keyword the conversion does not know`)
+      const keywordNotes = constraintNotes(key, value, path)
+      if (keywordNotes === undefined) {
+        throw new Error(`${path}.${key} is a keyword the conversion does not know`)
+      }
+      notes.push(...keywordNotes)
     }
   }
   for (const key of Object.keys(out)) {
@@ -150,7 +263,7 @@ function branchesOf(
   const branches = new Map<TypeName, Record<string, unknown>>()
   for (const type of types) branches.set(type, { type })
   for (const [key, value] of Object.entries(node)) {
-    if (key === "$schema" || key === "type") continue
+    if (key === "$schema" || key === "type" || key.startsWith("x-")) continue
     if (ANNOTATIONS.has(key) || key === "enum" || key === "const") continue
     const owners = TYPE_NAMES.filter((type) => KEYWORDS_OF_TYPE[type].includes(key))
     if (owners.length === 0) {

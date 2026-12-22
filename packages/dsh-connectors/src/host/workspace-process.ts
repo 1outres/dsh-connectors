@@ -65,16 +65,23 @@ function close(stdin: WorkspaceStdin): Promise<void> {
   })
 }
 
+function resolveCwd(root: string | undefined, cwd: string | undefined): string {
+  if (root === undefined) throw new Error("the Workspace no longer exists")
+  if (cwd === undefined) return resolve(root)
+  return isAbsolute(cwd) ? resolve(cwd) : resolve(root, cwd)
+}
+
 export function createWorkspaceProcess(deps: WorkspaceProcessDeps): ProcessSpawn {
   const review = (spec: ProcessSpec): ProcessReview => {
-    const digest = deps.hash(processSpecText(spec))
+    const cwd = resolveCwd(deps.workspacePath(), spec.cwd)
+    const digest = deps.hash(processSpecText({ ...spec, cwd }))
     if (deps.consents.granted(deps.entryId, digest)) return { kind: "allowed" }
     const envKeys = Object.keys(spec.env ?? {}).sort()
     deps.consents.request({
       entryId: deps.entryId,
       digest,
       argv: [...spec.argv],
-      ...(spec.cwd === undefined ? {} : { cwd: spec.cwd }),
+      cwd,
       envKeys,
     })
     const command = spec.argv.join(" ")
@@ -91,18 +98,13 @@ export function createWorkspaceProcess(deps: WorkspaceProcessDeps): ProcessSpawn
     location: "host",
     review,
     async spawn(spec, signal): Promise<ProcessHandle> {
-      const digest = deps.hash(processSpecText(spec))
+      const root = deps.workspacePath()
+      if (root === undefined) throw new Error("the Workspace no longer exists")
+      const cwd = resolveCwd(root, spec.cwd)
+      const digest = deps.hash(processSpecText({ ...spec, cwd }))
       if (!deps.consents.granted(deps.entryId, digest)) {
         throw new Error("the user has not allowed this process, so it did not run")
       }
-      const root = deps.workspacePath()
-      if (root === undefined) throw new Error("the Workspace no longer exists")
-      const cwd =
-        spec.cwd === undefined
-          ? root
-          : isAbsolute(spec.cwd)
-            ? resolve(spec.cwd)
-            : resolve(root, spec.cwd)
       if (!insideRoot(resolve(root), cwd)) {
         throw new Error(
           `refusing to run the process outside the Workspace directory ${root}: ${spec.cwd ?? ""}`,

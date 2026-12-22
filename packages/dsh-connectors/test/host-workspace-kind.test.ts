@@ -298,7 +298,7 @@ describe("the Workspace target kind", () => {
         entryId: "e1",
         digest,
         argv: ["node", "server.js"],
-        cwd: "sub",
+        cwd: "/src/project/sub",
         envKeys: ["A", "B"],
       },
     ])
@@ -337,6 +337,44 @@ describe("the Workspace target kind", () => {
     expect(handle.stderr()).toBe("err")
     expect(await handle.done).toEqual({ exitCode: 0, signal: null })
     handle.terminate()
+  })
+
+  it("asks for consent with the resolved working directory and its digest", async () => {
+    const fixture = hubFixture()
+    const s = workspaceSetup({ consents: fixture.runtime.consents })
+    const process = s.kind
+      .capabilities({ kind: "workspace", id: "w1" })
+      .open("process", scope("e1")) as ProcessSpawn
+    const review = process.review({ argv: ["echo"] })
+    if (review.kind !== "consent") throw new Error("expected consent")
+    expect(fixture.hub.consents.pending()).toEqual([
+      {
+        entryId: "e1",
+        digest: review.digest,
+        argv: ["echo"],
+        cwd: "/src/project",
+        envKeys: [],
+      },
+    ])
+    expect(process.review({ argv: ["echo"], cwd: "/src/project" })).toEqual({
+      kind: "consent",
+      digest: review.digest,
+      reason: expect.anything(),
+    })
+    const relative = process.review({ argv: ["echo"], cwd: "sub" })
+    const absolute = process.review({ argv: ["echo"], cwd: "/src/project/sub" })
+    if (relative.kind !== "consent" || absolute.kind !== "consent") {
+      throw new Error("expected consent")
+    }
+    expect(relative.digest).toBe(absolute.digest)
+    const other = s.kind
+      .capabilities({ kind: "workspace", id: "w2" })
+      .open("process", scope("e1")) as ProcessSpawn
+    const otherReview = other.review({ argv: ["echo"] })
+    if (otherReview.kind !== "consent") throw new Error("expected consent")
+    expect(otherReview.digest).not.toBe(review.digest)
+    s.targets.length = 0
+    expect(() => process.review({ argv: ["echo"] })).toThrow("the Workspace no longer exists")
   })
 
   it("refuses a process directory outside the workspace and requires a grant per entry", async () => {

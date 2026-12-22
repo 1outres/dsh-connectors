@@ -168,14 +168,10 @@ export function ConsentGroup(props: { readonly entry: EntryView }) {
             <dd>
               <Code>{request.argv.join(" ")}</Code>
             </dd>
-            {request.cwd !== undefined && (
-              <>
-                <dt>{t("consent.cwd")}</dt>
-                <dd>
-                  <Code>{request.cwd}</Code>
-                </dd>
-              </>
-            )}
+            <dt>{t("consent.cwd")}</dt>
+            <dd>
+              <Code>{request.cwd}</Code>
+            </dd>
             <dt>{t("consent.env")}</dt>
             <dd>
               {request.envKeys.length === 0 ? t("consent.noEnv") : request.envKeys.join(", ")}

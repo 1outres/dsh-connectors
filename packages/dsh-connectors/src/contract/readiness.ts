@@ -30,7 +30,7 @@ export interface ProcessConsentRequest {
   readonly entryId: string
   readonly digest: string
   readonly argv: readonly string[]
-  readonly cwd?: string
+  readonly cwd: string
   readonly envKeys: readonly string[]
 }
 

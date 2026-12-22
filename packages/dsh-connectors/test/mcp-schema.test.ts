@@ -3,6 +3,54 @@ import { toolSchema } from "../src/mcp/schema"
 
 const object = (property: object) => ({ type: "object", properties: { x: property } })
 
+const getHeaderParamsSchema = {
+  $schema: "https://json-schema.org/draft/2020-12/schema",
+  type: "object",
+  properties: {
+    region: {
+      type: "string",
+      description: "A region name, e.g. eu-west. Mirrored into the Mcp-Param-Region HTTP header.",
+      "x-mcp-header": "Region",
+    },
+    repeat: {
+      type: "integer",
+      minimum: 1,
+      maximum: 3,
+      default: 1,
+      description: "How many times to repeat the region in the result (1-3)",
+    },
+  },
+  required: ["region"],
+  additionalProperties: false,
+}
+
+const gzipFileAsResourceSchema = {
+  $schema: "https://json-schema.org/draft/2020-12/schema",
+  type: "object",
+  properties: {
+    name: {
+      default: "README.md.gz",
+      type: "string",
+      maxLength: 255,
+      description: "Name of the output file (at most 255 characters)",
+    },
+    data: {
+      default:
+        "https://raw.githubusercontent.com/modelcontextprotocol/servers/refs/heads/main/README.md",
+      type: "string",
+      format: "uri",
+      description: "URL or data URI of the file content to compress",
+    },
+    outputType: {
+      default: "resourceLink",
+      description:
+        "How the resulting gzipped file should be returned. 'resourceLink' returns a link to a resource that can be read later, 'resource' returns a full resource object.",
+      type: "string",
+      enum: ["resourceLink", "resource"],
+    },
+  },
+}
+
 describe("the schema conversion", () => {
   it("drops what the subset cannot say and says it in the description", () => {
     expect(
@@ -180,11 +228,161 @@ describe("the schema conversion", () => {
   })
 
   it("refuses what it does not know or cannot convert faithfully", () => {
-    expect(() => toolSchema(object({ type: "string", pattern: "a" }), "t")).toThrow(/pattern/)
+    expect(() => toolSchema(object({ type: "string", not: { type: "string" } }), "t")).toThrow(
+      /\.not is a keyword the conversion does not know/,
+    )
     expect(() =>
       toolSchema(object({ anyOf: [{ type: "string" }, { type: "string", enum: ["a"] }] }), "t"),
     ).toThrow(/overlap/)
     expect(() => toolSchema({ type: "string" }, "t")).toThrow(/not an object/)
+  })
+
+  it("turns the validation keywords of each type into notes", () => {
+    expect(
+      toolSchema(
+        {
+          type: "object",
+          properties: {
+            text: {
+              type: "string",
+              minLength: 1,
+              maxLength: 8,
+              pattern: "^[a-z]+$",
+              format: "email",
+            },
+            count: {
+              type: "number",
+              multipleOf: 0.5,
+              exclusiveMinimum: 0,
+              exclusiveMaximum: 10,
+            },
+            pair: {
+              type: "array",
+              items: { type: "string" },
+              minItems: 1,
+              maxItems: 4,
+              uniqueItems: true,
+            },
+            map: {
+              type: "object",
+              properties: { a: { type: "string" } },
+              minProperties: 1,
+              maxProperties: 3,
+              dependentRequired: { a: ["b", "c"] },
+            },
+          },
+        },
+        "t",
+      ),
+    ).toEqual({
+      type: "object",
+      properties: {
+        text: {
+          type: "string",
+          description:
+            "(at least 1 characters; at most 8 characters; matching ^[a-z]+$; format email)",
+        },
+        count: { type: "number", description: "(a multiple of 0.5; more than 0; less than 10)" },
+        pair: {
+          type: "array",
+          items: { type: "string" },
+          description: "(at least 1 items; at most 4 items; unique items)",
+        },
+        map: {
+          type: "object",
+          properties: { a: { type: "string" } },
+          description:
+            "(at least 1 properties; at most 3 properties; when a is present, also required: b, c)",
+        },
+      },
+    })
+  })
+
+  it("splits the new keywords in a type list and drops vendor annotations", () => {
+    expect(
+      toolSchema(
+        object({
+          type: ["string", "null"],
+          maxLength: 3,
+          description: "X",
+          "x-vendor-note": { any: "value" },
+        }),
+        "t",
+      ),
+    ).toEqual({
+      type: "object",
+      properties: {
+        x: {
+          description: "X",
+          oneOf: [{ type: "string", description: "(at most 3 characters)" }, { type: "null" }],
+        },
+      },
+    })
+  })
+
+  it("refuses a validation keyword with a value it cannot read", () => {
+    expect(() => toolSchema(object({ type: "string", maxLength: -1 }), "t")).toThrow(
+      /\.maxLength is not a non-negative integer/,
+    )
+    expect(() => toolSchema(object({ type: "string", maxLength: "3" }), "t")).toThrow(
+      /\.maxLength is not a non-negative integer/,
+    )
+    expect(() => toolSchema(object({ type: "array", uniqueItems: "yes" }), "t")).toThrow(
+      /\.uniqueItems is not a boolean/,
+    )
+    expect(() =>
+      toolSchema(object({ type: "object", dependentRequired: { a: "b" } }), "t"),
+    ).toThrow(/\.dependentRequired is not an object of name lists/)
+    expect(() => toolSchema(object({ type: "number", multipleOf: 0 }), "t")).toThrow(
+      /\.multipleOf is not a positive number/,
+    )
+  })
+
+  it("converts the get-header-params schema of server-everything", () => {
+    expect(toolSchema(getHeaderParamsSchema, "get-header-params")).toEqual({
+      type: "object",
+      properties: {
+        region: {
+          type: "string",
+          description:
+            "A region name, e.g. eu-west. Mirrored into the Mcp-Param-Region HTTP header.",
+        },
+        repeat: {
+          type: "integer",
+          default: 1,
+          description:
+            "How many times to repeat the region in the result (1-3) (at least 1; at most 3)",
+        },
+      },
+      required: ["region"],
+      additionalProperties: false,
+    })
+  })
+
+  it("converts the gzip-file-as-resource schema of server-everything", () => {
+    expect(toolSchema(gzipFileAsResourceSchema, "gzip-file-as-resource")).toEqual({
+      type: "object",
+      properties: {
+        name: {
+          default: "README.md.gz",
+          type: "string",
+          description: "Name of the output file (at most 255 characters) (at most 255 characters)",
+        },
+        data: {
+          default:
+            "https://raw.githubusercontent.com/modelcontextprotocol/servers/refs/heads/main/README.md",
+          type: "string",
+          description: "URL or data URI of the file content to compress (format uri)",
+        },
+        outputType: {
+          default: "resourceLink",
+          description:
+            "How the resulting gzipped file should be returned. 'resourceLink' returns a link to a resource that can be read later, 'resource' returns a full resource object.",
+          type: "string",
+          enum: ["resourceLink", "resource"],
+        },
+      },
+    })
   })
 
   it("refuses a schema its own result cannot express", () => {
