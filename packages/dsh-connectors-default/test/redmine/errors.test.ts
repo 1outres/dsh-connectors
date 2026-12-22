@@ -10,7 +10,7 @@ describe("Redmine's errors", () => {
     const view = await setup.ready()
     setup.fake.users.delete(BOT.id)
     await expect(run(setup, "list_projects", {})).rejects.toThrow(
-      "Redmine did not accept the key (HTTP 401). The user must enter the key again in the bot's Connectors settings.",
+      "Redmine did not accept the key (HTTP 401). The user must enter the key again in the Connectors settings.",
     )
     await settle()
     expect(setup.connectionStore.get(view.id)?.status).toBe("needs-reauth")

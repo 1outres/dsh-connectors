@@ -1,10 +1,19 @@
-import type { ConnectionView, ConnectorText, EntryBlock } from "../../contract"
+import type {
+  ConnectionView,
+  ConnectorIcon,
+  ConnectorReadiness,
+  ConnectorText,
+  SourceItem,
+} from "../../contract"
 import type { EntryView, HubPage } from "../../shared/hub-views"
 
+export type RowStatus =
+  | { readonly kind: "unfinished" }
+  | { readonly kind: "blocked" }
+  | { readonly kind: "readiness"; readonly readiness: ConnectorReadiness }
+  | { readonly kind: "none" }
+
 export type RowMeta =
-  | { readonly kind: "block"; readonly block: EntryBlock }
-  | { readonly kind: "failed"; readonly reason: string }
-  | { readonly kind: "unavailable"; readonly reason: string }
   | { readonly kind: "summary"; readonly text: string }
   | { readonly kind: "accounts"; readonly names: readonly string[] }
   | { readonly kind: "no-account" }
@@ -29,15 +38,6 @@ export function rowMetaOf(
   entry: EntryView,
   connections: readonly ConnectionView[] | undefined,
 ): RowMeta {
-  const [block] = entry.blocks
-  if (block !== undefined) return { kind: "block", block }
-  const readiness = entry.readiness
-  if (entry.switch.on && readiness?.state === "failed") {
-    return { kind: "failed", reason: readiness.reason }
-  }
-  if (entry.switch.on && readiness?.state === "unavailable") {
-    return { kind: "unavailable", reason: readiness.reason }
-  }
   if (entry.summary !== undefined) return { kind: "summary", text: entry.summary }
   if (entry.state.kind !== "built") return { kind: "none" }
   const { definition } = entry.state
@@ -46,6 +46,20 @@ export function rowMetaOf(
     return names.length === 0 ? { kind: "no-account" } : { kind: "accounts", names }
   }
   return { kind: "description", text: definition.description }
+}
+
+export function rowStatusOf(entry: EntryView): RowStatus {
+  const [block] = entry.blocks
+  if (block !== undefined) {
+    return block.kind === "build-problem" && block.unfinished === true
+      ? { kind: "unfinished" }
+      : { kind: "blocked" }
+  }
+  const readiness = entry.readiness
+  if (!entry.switch.on || readiness === undefined) return { kind: "none" }
+  return readiness.state === "ready" || readiness.state === "disabled"
+    ? { kind: "none" }
+    : { kind: "readiness", readiness }
 }
 
 export function switchLocked(entry: EntryView): boolean {
@@ -71,5 +85,15 @@ export function entryGroups(page: HubPage): EntryGroup[] {
 
 export function entryName(entry: EntryView): ConnectorText {
   if (entry.state.kind === "built") return entry.state.definition.name
-  return { en: entry.connector ?? entry.source }
+  return entry.title ?? { en: entry.connector ?? entry.source }
+}
+
+const PLAIN_ICON: ConnectorIcon = { kind: "builtin", name: "connector" }
+
+export function entryIcon(
+  entry: EntryView,
+  sources: readonly Pick<SourceItem, "id" | "icon">[],
+): ConnectorIcon {
+  if (entry.state.kind === "built") return entry.state.definition.icon
+  return sources.find((source) => source.id === entry.source)?.icon ?? PLAIN_ICON
 }

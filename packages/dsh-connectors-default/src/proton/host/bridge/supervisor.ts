@@ -79,7 +79,7 @@ const exitText = (exit: ProcessExit) =>
   exit.signal !== null ? `it was stopped by ${exit.signal}` : `it exited with code ${exit.code}`
 
 const updateText = (version: string) =>
-  `Proton requires a newer Proton Mail Bridge${version === "" ? "" : ` (${version})`}; update dsh-bots`
+  `Proton requires a newer Proton Mail Bridge${version === "" ? "" : ` (${version})`}; update @loutres/dsh-connectors-default`
 
 type Timer = "start" | "adopt" | "healthy" | "restart"
 
@@ -140,11 +140,11 @@ export function createBridgeSupervisor(deps: BridgeSupervisorDeps): BridgeSuperv
     child = undefined
     last?.stop()
     await endHolder().catch((error: unknown) => {
-      deps.warn(`bot-connector-proton: could not stop Proton Mail Bridge: ${messageOf(error)}`)
+      deps.warn(`connector-proton: could not stop Proton Mail Bridge: ${messageOf(error)}`)
     })
     await last?.exited
     await deps.afterStop().catch((error: unknown) => {
-      deps.warn(`bot-connector-proton: could not stop the gpg-agent of Bridge: ${messageOf(error)}`)
+      deps.warn(`connector-proton: could not stop the gpg-agent of Bridge: ${messageOf(error)}`)
     })
   }
 
@@ -203,7 +203,7 @@ export function createBridgeSupervisor(deps: BridgeSupervisorDeps): BridgeSuperv
       settings === undefined ? "" : ` ${server === "imap" ? settings.imapPort : settings.smtpPort}`
     fail(
       "bridge-ports",
-      `Proton Mail Bridge could not open its ${server.toUpperCase()} port${port}, because another program uses it. Stop that program, then restart dsh-bots.`,
+      `Proton Mail Bridge could not open its ${server.toUpperCase()} port${port}, because another program uses it. Stop that program, then restart DSH.`,
     )
   }
 
@@ -232,7 +232,7 @@ export function createBridgeSupervisor(deps: BridgeSupervisorDeps): BridgeSuperv
     try {
       config = parseServerConfig(text, prepared.socketDirectory)
     } catch (error) {
-      deps.warn(`bot-connector-proton: ${messageOf(error)}`)
+      deps.warn(`connector-proton: ${messageOf(error)}`)
       return
     }
     if (current?.token === config.token) return
@@ -245,7 +245,7 @@ export function createBridgeSupervisor(deps: BridgeSupervisorDeps): BridgeSuperv
         eventsOf(() => connection),
       )
     } catch (error) {
-      deps.warn(`bot-connector-proton: ${messageOf(error)}`)
+      deps.warn(`connector-proton: ${messageOf(error)}`)
       return
     }
     if (!active()) {
@@ -262,7 +262,7 @@ export function createBridgeSupervisor(deps: BridgeSupervisorDeps): BridgeSuperv
         fail(error.code, error.message)
         return
       }
-      deps.warn(`bot-connector-proton: ${messageOf(error)}`)
+      deps.warn(`connector-proton: ${messageOf(error)}`)
       await quit(connection)
       restart(messageOf(error))
       return
@@ -286,7 +286,7 @@ export function createBridgeSupervisor(deps: BridgeSupervisorDeps): BridgeSuperv
 
   const enqueue = () => {
     queue = queue.then(attempt).catch((error: unknown) => {
-      deps.warn(`bot-connector-proton: ${messageOf(error)}`)
+      deps.warn(`connector-proton: ${messageOf(error)}`)
     })
   }
 

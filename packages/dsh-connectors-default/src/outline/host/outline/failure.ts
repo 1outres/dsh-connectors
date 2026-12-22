@@ -39,7 +39,7 @@ const later = (seconds: number | undefined) =>
 export function describeFailure(failure: OutlineFailure): string {
   switch (failure.kind) {
     case "rejected":
-      return `Outline did not accept the key (HTTP ${failure.status}: ${failure.message}). The user must enter the key again in the bot's Connectors settings.`
+      return `Outline did not accept the key (HTTP ${failure.status}: ${failure.message}). The user must enter the key again in the Connectors settings.`
     case "denied":
       return failure.error === "authorization_error"
         ? `Outline: ${failure.message} (${failure.error}). ${SCOPE_HINT}`

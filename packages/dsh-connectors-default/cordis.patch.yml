@@ -1,6 +1,8 @@
 - insert:
     - id: connector-hub
       name: "@loutres/dsh-connectors"
+    - id: connector-default
+      name: "@loutres/dsh-connectors-default"
     - id: connector-mail
       name: "@loutres/dsh-connectors-default/mail"
     - id: connector-google

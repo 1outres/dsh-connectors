@@ -8,6 +8,8 @@ import {
   BASE_PACKAGE,
   BASE_ROW_ID,
   DEFAULT_DIRECTORY,
+  DEFAULT_PACKAGE,
+  DEFAULT_ROW_ID,
   PACKAGE_DIRECTORIES,
   SCOPE,
 } from "../scripts/package-kinds.mjs"
@@ -67,8 +69,9 @@ describe.each([
     const rows = patchRows(directory) as { id: string; name: string }[]
     expect(rows[0]).toEqual({ id: BASE_ROW_ID, name: BASE_PACKAGE })
     if (directoryName === DEFAULT_DIRECTORY) {
-      expect(rows.length).toBeGreaterThan(1)
-      for (const row of rows.slice(1)) {
+      expect(rows[1]).toEqual({ id: DEFAULT_ROW_ID, name: DEFAULT_PACKAGE })
+      expect(rows.length).toBeGreaterThan(2)
+      for (const row of rows.slice(2)) {
         expect(row.name.startsWith("@loutres/dsh-connectors-default/")).toBe(true)
       }
     } else {
@@ -95,6 +98,12 @@ describe(DEFAULT_DIRECTORY, () => {
     expect(defaults.dependencies?.[BASE_PACKAGE]).toBe("workspace:*")
     expect(defaults.peerDependencies?.[BASE_PACKAGE]).toBeUndefined()
     expect(defaults.devDependencies?.[BASE_PACKAGE]).toBeUndefined()
+  })
+
+  it("ships a root row that loads its browser bundle after the platform's", async () => {
+    const plugin = (await import("@loutres/dsh-connectors-default")) as { name?: unknown }
+    expect(plugin.name).toBe(DEFAULT_ROW_ID)
+    expect(defaults.dsh?.client?.inject).toContain(BASE_PACKAGE)
   })
 
   it("lists rows in its files", () => {

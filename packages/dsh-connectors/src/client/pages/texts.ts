@@ -4,6 +4,7 @@ import { blockText, type TextLabels } from "../../shared/hub-texts"
 import type { HubOverview, HubPage, PageSubject } from "../../shared/hub-views"
 import type { Translate } from "../dsh"
 import type { HubFace } from "../face"
+import type { RowStatus } from "../models/rows"
 import type { PillTone } from "../ui"
 
 export const WORKSPACE_KIND = "workspace"
@@ -84,4 +85,24 @@ export function readinessShown(
 
 export function failureText(t: Translate, cause: unknown): string {
   return t("failure", { message: cause instanceof Error ? cause.message : String(cause) })
+}
+
+export function statusShown(t: Translate, status: RowStatus): ReadinessShown | undefined {
+  switch (status.kind) {
+    case "unfinished":
+      return { tone: "warning", label: t("status.unfinished") }
+    case "blocked":
+      return { tone: "warning", label: t("status.blocked") }
+    case "readiness":
+      return readinessShown(t, status.readiness)
+    case "none":
+      return undefined
+  }
+}
+
+export function asSentence(text: string): string {
+  const trimmed = text.trim()
+  if (trimmed === "") return trimmed
+  const first = trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
+  return /[.!?。]$/.test(first) ? first : `${first}.`
 }

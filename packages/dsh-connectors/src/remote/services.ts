@@ -21,6 +21,8 @@ import type { AccountsHandlers } from "../host/remote/accounts"
 import type { AsksHandlers } from "../host/remote/asks"
 import type { RemoteCaller } from "../host/remote/caller"
 import type { EntriesHandlers } from "../host/remote/entries"
+import type { InquiriesHandlers } from "../host/remote/inquiries"
+import type { McpHandlers } from "../host/remote/mcp"
 import { watchStream } from "../host/remote/stream"
 import type {
   AsksSnapshot,
@@ -28,13 +30,23 @@ import type {
   HubOverview,
   HubPage,
   HubResult,
+  InquiriesSnapshot,
+  InquiryReply,
   NewEntryRequest,
   PageSubject,
 } from "../shared/hub-views"
 import type {
+  McpAcceptResult,
+  McpEntryWatch,
+  McpLoadRequest,
+  McpToolPermissions,
+} from "../shared/mcp-views"
+import type {
   HubAccountsApi,
   HubAsksApi,
   HubEntriesApi,
+  HubInquiriesApi,
+  HubMcpApi,
   RemoteNamespace,
 } from "../shared/remote-contract"
 
@@ -188,5 +200,68 @@ export class HubAsksRemoteService extends TypertRemoteService implements HubAsks
   async *watch(signal?: AbortSignal): AsyncIterable<AsksSnapshot> {
     const handlers = this[ASKS]
     yield* watchStream(handlers.snapshot(callerOf(this.ctx)), handlers.subscribe, signal)
+  }
+}
+
+const MCP = Symbol("connectorHubMcp")
+
+export const MCP_REMOTE = "connectorHubMcp" satisfies RemoteNamespace
+
+export class HubMcpRemoteService extends TypertRemoteService implements HubMcpApi {
+  [MCP]: McpHandlers
+
+  constructor(ctx: Context, handlers: McpHandlers) {
+    super(ctx, MCP_REMOTE)
+    this[MCP] = handlers
+  }
+
+  @Remote({ mode: "stream" })
+  async *watch(entryId: string, signal?: AbortSignal): AsyncIterable<McpEntryWatch> {
+    const handlers = this[MCP]
+    yield* watchStream(handlers.view(callerOf(this.ctx), entryId), handlers.subscribe, signal)
+  }
+
+  @Remote
+  discover(entryId: string): Promise<void> {
+    return this[MCP].discover(callerOf(this.ctx), entryId)
+  }
+
+  @Remote
+  loadTools(entryId: string, request: McpLoadRequest): Promise<void> {
+    return this[MCP].loadTools(callerOf(this.ctx), entryId, request)
+  }
+
+  @Remote
+  pinTools(entryId: string, permissions: McpToolPermissions): Promise<void> {
+    return this[MCP].pinTools(callerOf(this.ctx), entryId, permissions)
+  }
+
+  @Remote
+  acceptChanges(entryId: string, request: McpLoadRequest): Promise<McpAcceptResult> {
+    return this[MCP].acceptChanges(callerOf(this.ctx), entryId, request)
+  }
+}
+
+const INQUIRIES = Symbol("connectorHubInquiries")
+
+export const INQUIRIES_REMOTE = "connectorHubInquiries" satisfies RemoteNamespace
+
+export class HubInquiriesRemoteService extends TypertRemoteService implements HubInquiriesApi {
+  [INQUIRIES]: InquiriesHandlers
+
+  constructor(ctx: Context, handlers: InquiriesHandlers) {
+    super(ctx, INQUIRIES_REMOTE)
+    this[INQUIRIES] = handlers
+  }
+
+  @Remote({ mode: "stream" })
+  async *watch(signal?: AbortSignal): AsyncIterable<InquiriesSnapshot> {
+    const handlers = this[INQUIRIES]
+    yield* watchStream(handlers.snapshot(callerOf(this.ctx)), handlers.subscribe, signal)
+  }
+
+  @Remote
+  answer(inquiryId: string, choice: string): Promise<InquiryReply> {
+    return this[INQUIRIES].answer(callerOf(this.ctx), inquiryId, choice)
   }
 }

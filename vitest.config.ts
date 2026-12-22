@@ -7,7 +7,7 @@ const textFiles: Plugin = {
   name: "text-files",
   enforce: "pre",
   async load(id) {
-    if (!id.endsWith(".txt")) return undefined
+    if (!id.endsWith(".txt") && !id.endsWith(".svg")) return undefined
     return `export default ${JSON.stringify(await readFile(id, "utf8"))}`
   },
 }
@@ -46,6 +46,12 @@ export default defineConfig({
         find: /^@loutres\/dsh-connectors\/([a-z0-9-]+)$/,
         replacement: fileURLToPath(
           new URL("./packages/dsh-connectors/src/modules/$1.ts", import.meta.url),
+        ),
+      },
+      {
+        find: /^@loutres\/dsh-connectors-default$/,
+        replacement: fileURLToPath(
+          new URL("./packages/dsh-connectors-default/src/index.ts", import.meta.url),
         ),
       },
       {

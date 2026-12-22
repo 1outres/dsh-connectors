@@ -10,9 +10,12 @@ import type {
   ConnectorText,
   EntryBlock,
   EntryValues,
+  InquiryChoice,
+  InquiryContext,
   Permission,
   ProcessConsentRequest,
   ResolvedSwitch,
+  SessionClass,
   SourceItem,
   TargetOverride,
   TargetRef,
@@ -27,6 +30,7 @@ export interface TargetKindView {
   readonly id: string
   readonly name: ConnectorText
   readonly ownsScope: boolean
+  readonly sessionClasses?: readonly SessionClass[]
 }
 
 export interface HubOverview {
@@ -58,7 +62,7 @@ export interface DefinitionView {
 export type EntryState =
   | { readonly kind: "built"; readonly definition: DefinitionView }
   | { readonly kind: "source-missing" }
-  | { readonly kind: "problem"; readonly problem: ConnectorText }
+  | { readonly kind: "problem"; readonly problem: ConnectorText; readonly unfinished?: true }
 
 export interface EntryView {
   readonly id: string
@@ -66,6 +70,7 @@ export interface EntryView {
   readonly connector?: string
   readonly input: ConnectorJson
   readonly summary?: string
+  readonly title?: ConnectorText
   readonly scope: ConnectorScope
   readonly createdAt: number
   readonly state: EntryState
@@ -144,3 +149,20 @@ export interface AskView {
 export interface AsksSnapshot {
   readonly asks: readonly AskView[]
 }
+
+export interface InquiryView {
+  readonly id: string
+  readonly title: ConnectorText
+  readonly body: string
+  readonly choices: readonly InquiryChoice[]
+  readonly context: InquiryContext
+  readonly createdAt: number
+  readonly expiresAt: number
+}
+
+export interface InquiriesSnapshot {
+  readonly inquiries: readonly InquiryView[]
+}
+
+export type InquiryReply =
+  { readonly ok: true } | { readonly ok: false; readonly problem: ConnectorText }

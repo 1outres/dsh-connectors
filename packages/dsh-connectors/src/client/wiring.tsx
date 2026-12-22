@@ -1,8 +1,12 @@
 import type { ComponentType } from "react"
 import { CATALOG_SOURCE } from "../shared/catalog"
+import { MCP_SOURCE_ID } from "../shared/mcp-server"
 import { type ClientContext, SLOT } from "./dsh"
 import type { HubFace } from "./face"
 import { IconConnectors } from "./icons"
+import { InquiriesNotice, type InquiriesNoticeFace } from "./inquiries/InquiriesNotice"
+import { McpInput, type McpInputFace } from "./mcp/McpInput"
+import { McpSection, type McpSectionFace } from "./mcp/McpSection"
 import { ApprovalDetail, type ApprovalDetailFace } from "./pages/ApprovalDetail"
 import { CatalogPicker } from "./pages/CatalogPicker"
 import { ConnectorsSettings, type ConnectorsSettingsFace } from "./pages/ConnectorsSettings"
@@ -10,6 +14,7 @@ import { SeatHost, type SeatHostFace } from "./seats"
 import {
   ACCOUNT_SIGN_IN_SLOT,
   ENTRY_SECTION_SLOT,
+  INQUIRIES_NOTICE,
   PAGE_NOTICES_SLOT,
   SOURCE_INPUT_SLOT,
 } from "./slot-contract"
@@ -92,6 +97,27 @@ export function wireSlots(ctx: ClientContext, face: HubFace): void {
     { key: CATALOG_SOURCE },
     CatalogPicker,
     "connector-hub: catalog picker",
+  )
+  register(
+    ctx,
+    SOURCE_INPUT_SLOT,
+    { key: MCP_SOURCE_ID, inject: (): McpInputFace => ({ face }) },
+    McpInput,
+    "connector-hub: MCP form",
+  )
+  register(
+    ctx,
+    ENTRY_SECTION_SLOT,
+    { key: MCP_SOURCE_ID, inject: (): McpSectionFace => ({ face }) },
+    McpSection,
+    "connector-hub: MCP section",
+  )
+  register(
+    ctx,
+    PAGE_NOTICES_SLOT,
+    { key: INQUIRIES_NOTICE, inject: (): InquiriesNoticeFace => ({ face }) },
+    InquiriesNotice,
+    "connector-hub: inquiries",
   )
   ctx.effect(
     () =>

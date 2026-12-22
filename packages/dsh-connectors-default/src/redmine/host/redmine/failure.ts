@@ -23,7 +23,7 @@ const sentences = (messages: readonly string[]) => messages.join("; ")
 export function describeFailure(failure: RedmineFailure): string {
   switch (failure.kind) {
     case "rejected":
-      return `Redmine did not accept the key (HTTP ${failure.status}). The user must enter the key again in the bot's Connectors settings.`
+      return `Redmine did not accept the key (HTTP ${failure.status}). The user must enter the key again in the Connectors settings.`
     case "forbidden":
       return "Redmine: this account cannot see this, or its role does not allow this (or the module is off in the project)."
     case "not-found":

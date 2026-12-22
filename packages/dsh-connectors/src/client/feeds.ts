@@ -19,9 +19,17 @@ import type {
   HubOverview,
   HubPage,
   HubResult,
+  InquiriesSnapshot,
+  InquiryReply,
   NewEntryRequest,
   PageSubject,
 } from "../shared/hub-views"
+import type {
+  McpAcceptResult,
+  McpEntryWatch,
+  McpLoadRequest,
+  McpToolPermissions,
+} from "../shared/mcp-views"
 import type { RemoteResult, StreamHandle } from "./dsh"
 import { followStream } from "./follow"
 import { createStore, type Observable, type Store } from "./observable"
@@ -64,6 +72,17 @@ export interface EntryActions {
   revokeConsent(entryId: string): Promise<HubResult>
 }
 
+export interface McpActions {
+  discover(entryId: string): Promise<void>
+  loadTools(entryId: string, request: McpLoadRequest): Promise<void>
+  pinTools(entryId: string, permissions: McpToolPermissions): Promise<void>
+  acceptChanges(entryId: string, request: McpLoadRequest): Promise<McpAcceptResult>
+}
+
+export interface InquiryActions {
+  answer(inquiryId: string, choice: string): Promise<InquiryReply>
+}
+
 export interface HubClient {
   readonly overview: Observable<Loaded<HubOverview>>
   page(subject: PageSubject): Observable<Loaded<HubPage>>
@@ -72,6 +91,10 @@ export interface HubClient {
   readonly asks: Observable<Loaded<AsksSnapshot>>
   readonly entries: EntryActions
   readonly accountActions: AccountActions
+  mcp(entryId: string): Observable<Loaded<McpEntryWatch>>
+  readonly mcpActions: McpActions
+  readonly inquiries: Observable<Loaded<InquiriesSnapshot>>
+  readonly inquiryActions: InquiryActions
 }
 
 export interface HubClientDeps {
@@ -147,6 +170,7 @@ export function createHubClient(deps: HubClientDeps): HubClient {
     settledValue(run(await deps.remote))
   const entries = (remote: HubRemote) => remote.connectorHubEntries
   const accounts = (remote: HubRemote) => remote.connectorHubAccounts
+  const mcp = (remote: HubRemote) => remote.connectorHubMcp
   return {
     overview: lazyFeed(follow((remote) => entries(remote).watchOverview())),
     page: keyed(
@@ -191,6 +215,23 @@ export function createHubClient(deps: HubClientDeps): HubClient {
       rename: (connectionId, label) =>
         call((remote) => accounts(remote).rename(connectionId, label)),
       disconnect: (connectionId) => call((remote) => accounts(remote).disconnect(connectionId)),
+    },
+    mcp: keyed(
+      (entryId: string) => entryId,
+      (entryId) => lazyFeed(follow((remote) => mcp(remote).watch(entryId))),
+    ),
+    mcpActions: {
+      discover: (entryId) => call((remote) => mcp(remote).discover(entryId)),
+      loadTools: (entryId, request) => call((remote) => mcp(remote).loadTools(entryId, request)),
+      pinTools: (entryId, permissions) =>
+        call((remote) => mcp(remote).pinTools(entryId, permissions)),
+      acceptChanges: (entryId, request) =>
+        call((remote) => mcp(remote).acceptChanges(entryId, request)),
+    },
+    inquiries: lazyFeed(follow((remote) => remote.connectorHubInquiries.watch())),
+    inquiryActions: {
+      answer: (inquiryId, choice) =>
+        call((remote) => remote.connectorHubInquiries.answer(inquiryId, choice)),
     },
   }
 }

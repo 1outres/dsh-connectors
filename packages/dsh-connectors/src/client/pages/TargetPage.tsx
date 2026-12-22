@@ -173,7 +173,6 @@ function EntryList(props: {
                 key={entry.id}
                 page={page}
                 entry={entry}
-                texts={texts}
                 onOpen={() => setView({ kind: "entry", entryId: entry.id })}
               />
             ))}

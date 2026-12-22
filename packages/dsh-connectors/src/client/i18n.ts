@@ -1,4 +1,7 @@
-export const en = {
+import { inquiriesEn, inquiriesJa } from "./i18n-inquiries"
+import { mcpEn, mcpJa } from "./i18n-mcp"
+
+const hubEn = {
   "nav.connectors": "Connectors",
   "settings.tabs": "Where connectors are added",
   "tabs.workspace": "Workspace",
@@ -28,6 +31,15 @@ export const en = {
   "readiness.unavailable.environment": "Unavailable",
   "readiness.retry": "Retry",
   "readiness.retrying": "Retrying…",
+  "readiness.chooseAccount": "Choose an account",
+  "readiness.signIn": "Sign in",
+  "readiness.review": "Review",
+  "readiness.detail.accounts":
+    "This connector needs an account. Choose one in Accounts below, or sign in to add one.",
+  "readiness.detail.consent":
+    "This connector runs a program on this computer. Review the program below before it can start.",
+  "status.unfinished": "Setup needed",
+  "status.blocked": "Cannot turn on",
   "add.menu": "Add",
   "add.title": "Add",
   "add.titleOf": "Add: {source}",
@@ -139,9 +151,11 @@ export const en = {
   failure: "It did not work: {message}",
 } as const
 
+export const en = { ...hubEn, ...mcpEn, ...inquiriesEn } as const
+
 export type MessageKey = keyof typeof en
 
-export const ja: { readonly [Key in MessageKey]: string } = {
+const hubJa: { readonly [Key in keyof typeof hubEn]: string } = {
   "nav.connectors": "コネクター",
   "settings.tabs": "コネクターを足す場所",
   "tabs.workspace": "ワークスペース",
@@ -171,6 +185,15 @@ export const ja: { readonly [Key in MessageKey]: string } = {
   "readiness.unavailable.environment": "利用できません",
   "readiness.retry": "再試行",
   "readiness.retrying": "再試行しています…",
+  "readiness.chooseAccount": "アカウントを選ぶ",
+  "readiness.signIn": "サインイン",
+  "readiness.review": "確かめる",
+  "readiness.detail.accounts":
+    "このコネクターにはアカウントが必要です。下の「アカウント」で選ぶか、サインインして足してください。",
+  "readiness.detail.consent":
+    "このコネクターはこのコンピューターでプログラムを動かします。動かす前に、下でプログラムを確かめてください。",
+  "status.unfinished": "設定が必要",
+  "status.blocked": "オンにできません",
   "add.menu": "追加",
   "add.title": "追加",
   "add.titleOf": "追加: {source}",
@@ -283,4 +306,10 @@ export const ja: { readonly [Key in MessageKey]: string } = {
   "ask.all": "すべて表示",
   "ask.fold": "折りたたむ",
   failure: "うまくいきませんでした: {message}",
+}
+
+export const ja: { readonly [Key in MessageKey]: string } = {
+  ...hubJa,
+  ...mcpJa,
+  ...inquiriesJa,
 }

@@ -20,10 +20,10 @@ export const Config: z<OutlineConfig> = z.object({
         .max(MAX_UPLOAD_BYTES)
         .default(DEFAULT_MAX_UPLOAD_BYTES)
         .description(
-          "The largest file outline_upload_attachment reads from a bot's environment, in bytes. Outline's own limit is FILE_STORAGE_UPLOAD_MAX_SIZE (1,000,000 by default); Outline still refuses a file above its limit.",
+          "The largest file outline_upload_attachment reads from the place it runs in, in bytes. Outline's own limit is FILE_STORAGE_UPLOAD_MAX_SIZE (1,000,000 by default); Outline still refuses a file above its limit.",
         ),
     })
-    .description("Attachments the bots upload to Outline."),
+    .description("Attachments uploaded to Outline."),
   downloads: z
     .object({
       maxBytes: z
@@ -32,8 +32,8 @@ export const Config: z<OutlineConfig> = z.object({
         .max(MAX_DOWNLOAD_BYTES)
         .default(DEFAULT_MAX_DOWNLOAD_BYTES)
         .description(
-          "The largest attachment outline_get_attachment saves into a bot's environment, in bytes. An attachment above it is not saved.",
+          "The largest attachment outline_get_attachment saves into the place it runs in, in bytes. An attachment above it is not saved.",
         ),
     })
-    .description("Attachments the bots download from Outline."),
+    .description("Attachments downloaded from Outline."),
 }) as z<OutlineConfig>

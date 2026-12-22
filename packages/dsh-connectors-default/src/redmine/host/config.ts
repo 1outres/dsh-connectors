@@ -20,10 +20,10 @@ export const Config: z<RedmineConfig> = z.object({
         .max(MAX_UPLOAD_BYTES)
         .default(DEFAULT_MAX_UPLOAD_BYTES)
         .description(
-          "The largest file redmine_upload_file reads from a bot's environment, in bytes. Redmine's own limit (Administration → Settings → General → Maximum attachment size, 5120 KB by default) still applies.",
+          "The largest file redmine_upload_file reads from the place it runs in, in bytes. Redmine's own limit (Administration → Settings → General → Maximum attachment size, 5120 KB by default) still applies.",
         ),
     })
-    .description("Attachments the bots upload to Redmine."),
+    .description("Attachments uploaded to Redmine."),
   downloads: z
     .object({
       maxBytes: z
@@ -32,8 +32,8 @@ export const Config: z<RedmineConfig> = z.object({
         .max(MAX_DOWNLOAD_BYTES)
         .default(DEFAULT_MAX_DOWNLOAD_BYTES)
         .description(
-          "The largest attachment redmine_get_attachment saves into a bot's environment, in bytes. An attachment above it is not saved.",
+          "The largest attachment redmine_get_attachment saves into the place it runs in, in bytes. An attachment above it is not saved.",
         ),
     })
-    .description("Attachments the bots download from Redmine."),
+    .description("Attachments downloaded from Redmine."),
 }) as z<RedmineConfig>

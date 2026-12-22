@@ -49,7 +49,8 @@ export function sendingTools<H extends MailAccount>(
   return [
     tool({
       name: "list_addresses",
-      description: "List the addresses this bot can send from. The main address is marked.",
+      description:
+        "List the addresses the connected account can send from. The main address is marked.",
       parameters: {},
       permission: { default: "allow" },
       preview: () => ({ title: "List the sender addresses?", fields: [] }),

@@ -419,7 +419,7 @@ describe("the Bridge supervisor", () => {
       state: "failed",
       code: "bridge-ports",
       reason:
-        "Proton Mail Bridge could not open its IMAP port 1143, because another program uses it. Stop that program, then restart dsh-bots.",
+        "Proton Mail Bridge could not open its IMAP port 1143, because another program uses it. Stop that program, then restart DSH.",
     })
     expect(s.log).toContain("quit one")
   })
@@ -434,7 +434,8 @@ describe("the Bridge supervisor", () => {
     expect(s.readiness()).toEqual({
       state: "failed",
       code: "bridge-update",
-      reason: "Proton requires a newer Proton Mail Bridge (3.30.0); update dsh-bots",
+      reason:
+        "Proton requires a newer Proton Mail Bridge (3.30.0); update @loutres/dsh-connectors-default",
     })
     expect(s.log).toContain("quit one")
   })

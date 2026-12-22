@@ -1,14 +1,14 @@
 import type { ConnectionInfo, InquiryOrigin } from "@loutres/dsh-connectors/contract"
 import type {
-  BotSendersSnapshot,
   SenderInquiryView,
   SenderPolicyView,
   SenderRuleChange,
+  SendersSnapshot,
 } from "../../shared/senders"
 import type { SenderLibrary } from "./library"
 
 export interface SenderApi {
-  snapshot(): BotSendersSnapshot
+  snapshot(): SendersSnapshot
   view(connectionId: string): SenderPolicyView
   setUnknown(connectionId: string, unknown: unknown): Promise<SenderPolicyView>
   putRules(

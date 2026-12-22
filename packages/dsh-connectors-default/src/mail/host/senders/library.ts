@@ -248,7 +248,7 @@ export function createSenderLibrary(
     const policy = store.policy(connectionId)
     if (policy === undefined) {
       throw new Error(
-        "this account has no sender policy yet; its owner chooses one in the bot's connector settings",
+        "this account has no sender policy yet; its owner chooses one in the connector's settings",
       )
     }
     return policy

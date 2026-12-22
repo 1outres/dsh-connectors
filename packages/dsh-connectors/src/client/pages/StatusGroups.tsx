@@ -1,30 +1,116 @@
+import { useRef } from "react"
+import type { ConnectorReadiness } from "../../contract"
 import type { EntryView, HubPage } from "../../shared/hub-views"
+import type { Translate } from "../dsh"
 import { useFace } from "../face"
-import { BlockRow, Button, ButtonRow, Code, Group, NoteRow, Row, StatusPill } from "../ui"
-import { readinessShown } from "./texts"
+import { useObservable } from "../hooks"
+import {
+  REVEAL_TARGET,
+  type ReadinessDetail,
+  type ReadinessFix,
+  readinessDetail,
+  readinessFix,
+  reveal,
+  showsReadinessGroup,
+} from "../models/readiness"
+import { BlockRow, Button, ButtonRow, Code, Group, NoteRow, Row } from "../ui"
+import { asSentence, readinessShown } from "./texts"
 import { useAction } from "./use-action"
+
+function useHasAccounts(entry: EntryView): boolean {
+  const face = useFace()
+  const accounts = useObservable(face.client.accounts)
+  const provider =
+    entry.state.kind === "built" ? entry.state.definition.accounts?.provider : undefined
+  if (accounts.status !== "ready" || provider === undefined) return false
+  return accounts.value.connections.some((connection) => connection.provider === provider)
+}
+
+function detailText(
+  t: Translate,
+  detail: ReadinessDetail,
+  readiness: ConnectorReadiness,
+  hint: string | undefined,
+): string | undefined {
+  switch (detail.kind) {
+    case "reason":
+      return asSentence(detail.reason)
+    case "accounts":
+      return t("readiness.detail.accounts")
+    case "consent":
+      return t("readiness.detail.consent")
+    case "hint":
+      return readiness.state === "preparing" && readiness.stage.kind === "running"
+        ? (readiness.stage.step ?? hint)
+        : hint
+  }
+}
+
+function FixButton(props: {
+  readonly fix: ReadinessFix
+  readonly busy: boolean
+  retry(): void
+  open(selector: string): void
+}) {
+  const { t } = useFace()
+  const { fix, busy } = props
+  switch (fix.kind) {
+    case "retry":
+      return (
+        <Button
+          variant="row"
+          disabled={busy}
+          onClick={props.retry}
+          marks={{ "data-dshc-retry": "" }}
+        >
+          {busy ? t("readiness.retrying") : t("readiness.retry")}
+        </Button>
+      )
+    case "accounts":
+      return (
+        <Button
+          variant="row"
+          onClick={() => props.open(REVEAL_TARGET.accounts)}
+          marks={{ "data-dshc-fix": "accounts" }}
+        >
+          {fix.signIn ? t("readiness.signIn") : t("readiness.chooseAccount")}
+        </Button>
+      )
+    case "consent":
+      return (
+        <Button
+          variant="row"
+          onClick={() => props.open(REVEAL_TARGET.consent)}
+          marks={{ "data-dshc-fix": "consent" }}
+        >
+          {t("readiness.review")}
+        </Button>
+      )
+    case "none":
+      return null
+  }
+}
 
 export function ReadinessGroup(props: { readonly page: HubPage; readonly entry: EntryView }) {
   const face = useFace()
   const { t } = face
   const { page, entry } = props
   const action = useAction()
+  const anchor = useRef<HTMLSpanElement>(null)
+  const hasAccounts = useHasAccounts(entry)
   const readiness = entry.readiness
   const shown = readinessShown(t, readiness)
   if (page.subject.kind !== "target" || readiness === undefined || shown === undefined) return null
-  if (readiness.state === "ready") return null
+  if (!showsReadinessGroup(readiness)) return null
   const target = page.subject.target
-  const retry = () => void action.run(() => face.client.entries.retry(target, entry.id))
   const hint =
     entry.state.kind === "built" && entry.state.definition.hint !== undefined
       ? face.text(entry.state.definition.hint)
       : undefined
-  const detail =
-    readiness.state === "failed" || readiness.state === "unavailable"
-      ? readiness.reason
-      : readiness.state === "preparing" && readiness.stage.kind === "running"
-        ? (readiness.stage.step ?? hint)
-        : hint
+  const detail = detailText(t, readinessDetail(readiness), readiness, hint)
+  const open = (selector: string) => {
+    if (anchor.current !== null) reveal(anchor.current, selector)
+  }
   return (
     <Group title={t("readiness.title")} marks={{ "data-dshc-readiness": readiness.state }}>
       <Row
@@ -32,19 +118,14 @@ export function ReadinessGroup(props: { readonly page: HubPage; readonly entry: 
         {...(detail === undefined ? {} : { meta: detail })}
         {...(readiness.state === "failed" ? { metaTone: "danger" as const } : {})}
         trailing={
-          <>
-            <StatusPill tone={shown.tone} label={shown.label} />
-            {(readiness.state === "failed" || readiness.state === "unavailable") && (
-              <Button
-                variant="row"
-                disabled={action.busy}
-                onClick={retry}
-                marks={{ "data-dshc-retry": "" }}
-              >
-                {action.busy ? t("readiness.retrying") : t("readiness.retry")}
-              </Button>
-            )}
-          </>
+          <span ref={anchor} className="dshc-fix">
+            <FixButton
+              fix={readinessFix(readiness, hasAccounts)}
+              busy={action.busy}
+              retry={() => void action.run(() => face.client.entries.retry(target, entry.id))}
+              open={open}
+            />
+          </span>
         }
       />
       {action.error !== null && <NoteRow text={action.error} tone="danger" />}

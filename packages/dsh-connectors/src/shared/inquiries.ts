@@ -1,4 +1,10 @@
-import type { InquiryChoice, InquiryContext, InquiryRequest } from "../contract"
+import type {
+  ConnectorText,
+  InquiryAnswerResult,
+  InquiryChoice,
+  InquiryContext,
+  InquiryRequest,
+} from "../contract"
 import { isConnectorJson } from "./json"
 
 export const INQUIRY_MIN_TTL_MS = 60_000
@@ -102,4 +108,29 @@ export function inquiryUpdateProblem(change: {
   if (typeof change.body !== "string") return "the inquiry body is not text"
   if (!isConnectorJson(change.data)) return "the inquiry data is not JSON"
   return undefined
+}
+
+export type InquiryRefusal = Extract<InquiryAnswerResult, { readonly ok: false }>["reason"]
+
+const REFUSAL_TEXTS: Readonly<Record<InquiryRefusal, ConnectorText>> = {
+  "not-found": {
+    en: "This question is no longer waiting for an answer.",
+    ja: "この問い合わせは、もう答えを待っていません。",
+  },
+  closed: {
+    en: "This question was already answered or has ended.",
+    ja: "この問い合わせは、すでに答えが出たか終わっています。",
+  },
+  "unknown-choice": {
+    en: "That answer is not one of the choices.",
+    ja: "その答えは選択肢にありません。",
+  },
+  "no-owner": {
+    en: "The plugin that asked this question is not running, so the answer cannot be used now.",
+    ja: "この問い合わせをしたプラグインが動いていないため、今は答えられません。",
+  },
+}
+
+export function inquiryRefusalText(reason: InquiryRefusal): ConnectorText {
+  return REFUSAL_TEXTS[reason]
 }

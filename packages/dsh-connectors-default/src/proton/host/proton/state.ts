@@ -63,7 +63,7 @@ export function createProtonState(deps: ProtonStateDeps): ProtonState {
     const bridge = deps.calls()
     if (bridge === undefined) return
     await work(bridge).catch((error: unknown) => {
-      deps.warn(`bot-connector-proton: could not read the accounts of Bridge: ${messageOf(error)}`)
+      deps.warn(`connector-proton: could not read the accounts of Bridge: ${messageOf(error)}`)
     })
   }
   return {
@@ -121,7 +121,7 @@ export function createProtonState(deps: ProtonStateDeps): ProtonState {
       await waitForUsers()
       for (const undo of undos.splice(0)) {
         await undoSignIn(connection, undo).catch((error: unknown) => {
-          deps.warn(`bot-connector-proton: could not undo a sign-in in Bridge: ${messageOf(error)}`)
+          deps.warn(`connector-proton: could not undo a sign-in in Bridge: ${messageOf(error)}`)
           undos.push(undo)
         })
       }

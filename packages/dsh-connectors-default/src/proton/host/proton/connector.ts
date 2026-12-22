@@ -1,4 +1,6 @@
 import type { ConnectorDefinition } from "@loutres/dsh-connectors/contract"
+import protonSvg from "../../../../rows/proton/icon.svg"
+import { svgIcon } from "../../../kit/icons"
 import {
   createSentDrafts,
   createSentMessages,
@@ -32,9 +34,9 @@ export const PROTON_FOLDERS: FolderPolicy = {
 
 const BRIDGE_ERRORS: Readonly<Record<MailServerProblem, (error: MailServerError) => string>> = {
   tls: () =>
-    "Proton Mail Bridge did not offer TLS on its mail port, so nothing was sent. Another program may use the port; restart dsh-bots.",
+    "Proton Mail Bridge did not offer TLS on its mail port, so nothing was sent. Another program may use the port; restart DSH.",
   certificate: () =>
-    "Proton Mail Bridge showed another certificate than the one it exported. Another program may use its mail port; restart dsh-bots.",
+    "Proton Mail Bridge showed another certificate than the one it exported. Another program may use its mail port; restart DSH.",
   login: () => "Proton Mail Bridge refused the login of this account. Sign the account in again.",
   connection: (error) =>
     `Proton Mail Bridge could not be reached on its mail port (${error.message}).`,
@@ -88,10 +90,10 @@ export function protonConnector(
     id: PROTON_CONNECTOR,
     name: { en: PROTON_NAME },
     description: {
-      en: "Read, file, label and draft email as the bot's Proton accounts, through Proton Mail Bridge on the Host; sending, replying, forwarding and deleting ask you first.",
-      ja: "Host で動く Proton Mail Bridge を通して、ボットの Proton アカウントとしてメールを読み、整理し、ラベルを付け、下書きします。送信・返信・転送・削除は先に確認します。",
+      en: "Read, file, label and draft email with the connected Proton accounts, through Proton Mail Bridge on the Host; sending, replying, forwarding and deleting ask you first.",
+      ja: "Host で動く Proton Mail Bridge を通して、接続した Proton アカウントでメールを読み、整理し、ラベルを付け、下書きします。送信・返信・転送・削除は先に確認します。",
     },
-    icon: { kind: "builtin", name: "connector" },
+    icon: svgIcon(protonSvg),
     sessions: { bot: "main" },
     accounts: { kind: "managed", provider: PROTON_PROVIDER },
     tools: mailTools<MailAccount>(options),

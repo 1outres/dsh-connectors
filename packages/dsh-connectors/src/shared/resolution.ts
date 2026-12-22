@@ -26,6 +26,7 @@ export type ResolutionEntry =
       readonly entry: ConnectorEntry
       readonly connector?: string
       readonly problem: ConnectorText
+      readonly unfinished?: true
     }
   | {
       readonly state: "built"
@@ -111,7 +112,11 @@ function leadingBlock(item: ResolutionEntry): EntryBlock | undefined {
     return { kind: "source-missing", source: item.entry.source.id }
   }
   if (item.state === "problem") {
-    return { kind: "build-problem", problem: item.problem }
+    return {
+      kind: "build-problem",
+      problem: item.problem,
+      ...(item.unfinished === true ? { unfinished: true } : {}),
+    }
   }
   return undefined
 }

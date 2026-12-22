@@ -62,6 +62,7 @@ describe("the mcp source", () => {
     expect(mcp.label).toEqual({ en: "MCP", ja: "MCP" })
     expect(mcp.icon).toEqual({ kind: "builtin", name: "mcp" })
     expect(mcp.summary?.(httpServer)).toBe("https://notes.example/mcp")
+    expect(mcp.title?.(httpServer)).toEqual({ en: httpServer.name })
     expect(mcp.parseInput(json(httpServer))).toEqual({ ok: true, value: httpServer })
     expect(mcp.parseInput(json({ id: "Bad" }))).toMatchObject({ ok: false })
     const state = initialMcpState(httpServer)
@@ -87,7 +88,7 @@ describe("the mcp source", () => {
 
   it("returns a problem while draft and builds the definition once active", () => {
     const draft = buildOf(httpServer, initialMcpState(httpServer))
-    expect(draft).toMatchObject({ kind: "problem" })
+    expect(draft).toMatchObject({ kind: "problem", unfinished: true })
     const built = buildOf(httpServer, activeState(httpServer))
     expect(built).toMatchObject({ kind: "definition" })
     if (built.kind !== "definition") return

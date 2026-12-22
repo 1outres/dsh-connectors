@@ -23,6 +23,12 @@ function baseEntries(packageDir) {
 function defaultEntries(packageDir) {
   const src = join(packageDir, "src")
   if (!existsSync(src)) return []
+  const index = join(src, "index.ts")
+  const root = existsSync(index) ? [{ output: "index", path: index }] : []
+  return [...root, ...rowEntries(src)]
+}
+
+function rowEntries(src) {
   return readdirSync(src, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(join(src, entry.name, "index.ts")))
     .map((entry) => entry.name)

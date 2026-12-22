@@ -93,10 +93,10 @@ export function defaultRowNames(root: string): string[] {
 
 export function expectedExports(root: string, directoryName: string): Record<string, string> {
   const exports: Record<string, string> = {}
+  if (existsSync(join(root, "packages", directoryName, "src", "index.ts"))) {
+    exports["."] = "./lib/index.js"
+  }
   if (directoryName === BASE_DIRECTORY) {
-    if (existsSync(join(root, "packages", BASE_DIRECTORY, "src", "index.ts"))) {
-      exports["."] = "./lib/index.js"
-    }
     for (const name of baseModuleNames(root)) exports[`./${name}`] = `./lib/${name}.js`
   }
   if (clientEntry(join(root, "packages", directoryName)) !== undefined) {

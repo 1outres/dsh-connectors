@@ -18,7 +18,7 @@ describe("the Proton Mail connector", () => {
       name: { en: "Proton Mail" },
       sessions: { bot: "main" },
       accounts: { kind: "managed", provider: "proton" },
-      icon: { kind: "builtin", name: "connector" },
+      icon: { kind: "image", url: expect.stringMatching(/^data:image\/svg\+xml,/) },
     })
     expect(connector.tools.some((tool) => tool.name === "search")).toBe(true)
     expect(connector.events).toBeDefined()

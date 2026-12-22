@@ -38,6 +38,7 @@ const problem = (en: string, ja: string): ConnectorText => ({ en, ja })
 function draftProblem(): SourceBuild {
   return {
     kind: "problem",
+    unfinished: true,
     problem: problem(
       "the tools of this MCP server are not ready yet; load and save them first",
       "この MCP サーバーのツールはまだ使えません。ツールを読み込んで保存してください",
@@ -104,6 +105,9 @@ export function createMcpSource(deps: McpSourceDeps): AnyConnectorSource {
     },
     summary(input): string {
       return mcpServerSummary(input)
+    },
+    title(input): ConnectorText {
+      return { en: input.name }
     },
     build(input, state, catalog: SourceCatalogView): SourceBuild {
       if (!sameMcpValue(state.config, mcpConfigOf(input))) return mismatchProblem()

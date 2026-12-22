@@ -1,5 +1,24 @@
 # @loutres/dsh-connectors-default
 
-The default connectors of the connector platform of DeepSeek Harness.
+The default connectors of the connector platform of DeepSeek Harness: Gmail, Google Calendar, Google Drive, Outline, Redmine and Proton Mail.
 
-The package lists `@loutres/dsh-connectors` in `dependencies` and its `cordis.patch.yml` inserts the base bundle's `connector-hub` row, so installing this bundle also loads the platform. Default connector rows will be added here; for now the bundle inserts no row of its own.
+The package lists `@loutres/dsh-connectors` in `dependencies`, and its `cordis.patch.yml` inserts the base bundle's `connector-hub` row first, so installing this bundle also loads the platform. After it, the patch inserts these rows:
+
+| Row id                       | Row                                                | What it does                                                                              |
+| ---------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `connector-default`          | `@loutres/dsh-connectors-default`                  | Loads the browser bundle (the sender policy section) and serves the sender policy Remote. |
+| `connector-mail`             | `@loutres/dsh-connectors-default/mail`             | The mail parts and the sender policy service the mail connectors share.                   |
+| `connector-google`           | `@loutres/dsh-connectors-default/google`           | The Google account provider (OAuth).                                                      |
+| `connector-outline-provider` | `@loutres/dsh-connectors-default/outline-provider` | The Outline account provider (API key).                                                   |
+| `connector-redmine-provider` | `@loutres/dsh-connectors-default/redmine-provider` | The Redmine account provider (API key).                                                   |
+| `connector-proton-provider`  | `@loutres/dsh-connectors-default/proton-provider`  | The Proton account provider, through Proton Mail Bridge on the Host.                      |
+| `connector-gmail`            | `@loutres/dsh-connectors-default/gmail`            | Gmail: read, label and draft mail; sending and other visible changes ask first.           |
+| `connector-gcal`             | `@loutres/dsh-connectors-default/gcal`             | Google Calendar: read calendars, check free time and keep personal events.                |
+| `connector-gdrive`           | `@loutres/dsh-connectors-default/gdrive`           | Google Drive: search, read and save files.                                                |
+| `connector-outline`          | `@loutres/dsh-connectors-default/outline`          | Outline: search and read the wiki, write private drafts.                                  |
+| `connector-redmine`          | `@loutres/dsh-connectors-default/redmine`          | Redmine: search and read issues, projects, time entries and wiki pages.                   |
+| `connector-proton`           | `@loutres/dsh-connectors-default/proton`           | Proton Mail: read, file, label and draft mail.                                            |
+
+Each connector shows the icon of its row. The mail connectors (Gmail and Proton Mail) add a section to their detail page in the connector settings: for each account they use, choose how to treat unknown senders and keep a list of addresses and domains to allow or deny. Senders waiting for an answer appear at the top of the connector pages.
+
+The package uses only the public modules of the platform: `@loutres/dsh-connectors/contract`, `/service` and `/client`.

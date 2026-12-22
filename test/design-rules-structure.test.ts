@@ -9,6 +9,7 @@ import {
   BASE_ROW_ID,
   DEFAULT_DIRECTORY,
   DEFAULT_PACKAGE,
+  DEFAULT_ROW_ID,
   rowIdOf,
   rowNameOf,
 } from "../scripts/package-kinds.mjs"
@@ -23,7 +24,7 @@ function insertedRows(directory: string): unknown {
 }
 
 describe("the default bundle", () => {
-  it("inserts the connector-hub row first and then its connector and provider rows", () => {
+  it("inserts the connector-hub row first, then its own root row, then its connector and provider rows", () => {
     expect(insertedRows(baseDirectory)).toEqual([
       { insert: [{ id: BASE_ROW_ID, name: BASE_PACKAGE }] },
     ])
@@ -31,10 +32,11 @@ describe("the default bundle", () => {
     expect(patch).toHaveLength(1)
     const [insert] = patch
     expect(insert.insert[0]).toEqual({ id: BASE_ROW_ID, name: BASE_PACKAGE })
+    expect(insert.insert[1]).toEqual({ id: DEFAULT_ROW_ID, name: DEFAULT_PACKAGE })
     const expected = defaultRowNames(root)
       .map((name) => ({ id: rowIdOf(name), name: rowNameOf(name) }))
       .sort((a, b) => a.id.localeCompare(b.id))
-    expect([...insert.insert.slice(1)].sort((a, b) => a.id.localeCompare(b.id))).toEqual(expected)
+    expect([...insert.insert.slice(2)].sort((a, b) => a.id.localeCompare(b.id))).toEqual(expected)
   })
 
   it("depends on the base package in dependencies, not peerDependencies", () => {

@@ -8,7 +8,10 @@ import { createSlotSeats } from "./seats"
 import { NAMESPACE, wireSlots, wireStyles } from "./wiring"
 
 export type { EntryView, HubPage, PageSubject } from "../shared/hub-views"
+export type { RemoteResult, StreamHandle } from "./dsh"
 export type { HubFace } from "./face"
+export { type FollowOptions, followStream } from "./follow"
+export type { Observable } from "./observable"
 export { ConnectorTargetPage, type ConnectorTargetPageProps } from "./pages/ConnectorsSettings"
 export * from "./slot-contract"
 
@@ -23,6 +26,8 @@ export function apply(ctx: ClientContext): void {
     connectorHubEntries: remoteFaceOf(ctx, "connectorHubEntries"),
     connectorHubAccounts: remoteFaceOf(ctx, "connectorHubAccounts"),
     connectorHubAsks: remoteFaceOf(ctx, "connectorHubAsks"),
+    connectorHubMcp: remoteFaceOf(ctx, "connectorHubMcp"),
+    connectorHubInquiries: remoteFaceOf(ctx, "connectorHubInquiries"),
   }))
   const face: HubFace = {
     client: createHubClient({

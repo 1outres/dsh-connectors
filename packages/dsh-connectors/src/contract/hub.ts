@@ -24,7 +24,11 @@ export const HUB_SERVICE = "connectorHub"
 
 export type EntryBlock =
   | { readonly kind: "source-missing"; readonly source: string }
-  | { readonly kind: "build-problem"; readonly problem: ConnectorText }
+  | {
+      readonly kind: "build-problem"
+      readonly problem: ConnectorText
+      readonly unfinished?: true
+    }
   | { readonly kind: "target-kind"; readonly allowed: readonly string[] }
   | { readonly kind: "capabilities"; readonly missing: readonly CapabilityKey[] }
   | { readonly kind: "requirements-missing"; readonly connectors: readonly string[] }

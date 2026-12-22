@@ -4,7 +4,7 @@ import type { EntryEdit, EntryView, HubOverview, HubPage } from "../../shared/hu
 import { AccountsChooser } from "../accounts/AccountsChooser"
 import { ConnectorIcon } from "../ConnectorIcon"
 import { useFace } from "../face"
-import { entryName, switchLocked } from "../models/rows"
+import { entryIcon, entryName, rowStatusOf, switchLocked } from "../models/rows"
 import { accountsChanged } from "../models/tools"
 import { SlotSeat } from "../seats"
 import { ENTRY_SECTION_SLOT, type EntrySectionProps } from "../slot-contract"
@@ -22,7 +22,7 @@ import {
 import { SettingsGroup } from "./SettingsGroup"
 import { ConsentGroup, ReadinessGroup } from "./StatusGroups"
 import { ToolsGroup } from "./ToolsGroup"
-import { type PageTexts, pageTexts, readinessShown, subjectKind } from "./texts"
+import { type PageTexts, pageTexts, statusShown, subjectKind } from "./texts"
 import { useAction } from "./use-action"
 
 export interface EntryDetailProps {
@@ -47,7 +47,7 @@ export function EntryDetail(props: EntryDetailProps) {
     (edit: EntryEdit): Promise<boolean> =>
       action.run(() => face.client.entries.editEntry(page.subject, entry.id, edit))
   const kind = subjectKind(page.subject)
-  const readiness = entry.switch.on ? readinessShown(t, entry.readiness) : undefined
+  const status = statusShown(t, rowStatusOf(entry))
   const overriddenHere =
     page.subject.kind === "target" && entry.scope.kind === "global" && entry.switch.overridden
   const definition = entry.state.kind === "built" ? entry.state.definition : undefined
@@ -57,9 +57,7 @@ export function EntryDetail(props: EntryDetailProps) {
       <PageTitle
         trailing={
           <>
-            {readiness !== undefined && (
-              <StatusPill tone={readiness.tone} label={readiness.label} />
-            )}
+            {status !== undefined && <StatusPill tone={status.tone} label={status.label} />}
             <Switch
               checked={entry.switch.on}
               label={t("row.switch", { name })}
@@ -71,7 +69,7 @@ export function EntryDetail(props: EntryDetailProps) {
         }
       >
         <span className="dshc-title-with-icon">
-          {definition !== undefined && <ConnectorIcon icon={definition.icon} size={18} />}
+          <ConnectorIcon icon={entryIcon(entry, overview.sources)} size={18} />
           <span title={definition === undefined ? undefined : face.text(definition.description)}>
             {name}
           </span>
@@ -89,7 +87,13 @@ export function EntryDetail(props: EntryDetailProps) {
       {entry.blocks.length > 0 && (
         <Group marks={{ "data-dshc-blocks": "" }}>
           {entry.blocks.map((block) => (
-            <NoteRow key={JSON.stringify(block)} text={texts.block(block)} tone="warning" />
+            <NoteRow
+              key={JSON.stringify(block)}
+              text={texts.block(block)}
+              {...(block.kind === "build-problem" && block.unfinished === true
+                ? {}
+                : { tone: "warning" as const })}
+            />
           ))}
         </Group>
       )}

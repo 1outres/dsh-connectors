@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { newEntryRequest, startDraft } from "../src/client/models/add-flow"
 import { askOf, startedCallOf } from "../src/client/models/approval"
-import { entryGroups, rowMetaOf, switchLocked } from "../src/client/models/rows"
+import {
+  entryGroups,
+  entryName,
+  rowMetaOf,
+  rowStatusOf,
+  switchLocked,
+} from "../src/client/models/rows"
 import { accountRows, accountsChanged, settingChanged, toolRows } from "../src/client/models/tools"
 import type { ConnectionView } from "../src/contract"
 import type { EntryView, HubPage, PageSubject } from "../src/shared/hub-views"
@@ -61,14 +67,43 @@ const connection = (id: string, label: string): ConnectionView => ({
   grantedScopes: [],
 })
 
+describe("the status of a row", () => {
+  it("is one short status: unfinished setup, a block, or a start that is not ready", () => {
+    expect(
+      rowStatusOf(
+        gmail({
+          blocks: [{ kind: "build-problem", problem: { en: "load the tools" }, unfinished: true }],
+        }),
+      ),
+    ).toEqual({ kind: "unfinished" })
+    expect(
+      rowStatusOf(gmail({ blocks: [{ kind: "capabilities", missing: ["process"] }] })),
+    ).toEqual({ kind: "blocked" })
+    const failed = { state: "failed" as const, reason: "boom", at: 1 }
+    expect(rowStatusOf(gmail({ readiness: failed }))).toEqual({
+      kind: "readiness",
+      readiness: failed,
+    })
+    expect(
+      rowStatusOf(gmail({ readiness: failed, switch: { on: false, overridden: false } })),
+    ).toEqual({ kind: "none" })
+    expect(rowStatusOf(gmail({ readiness: { state: "ready", since: 1 } }))).toEqual({
+      kind: "none",
+    })
+  })
+})
+
 describe("the meta line of a row", () => {
-  it("prefers why the entry cannot work, then a failed start", () => {
+  it("stays calm and never repeats the status", () => {
     expect(
-      rowMetaOf(gmail({ blocks: [{ kind: "capabilities", missing: ["process"] }] }), []),
-    ).toEqual({ kind: "block", block: { kind: "capabilities", missing: ["process"] } })
-    expect(
-      rowMetaOf(gmail({ readiness: { state: "failed", reason: "boom", at: 1 } }), []).kind,
-    ).toBe("failed")
+      rowMetaOf(
+        gmail({
+          blocks: [{ kind: "capabilities", missing: ["process"] }],
+          readiness: { state: "unavailable", cause: "accounts", reason: "no account" },
+        }),
+        [],
+      ),
+    ).toEqual({ kind: "no-account" })
   })
 
   it("shows the source's summary, then the accounts, then the description", () => {
@@ -93,6 +128,19 @@ describe("the meta line of a row", () => {
         }),
       ),
     ).toBe(true)
+  })
+})
+
+describe("the name of an entry", () => {
+  it("uses the source title while the entry is not built", () => {
+    expect(
+      entryName(
+        gmail({ state: { kind: "problem", problem: { en: "x" } }, title: { en: "Notes" } }),
+      ),
+    ).toEqual({ en: "Notes" })
+    expect(entryName(gmail({ state: { kind: "problem", problem: { en: "x" } } }))).toEqual({
+      en: "gmail",
+    })
   })
 })
 

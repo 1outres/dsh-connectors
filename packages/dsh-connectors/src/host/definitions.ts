@@ -21,6 +21,7 @@ type DefinitionResult =
       readonly state: "problem"
       readonly connector?: string
       readonly problem: ConnectorText
+      readonly unfinished?: true
     }
   | {
       readonly state: "built"
@@ -43,6 +44,7 @@ function withEntry(result: DefinitionResult, entry: ConnectorEntry): ResolutionE
         entry,
         ...(result.connector === undefined ? {} : { connector: result.connector }),
         problem: result.problem,
+        ...(result.unfinished === true ? { unfinished: true } : {}),
       }
     case "built":
       return {
@@ -103,6 +105,7 @@ export function createDefinitionResolver(deps: DefinitionResolverDeps): Definiti
               state: "problem",
               connector,
               problem: built.problem,
+              ...(built.unfinished === true ? { unfinished: true } : {}),
             }
       cache.set(entry.id, { key, value })
       return withEntry(value, entry)

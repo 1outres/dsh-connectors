@@ -1,9 +1,18 @@
 import type { ConnectionAttemptDetail, ConnectionsSnapshot } from "../contract"
-import type { AsksSnapshot, HubOverview, HubPage, PageSubject } from "../shared/hub-views"
+import type {
+  AsksSnapshot,
+  HubOverview,
+  HubPage,
+  InquiriesSnapshot,
+  PageSubject,
+} from "../shared/hub-views"
+import type { McpEntryWatch } from "../shared/mcp-views"
 import {
   type HubAccountsApi,
   type HubAsksApi,
   type HubEntriesApi,
+  type HubInquiriesApi,
+  type HubMcpApi,
   REMOTE_ENDPOINTS,
   REMOTE_JSON_TYPE,
   REMOTE_PACKAGE,
@@ -39,10 +48,20 @@ export interface AsksRemote extends Remoted<Omit<HubAsksApi, "watch">> {
   watch(): StreamHandle<AsksSnapshot>
 }
 
+export interface McpRemote extends Remoted<Omit<HubMcpApi, "watch">> {
+  watch(entryId: string): StreamHandle<McpEntryWatch>
+}
+
+export interface InquiriesRemote extends Remoted<Omit<HubInquiriesApi, "watch">> {
+  watch(): StreamHandle<InquiriesSnapshot>
+}
+
 export interface HubRemote {
   readonly connectorHubEntries: EntriesRemote
   readonly connectorHubAccounts: AccountsRemote
   readonly connectorHubAsks: AsksRemote
+  readonly connectorHubMcp: McpRemote
+  readonly connectorHubInquiries: InquiriesRemote
 }
 
 const codec: RemoteCodec = {

@@ -177,8 +177,8 @@ describe("connecting a Redmine account with an API key", () => {
           kind: "secret",
           label: { en: "API key", ja: "API キー" },
           help: {
-            en: "Find it in Redmine: My account → API access key. Use a user made for the bot, not an administrator.",
-            ja: "Redmine の「個人設定 → API アクセスキー」で見られます。管理者ではなく、ボット用に作ったユーザを使ってください。",
+            en: "Find it in Redmine: My account → API access key. Use a user made only for this, not an administrator.",
+            ja: "Redmine の「個人設定 → API アクセスキー」で見られます。管理者ではなく、この用途のために作ったユーザを使ってください。",
           },
           pattern: "^[0-9a-f]{40}$",
           maxLength: 40,

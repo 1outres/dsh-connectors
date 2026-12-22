@@ -129,7 +129,7 @@ describe("the Google connectors", () => {
       expect(byPermission("ask")).toEqual([...spec.ask].sort())
       expect(byPermission("disallow")).toEqual([])
       expect(connector.sessions).toEqual({ bot: connector.id === "gmail" ? "main" : "working" })
-      expect(connector.icon).toEqual({ kind: "builtin", name: "connector" })
+      expect(connector.icon).toMatchObject({ kind: "image" })
       expect(connector.preparation).toBeUndefined()
     }
     const all = connectors().flatMap((connector) => connector.tools.map((tool) => tool.name))

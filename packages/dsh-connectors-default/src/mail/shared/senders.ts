@@ -228,7 +228,7 @@ export function senderHiddenNote(tally: SenderHiddenTally): string | undefined {
   )
   const head = `${plural(total, "message", "messages")} hidden by the sender policy (${parts.join(", ")}).`
   return tally.unknown > 0
-    ? `${head} The account's owner can allow senders in the bot's settings to let you read them.`
+    ? `${head} The account's owner can allow senders in the connector's settings to let you read them.`
     : head
 }
 
@@ -362,53 +362,12 @@ export interface SenderPolicyView {
   readonly inquiries: readonly SenderInquiryView[]
 }
 
-export interface BotSendersSnapshot {
+export interface SendersSnapshot {
   readonly accounts: readonly SenderPolicyView[]
-}
-
-export interface BotSenderInquiriesSnapshot {
-  readonly botId: string
-  readonly inquiries: readonly SenderInquiryView[]
-}
-
-export interface SenderWaitingSnapshot {
-  readonly waiting: Readonly<Record<string, number>>
 }
 
 export interface SenderRecipient {
   readonly address: string
   readonly name?: string
   readonly messages: number
-}
-
-export interface SenderRecipientsView {
-  readonly connectionId: string
-  readonly scanned: number
-  readonly recipients: readonly SenderRecipient[]
-}
-
-export const MAX_SENDER_RECIPIENT_SCAN = 200
-
-export type SenderAnswerRefusal =
-  "not-approver" | "not-found" | "settled" | "closed" | "not-offered"
-
-export type SenderAnswerResult =
-  | { readonly accepted: true; readonly inquiry: SenderInquiryView }
-  | { readonly accepted: false; readonly reason: "settled"; readonly inquiry: SenderInquiryView }
-  | { readonly accepted: false; readonly reason: Exclude<SenderAnswerRefusal, "settled"> }
-
-export interface BotSendersApi {
-  watch(signal?: AbortSignal): AsyncIterable<BotSendersSnapshot>
-  setUnknown(connectionId: string, unknown: SenderUnknown): Promise<SenderPolicyView>
-  putRules(connectionId: string, rules: readonly SenderRuleChange[]): Promise<SenderPolicyView>
-  removeRule(connectionId: string, match: SenderMatch): Promise<SenderPolicyView>
-  copy(fromConnectionId: string, toConnectionId: string): Promise<SenderPolicyView>
-  recipients(
-    connectorId: string,
-    connectionId: string,
-    signal?: AbortSignal,
-  ): Promise<SenderRecipientsView>
-  watchBot(botId: string, signal?: AbortSignal): AsyncIterable<BotSenderInquiriesSnapshot>
-  watchWaiting(signal?: AbortSignal): AsyncIterable<SenderWaitingSnapshot>
-  answer(inquiryId: string, choice: SenderChoice): Promise<SenderAnswerResult>
 }

@@ -63,7 +63,7 @@ describe("the Outline connector", () => {
       name: { en: "Outline" },
       sessions: { bot: "main" },
       accounts: { kind: "credential", provider: "outline" },
-      icon: { kind: "builtin", name: "connector" },
+      icon: { kind: "image", url: expect.stringMatching(/^data:image\/svg\+xml,/) },
     })
     expect(connector.tools).toHaveLength(BOT_ALLOW.length + ASK.length)
   })

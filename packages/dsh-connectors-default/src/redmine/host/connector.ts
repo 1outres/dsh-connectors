@@ -1,4 +1,6 @@
 import type { ConnectorDefinition } from "@loutres/dsh-connectors/contract"
+import redmineSvg from "../../../rows/redmine/icon.svg"
+import { svgIcon } from "../../kit/icons"
 import type { RedmineAccess } from "./access"
 import { REDMINE_PROVIDER } from "./provider"
 import { attachmentTools } from "./tools/attachments"
@@ -21,10 +23,10 @@ export function redmineConnector(
     id: REDMINE_CONNECTOR,
     name: { en: "Redmine" },
     description: {
-      en: "Search and read Redmine issues, projects, time entries and wiki pages as the bot's accounts, and upload files freely; creating, changing and deleting issues, time entries, wiki pages and attachments ask you first. Follow the format of the text you read. If you cannot tell, write short sentences and lists. Write @login mentions only when the user asks.",
-      ja: "ボットの Redmine アカウントとして、チケット・プロジェクト・作業時間・Wiki を検索して読み、ファイルのアップロードは自由に行います。チケット・作業時間・Wiki・添付の作成・変更・削除は先に確認します。読んだ文の書式に合わせて書きます。分からないときは、書式によらず読める短い文と箇条書きで書きます。@login のメンションは、ユーザに頼まれたときだけ書きます。",
+      en: "Search and read Redmine issues, projects, time entries and wiki pages with the connected accounts, and upload files freely; creating, changing and deleting issues, time entries, wiki pages and attachments ask you first. Follow the format of the text you read. If you cannot tell, write short sentences and lists. Write @login mentions only when the user asks.",
+      ja: "接続した Redmine アカウントで、チケット・プロジェクト・作業時間・Wiki を検索して読み、ファイルのアップロードは自由に行います。チケット・作業時間・Wiki・添付の作成・変更・削除は先に確認します。読んだ文の書式に合わせて書きます。分からないときは、書式によらず読める短い文と箇条書きで書きます。@login のメンションは、ユーザに頼まれたときだけ書きます。",
     },
-    icon: { kind: "builtin", name: "connector" },
+    icon: svgIcon(redmineSvg),
     sessions: { bot: "main" },
     accounts: { kind: "credential", provider: REDMINE_PROVIDER },
     tools: [

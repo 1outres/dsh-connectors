@@ -76,7 +76,7 @@ describe("the Redmine connector", () => {
       name: { en: "Redmine" },
       sessions: { bot: "main" },
       accounts: { kind: "credential", provider: "redmine" },
-      icon: { kind: "builtin", name: "connector" },
+      icon: { kind: "image", url: expect.stringMatching(/^data:image\/svg\+xml,/) },
     })
     expect(connector.tools).toHaveLength(READ.length + WRITE_ALLOW.length + ASK.length)
   })

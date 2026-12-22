@@ -42,6 +42,8 @@ import { createWriteQueue } from "./host/queue"
 import { createAccountsHandlers } from "./host/remote/accounts"
 import { createAsksHandlers } from "./host/remote/asks"
 import { createEntriesHandlers } from "./host/remote/entries"
+import { createInquiriesHandlers } from "./host/remote/inquiries"
+import { createMcpHandlers } from "./host/remote/mcp"
 import { registerRemoteContract, type TypertRegistry } from "./host/remote/registration"
 import { type ConnectorTable, createConnectorRepository } from "./host/repository"
 import type { WorkspaceFileReader } from "./host/workspace-files"
@@ -59,6 +61,8 @@ import {
   HubAccountsRemoteService,
   HubAsksRemoteService,
   HubEntriesRemoteService,
+  HubInquiriesRemoteService,
+  HubMcpRemoteService,
 } from "./remote/services"
 
 export const name = "connector-hub"
@@ -441,6 +445,17 @@ export async function apply(ctx: Context): Promise<void> {
     )
     new HubAccountsRemoteService(remoteCtx, createAccountsHandlers(runtime.hub.accounts))
     new HubAsksRemoteService(remoteCtx, createAsksHandlers(runtime.asks))
+    new HubMcpRemoteService(
+      remoteCtx,
+      createMcpHandlers({
+        operations: mcpOperations,
+        entry: (entryId) => repository.entry(entryId),
+        state: (entryId) => repository.state(entryId),
+        subscribe: (listener) => runtime.hub.entries.subscribe(listener),
+        deadline: (ms) => AbortSignal.timeout(ms),
+      }),
+    )
+    new HubInquiriesRemoteService(remoteCtx, createInquiriesHandlers(runtime.hub.inquiries))
   })
 
   host.effect(() => {

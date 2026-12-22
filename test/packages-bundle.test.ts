@@ -81,14 +81,14 @@ describe.each(PACKAGE_DIRECTORIES)("%s's host bundles", (directoryName) => {
 })
 
 describe("the default package's entries", () => {
-  it("hold one entry for every default connector and provider row", () => {
+  it("hold the root row entry and one entry for every default connector and provider row", () => {
     const names = defaultRowNames(root)
     expect(names.length).toBeGreaterThan(0)
     expect(
       packageEntries(DEFAULT_DIRECTORY, join(root, "packages", DEFAULT_DIRECTORY)).map(
         (entry) => entry.output,
       ),
-    ).toEqual(names.map((name) => `${name}/index`))
+    ).toEqual(["index", ...names.map((name) => `${name}/index`)])
   })
 })
 

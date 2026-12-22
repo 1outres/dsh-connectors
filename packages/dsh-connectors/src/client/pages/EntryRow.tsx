@@ -4,9 +4,16 @@ import { ConnectorIcon } from "../ConnectorIcon"
 import type { Translate } from "../dsh"
 import { useFace } from "../face"
 import { useObservable } from "../hooks"
-import { entryName, type RowMeta, rowMetaOf, switchLocked } from "../models/rows"
+import {
+  entryIcon,
+  entryName,
+  type RowMeta,
+  rowMetaOf,
+  rowStatusOf,
+  switchLocked,
+} from "../models/rows"
 import { Button, NavRow, type RowTone, StatusPill, Switch } from "../ui"
-import { type PageTexts, readinessShown } from "./texts"
+import { statusShown } from "./texts"
 import { useAction } from "./use-action"
 
 interface MetaShown {
@@ -17,22 +24,15 @@ interface MetaShown {
 export function metaShown(
   t: Translate,
   text: (value: { readonly en: string; readonly ja?: string }) => string,
-  texts: PageTexts,
   meta: RowMeta,
 ): MetaShown | undefined {
   switch (meta.kind) {
-    case "block":
-      return { text: texts.block(meta.block), tone: "warning" }
-    case "failed":
-      return { text: meta.reason, tone: "danger" }
-    case "unavailable":
-      return { text: meta.reason, tone: "warning" }
     case "summary":
       return { text: meta.text }
     case "accounts":
       return { text: meta.names.join(", ") }
     case "no-account":
-      return { text: t("row.noAccount"), tone: "warning" }
+      return { text: t("row.noAccount") }
     case "description":
       return { text: text(meta.text) }
     case "none":
@@ -49,20 +49,21 @@ export function useConnections(): readonly ConnectionView[] | undefined {
 export function EntryRow(props: {
   readonly page: HubPage
   readonly entry: EntryView
-  readonly texts: PageTexts
   onOpen(): void
 }) {
   const face = useFace()
   const { t } = face
-  const { page, entry, texts } = props
+  const { page, entry } = props
   const connections = useConnections()
+  const overview = useObservable(face.client.overview)
+  const sources = overview.status === "ready" ? overview.value.sources : []
   const action = useAction()
   const name = face.text(entryName(entry))
   const meta =
     action.error !== null
       ? { text: action.error, tone: "danger" as const }
-      : metaShown(t, face.text, texts, rowMetaOf(entry, connections))
-  const readiness = entry.switch.on ? readinessShown(t, entry.readiness) : undefined
+      : metaShown(t, face.text, rowMetaOf(entry, connections))
+  const status = statusShown(t, rowStatusOf(entry))
   const overridden =
     page.subject.kind === "target" && entry.scope.kind === "global" && entry.switch.overridden
   const edit = (on: boolean | undefined) =>
@@ -76,21 +77,13 @@ export function EntryRow(props: {
   return (
     <NavRow
       label={name}
-      leading={
-        entry.state.kind === "built" ? (
-          <ConnectorIcon icon={entry.state.definition.icon} />
-        ) : (
-          <ConnectorIcon icon={{ kind: "builtin", name: "connector" }} />
-        )
-      }
+      leading={<ConnectorIcon icon={entryIcon(entry, sources)} />}
       {...(meta === undefined ? {} : { meta: meta.text, metaTone: meta.tone })}
       onOpen={props.onOpen}
       marks={{ "data-dshc-entry": entry.id }}
       trailing={
         <>
-          {readiness !== undefined && entry.readiness?.state !== "ready" && (
-            <StatusPill tone={readiness.tone} label={readiness.label} />
-          )}
+          {status !== undefined && <StatusPill tone={status.tone} label={status.label} />}
           {overridden && (
             <Button
               variant="row"

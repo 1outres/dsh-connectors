@@ -113,6 +113,17 @@ export const clientChange = z.strictObject({
 
 export const connectionLabel = label
 
+export const mcpLoadRequest = z.strictObject({
+  connectionId: id.optional(),
+  target: targetRef.optional(),
+})
+
+export const mcpToolPermissions = z.record(z.string().min(1).max(MAX_ID), permission)
+
+export const inquiryId = id
+
+export const inquiryChoice = id
+
 export function parsed<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
   const result = schema.safeParse(value)
   if (result.success) return result.data

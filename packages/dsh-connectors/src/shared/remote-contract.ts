@@ -21,9 +21,17 @@ import type {
   HubOverview,
   HubPage,
   HubResult,
+  InquiriesSnapshot,
+  InquiryReply,
   NewEntryRequest,
   PageSubject,
 } from "./hub-views"
+import type {
+  McpAcceptResult,
+  McpEntryWatch,
+  McpLoadRequest,
+  McpToolPermissions,
+} from "./mcp-views"
 
 export const REMOTE_PACKAGE = "@loutres/dsh-connectors"
 
@@ -62,10 +70,25 @@ export interface HubAsksApi {
   watch(signal?: AbortSignal): AsyncIterable<AsksSnapshot>
 }
 
+export interface HubMcpApi {
+  watch(entryId: string, signal?: AbortSignal): AsyncIterable<McpEntryWatch>
+  discover(entryId: string): Promise<void>
+  loadTools(entryId: string, request: McpLoadRequest): Promise<void>
+  pinTools(entryId: string, permissions: McpToolPermissions): Promise<void>
+  acceptChanges(entryId: string, request: McpLoadRequest): Promise<McpAcceptResult>
+}
+
+export interface HubInquiriesApi {
+  watch(signal?: AbortSignal): AsyncIterable<InquiriesSnapshot>
+  answer(inquiryId: string, choice: string): Promise<InquiryReply>
+}
+
 export interface ConnectorHubRemoteApi {
   readonly connectorHubEntries: HubEntriesApi
   readonly connectorHubAccounts: HubAccountsApi
   readonly connectorHubAsks: HubAsksApi
+  readonly connectorHubMcp: HubMcpApi
+  readonly connectorHubInquiries: HubInquiriesApi
 }
 
 export type RemoteNamespace = keyof ConnectorHubRemoteApi
@@ -74,6 +97,8 @@ export const REMOTE_NAMESPACES = [
   "connectorHubEntries",
   "connectorHubAccounts",
   "connectorHubAsks",
+  "connectorHubMcp",
+  "connectorHubInquiries",
 ] as const satisfies readonly RemoteNamespace[]
 
 export interface RemoteParameter {
@@ -124,6 +149,17 @@ export const REMOTE_METHODS: {
   },
   connectorHubAsks: {
     watch: watch(),
+  },
+  connectorHubMcp: {
+    watch: watch("entryId"),
+    discover: call("entryId"),
+    loadTools: call("entryId", "request"),
+    pinTools: call("entryId", "permissions"),
+    acceptChanges: call("entryId", "request"),
+  },
+  connectorHubInquiries: {
+    watch: watch(),
+    answer: call("inquiryId", "choice"),
   },
 }
 

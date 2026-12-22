@@ -138,6 +138,15 @@ describe("resolveTarget blocks", () => {
     ])
   })
 
+  it("keeps a build problem that only waits for the owner to finish the setup", () => {
+    const result = resolve([
+      { state: "problem", entry: entry("g"), problem: { en: "load the tools" }, unfinished: true },
+    ])
+    expect(result.entries[0]?.blocks).toEqual([
+      { kind: "build-problem", problem: { en: "load the tools" }, unfinished: true },
+    ])
+  })
+
   it("reports a build problem with no connector id", () => {
     const result = resolve([{ state: "problem", entry: entry("g"), problem: { en: "bad input" } }])
     expect(result.entries[0]?.blocks).toEqual([

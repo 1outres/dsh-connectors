@@ -1,4 +1,4 @@
-export const TEXT_LOADERS = { ".txt": "text" }
+export const TEXT_LOADERS = { ".txt": "text", ".svg": "text" }
 
 const HOST_OPTIONS = {
   bundle: true,

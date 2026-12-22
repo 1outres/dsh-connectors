@@ -9,7 +9,7 @@ describe("Outline's errors", () => {
     const view = await setup.ready()
     setup.fake.keys.delete(ANN_KEY)
     await expect(run(setup, "list_collections", {})).rejects.toThrow(
-      "Outline did not accept the key (HTTP 401: Invalid API key). The user must enter the key again in the bot's Connectors settings.",
+      "Outline did not accept the key (HTTP 401: Invalid API key). The user must enter the key again in the Connectors settings.",
     )
     await settle()
     expect(setup.connectionStore.get(view.id)?.status).toBe("needs-reauth")

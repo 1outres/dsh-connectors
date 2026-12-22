@@ -82,7 +82,11 @@ function stateOf(resolved: ResolutionEntry, targetKind: string): EntryState {
     case "source-missing":
       return { kind: "source-missing" }
     case "problem":
-      return { kind: "problem", problem: resolved.problem }
+      return {
+        kind: "problem",
+        problem: resolved.problem,
+        ...(resolved.unfinished === true ? { unfinished: true } : {}),
+      }
   }
 }
 
@@ -93,12 +97,25 @@ function summaryOf(deps: PageDeps, entry: ConnectorEntry): string | undefined {
   return parsed.ok ? source.summary(parsed.value) : undefined
 }
 
+function titleOf(deps: PageDeps, entry: ConnectorEntry): ConnectorText | undefined {
+  const source = deps.insight.source(entry.source.id)
+  if (source?.title === undefined) return undefined
+  const parsed = source.parseInput(entry.source.input)
+  return parsed.ok ? source.title(parsed.value) : undefined
+}
+
 function leadingBlocks(resolved: ResolutionEntry, targetKind: string): EntryBlock[] {
   switch (resolved.state) {
     case "source-missing":
       return [{ kind: "source-missing", source: resolved.entry.source.id }]
     case "problem":
-      return [{ kind: "build-problem", problem: resolved.problem }]
+      return [
+        {
+          kind: "build-problem",
+          problem: resolved.problem,
+          ...(resolved.unfinished === true ? { unfinished: true } : {}),
+        },
+      ]
     case "built": {
       const allowed = resolved.definition.requires?.targetKinds
       return allowed === undefined || allowed.includes(targetKind)
@@ -126,12 +143,14 @@ function globalValues(resolved: ResolutionEntry, targetKind: string): EntryValue
 function common(deps: PageDeps, resolved: ResolutionEntry, targetKind: string) {
   const { entry } = resolved
   const summary = summaryOf(deps, entry)
+  const title = titleOf(deps, entry)
   return {
     id: entry.id,
     source: entry.source.id,
     ...(resolved.state === "source-missing" ? {} : { connector: resolved.connector }),
     input: entry.source.input,
     ...(summary === undefined ? {} : { summary }),
+    ...(title === undefined ? {} : { title }),
     scope: entry.scope,
     createdAt: entry.createdAt,
     state: stateOf(resolved, targetKind),
@@ -181,6 +200,7 @@ export function overviewOf(deps: PageDeps): HubOverview {
       id: kind.id,
       name: kind.name,
       ownsScope: kind.ownsScope,
+      ...(kind.sessionClasses === undefined ? {} : { sessionClasses: kind.sessionClasses }),
     })),
     targets: deps.hub.targets(),
     sources: deps.hub.sources(),

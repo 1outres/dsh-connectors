@@ -84,9 +84,7 @@ export function createProtonSignIn(deps: ProtonSignInDeps): ManagedSignIn {
         const calls = deps.calls()
         if (calls === undefined) return
         await calls.loginAbort(username).catch((error: unknown) => {
-          deps.warn(
-            `bot-connector-proton: could not abort a sign-in in Bridge: ${messageOf(error)}`,
-          )
+          deps.warn(`connector-proton: could not abort a sign-in in Bridge: ${messageOf(error)}`)
         })
       }
 
@@ -98,7 +96,7 @@ export function createProtonSignIn(deps: ProtonSignInDeps): ManagedSignIn {
           await undoSignIn(calls, user)
         } catch (error) {
           deps.warn(
-            `bot-connector-proton: could not undo a sign-in in Bridge, it is tried again when Bridge is back: ${messageOf(error)}`,
+            `connector-proton: could not undo a sign-in in Bridge, it is tried again when Bridge is back: ${messageOf(error)}`,
           )
           deps.undoLater(user)
         }
@@ -123,7 +121,7 @@ export function createProtonSignIn(deps: ProtonSignInDeps): ManagedSignIn {
         const user = await bridge().user(userId)
         if (user === undefined) return { kind: "failed", reason: TEXTS.noUser }
         if (!named(user, username)) {
-          deps.warn("bot-connector-proton: Bridge finished a sign-in of another account")
+          deps.warn("connector-proton: Bridge finished a sign-in of another account")
           return { kind: "failed", reason: TEXTS.otherSignIn }
         }
         deps.accounts.put(user)
@@ -151,7 +149,7 @@ export function createProtonSignIn(deps: ProtonSignInDeps): ManagedSignIn {
               ? { kind: "step", step: outcome.step }
               : { kind: "step", step: outcome.step, problem: outcome.problem }
           case "failed":
-            if (outcome.note !== undefined) deps.warn(`bot-connector-proton: ${outcome.note}`)
+            if (outcome.note !== undefined) deps.warn(`connector-proton: ${outcome.note}`)
             await abortLogin()
             return { kind: "failed", reason: outcome.reason }
           case "signed-in":

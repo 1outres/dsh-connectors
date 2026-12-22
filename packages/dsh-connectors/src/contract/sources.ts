@@ -3,7 +3,7 @@ import type { ConnectorJson, ConnectorText, Disposer, Parsed } from "./json"
 
 export type SourceBuild =
   | { readonly kind: "definition"; readonly definition: AnyConnectorDefinition }
-  | { readonly kind: "problem"; readonly problem: ConnectorText }
+  | { readonly kind: "problem"; readonly problem: ConnectorText; readonly unfinished?: true }
 
 export interface SourceCatalogView {
   connector(id: string): AnyConnectorDefinition | undefined
@@ -20,6 +20,7 @@ export interface ConnectorSource<Input extends ConnectorJson, State extends Conn
   reviseState(previous: State, input: Input): State
   connectorOf(input: Input): string
   summary?(input: Input): string
+  title?(input: Input): ConnectorText
   build(input: Input, state: State, catalog: SourceCatalogView): SourceBuild
 }
 

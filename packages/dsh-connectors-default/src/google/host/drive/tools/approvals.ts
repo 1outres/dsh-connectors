@@ -28,7 +28,7 @@ import {
 const ROLES = ["reader", "commenter", "writer", "owner", "organizer"] as const
 const SHARE_TYPES = ["user", "group", "domain", "anyone"] as const
 const FORBIDDEN_ROLES =
-  "Google Drive does not let a bot give away ownership; do that on the Google Drive page"
+  "Google Drive does not let a connector give away ownership; do that on the Google Drive page"
 
 interface FileArguments {
   readonly file_id: string

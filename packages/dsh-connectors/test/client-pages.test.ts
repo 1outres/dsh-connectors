@@ -10,7 +10,7 @@ import { ConnectorsSettings, ConnectorTargetPage } from "../src/client/pages/Con
 import { EntryDetail } from "../src/client/pages/EntryDetail"
 import { TargetPage } from "../src/client/pages/TargetPage"
 import { createSlotSeats, SlotSeat } from "../src/client/seats"
-import type { HubPage } from "../src/shared/hub-views"
+import type { EntryView, HubPage } from "../src/shared/hub-views"
 import { fakeFace, gmail, overview, ready, t, text } from "./support/client"
 
 const w1 = { kind: "workspace", id: "w1" }
@@ -24,6 +24,15 @@ const globalPage = (over: Partial<HubPage> = {}): HubPage => ({
   catalog: [],
   ...over,
 })
+
+const withAccounts = (): EntryView["state"] => {
+  const base = gmail().state
+  if (base.kind !== "built") throw new Error("the fixture is not built")
+  return {
+    kind: "built",
+    definition: { ...base.definition, accounts: { kind: "credential", provider: "google" } },
+  }
+}
 
 const targetPage = (over: Partial<HubPage> = {}): HubPage => ({
   subject: { kind: "target", target: w1 },
@@ -66,7 +75,7 @@ describe("a connector page", () => {
     expect(html.match(/role="switch"/g)).toHaveLength(2)
   })
 
-  it("says why an entry cannot be turned on and locks its switch", () => {
+  it("shows a short status for an entry that cannot be turned on and locks its switch", () => {
     const page = targetPage({
       entries: [
         gmail({
@@ -77,7 +86,8 @@ describe("a connector page", () => {
     })
     const { face } = fakeFace({ page })
     const html = inFace(face, createElement(TargetPage, { subject: page.subject }))
-    expect(html).toContain("Needs running programs, which this place does not allow.")
+    expect(html).toContain("Cannot turn on")
+    expect(html).not.toContain("Needs running programs")
     expect(html).toMatch(/role="switch"[^>]*disabled=""/)
   })
 
@@ -177,9 +187,63 @@ describe("the entry detail", () => {
     expect(html).toContain("Added for All workspaces")
     expect(html).toContain("Signature")
     expect(html).toContain('data-dshc-tool="gmail_send"')
-    expect(html).toContain("boom")
+    expect(html).toContain("Boom.")
     expect(html).toContain("Retry")
     expect(html).toContain('data-dshc-remove-start=""')
+  })
+
+  it("offers to choose an account instead of a retry when the entry needs one", () => {
+    const entry = gmail({
+      readiness: {
+        state: "unavailable",
+        cause: "accounts",
+        reason: "the connector needs an account, and no account is assigned",
+      },
+    })
+    const page = targetPage({ entries: [entry] })
+    const { face } = fakeFace({ page })
+    const html = inFace(
+      face,
+      createElement(EntryDetail, { page, overview, entry, onBack: () => {} }),
+    )
+    expect(html).toContain("This connector needs an account.")
+    expect(html).not.toContain("no account is assigned")
+    expect(html).toContain('data-dshc-fix="accounts"')
+    expect(html).not.toContain("Retry")
+    expect(html.match(/Needs an account/g)).toHaveLength(2)
+  })
+
+  it("shows a calm row: one short status and the account line", () => {
+    const entry = gmail({
+      state: withAccounts(),
+      readiness: { state: "unavailable", cause: "accounts", reason: "no account is assigned" },
+    })
+    const page = targetPage({ entries: [entry] })
+    const { face } = fakeFace({ page })
+    const html = inFace(face, createElement(TargetPage, { subject: page.subject }))
+    expect(html.match(/Needs an account/g)).toHaveLength(1)
+    expect(html).toContain("No account chosen")
+    expect(html).not.toContain("no account is assigned")
+    expect(html).not.toMatch(/data-tone="warning"[^>]*>No account chosen/)
+  })
+
+  it("shows an unfinished MCP entry by its name with a setup status", () => {
+    const entry = gmail({
+      source: "mcp",
+      connector: "notes",
+      title: { en: "Notes" },
+      summary: "https://notes.example/mcp",
+      state: { kind: "problem", problem: { en: "Load the tools first." }, unfinished: true },
+      blocks: [
+        { kind: "build-problem", problem: { en: "Load the tools first." }, unfinished: true },
+      ],
+    })
+    const page = targetPage({ entries: [entry] })
+    const { face } = fakeFace({ page })
+    const html = inFace(face, createElement(TargetPage, { subject: page.subject }))
+    expect(html).toContain(">Notes<")
+    expect(html).toContain("Setup needed")
+    expect(html).toContain("https://notes.example/mcp")
   })
 
   it("asks for consent with the command, folder and environment names", () => {
@@ -296,5 +360,59 @@ describe("a slot seat", () => {
     ticket.leave()
     expect(seats.getSnapshot()).toEqual([])
     expect(listener).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("the icon of a connector", () => {
+  const icon = { kind: "image" as const, url: "data:image/svg+xml,%3Csvg%2F%3E" }
+  const withIcon = (): EntryView => {
+    const base = gmail()
+    if (base.state.kind !== "built") throw new Error("the fixture is not built")
+    return gmail({ state: { kind: "built", definition: { ...base.state.definition, icon } } })
+  }
+  const img = /<img src="data:image\/svg\+xml,%3Csvg%2F%3E"/
+
+  it("is drawn in the catalog, the list row and the detail header", () => {
+    const entry = withIcon()
+    const page = targetPage({
+      entries: [entry],
+      catalog: [
+        {
+          id: "gmail",
+          name: { en: "Gmail" },
+          description: { en: "Mail." },
+          icon,
+          state: { kind: "available" },
+        },
+      ],
+    })
+    const { face } = fakeFace({ page })
+    const catalog = renderToStaticMarkup(
+      createElement(CatalogPicker, {
+        t,
+        text,
+        ui: HUB_UI,
+        subject: page.subject,
+        page,
+        source: overview.sources[0] as (typeof overview.sources)[number],
+        choose: () => {},
+        cancel: () => {},
+        explain: () => "",
+      }),
+    )
+    expect(catalog).toMatch(img)
+    expect(inFace(face, createElement(TargetPage, { subject: page.subject }))).toMatch(img)
+    expect(
+      inFace(face, createElement(EntryDetail, { page, overview, entry, onBack: () => {} })),
+    ).toMatch(img)
+  })
+
+  it("falls back to the source icon while the entry is not built", () => {
+    const entry = gmail({ source: "mcp", state: { kind: "problem", problem: { en: "x" } } })
+    const page = targetPage({ entries: [entry] })
+    const { face } = fakeFace({ page })
+    const html = inFace(face, createElement(TargetPage, { subject: page.subject }))
+    expect(html).toContain('data-kind="builtin"')
+    expect(html).not.toContain("<img")
   })
 })

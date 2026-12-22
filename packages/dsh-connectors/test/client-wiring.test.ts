@@ -38,7 +38,7 @@ function fakeContext() {
 }
 
 describe("the client wiring", () => {
-  it("adds the settings page, its icon, the slot seats, the catalog picker and the approval detail", () => {
+  it("adds the settings page, its icon, the slot seats, the catalog picker, the MCP screens, the inquiries and the approval detail", () => {
     const { ctx, registered, injected } = fakeContext()
     wireSlots(ctx, fakeFace().face)
     expect(injected).toEqual([
@@ -46,7 +46,20 @@ describe("the client wiring", () => {
       "settings.section",
       "settings.section.icon",
       "connectorHub.source.input",
+      "connectorHub.source.input",
+      "connectorHub.entry.section",
+      "connectorHub.page.notices",
       "conversation.approval.detail",
+    ])
+    expect(
+      registered
+        .filter((options) => typeof options.key === "string")
+        .map((options) => [options.name, options.key]),
+    ).toEqual([
+      ["connectorHub.source.input", "catalog"],
+      ["connectorHub.source.input", "mcp"],
+      ["connectorHub.entry.section", "mcp"],
+      ["connectorHub.page.notices", "inquiries"],
     ])
     expect(registered.find((options) => options.name === "settings.section")).toMatchObject({
       id: SETTINGS_SECTION.id,

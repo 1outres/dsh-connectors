@@ -5,6 +5,8 @@ import {
   HubAccountsRemoteService,
   HubAsksRemoteService,
   HubEntriesRemoteService,
+  HubInquiriesRemoteService,
+  HubMcpRemoteService,
 } from "../src/remote/services"
 import { REMOTE_METHODS, REMOTE_PACKAGE } from "../src/shared/remote-contract"
 
@@ -12,6 +14,8 @@ const SERVICES = {
   connectorHubEntries: HubEntriesRemoteService,
   connectorHubAccounts: HubAccountsRemoteService,
   connectorHubAsks: HubAsksRemoteService,
+  connectorHubMcp: HubMcpRemoteService,
+  connectorHubInquiries: HubInquiriesRemoteService,
 } as const
 
 describe("the Remote contract", () => {
@@ -42,7 +46,7 @@ describe("the Remote contract", () => {
       (invocation) => invocation.method === "editEntry",
     )
     expect(edit?.mode).toBeUndefined()
-    expect(HOST_REMOTE_CONTRIBUTION.invocations).toHaveLength(20)
+    expect(HOST_REMOTE_CONTRIBUTION.invocations).toHaveLength(27)
   })
 })
 

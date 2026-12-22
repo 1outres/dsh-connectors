@@ -373,7 +373,7 @@ describe("the Google Drive approval tools", () => {
     const deniedStatus = denied.done?.status
     expect(deniedStatus?.state).toBe("failed")
     expect(deniedStatus?.state === "failed" ? deniedStatus.reason : "").toContain(
-      "does not let a bot give away ownership",
+      "does not let a connector give away ownership",
     )
 
     const shared = await decide("share_file", {

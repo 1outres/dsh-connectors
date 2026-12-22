@@ -1,0 +1,68 @@
+export const en = {
+  "senders.title": "Who may write: {account}",
+  "senders.loading": "Loading the sender rules…",
+  "senders.unavailable": "The sender rules cannot be shown: {message}",
+  "senders.noAccount": "Choose an account above to decide who may write to it.",
+  "senders.unknown": "Unknown senders",
+  "senders.unknown.allow": "Their mail is shown to the model.",
+  "senders.unknown.ask": "Their mail is held until you allow or deny the sender.",
+  "senders.unknown.deny": "Their mail is never shown to the model.",
+  "senders.noPolicy": "This account has no sender rules yet. Choose how to treat unknown senders.",
+  "senders.allow": "Allow",
+  "senders.ask": "Ask",
+  "senders.deny": "Deny",
+  "senders.rules": "Rules",
+  "senders.noRules": "No rules yet. Mail from people you allow here is always shown.",
+  "senders.kind.address": "Address",
+  "senders.kind.domain": "Domain",
+  "senders.remove": "Remove",
+  "senders.removeLabel": "Remove the rule for {value}",
+  "senders.add": "Add",
+  "senders.adding": "Adding…",
+  "senders.addLabel": "Add a rule",
+  "senders.value": "Address or domain",
+  "senders.verdict": "Allow or deny",
+  "senders.problem.address": "Write an email address, such as ann@example.com.",
+  "senders.problem.domain": "Write a domain, such as example.com or *.example.com.",
+  "senders.freemail":
+    "{value} is a free mail service. Allowing it lets anyone with an address there write to this account. Allow single addresses instead.",
+  "senders.waiting":
+    "{count} senders are waiting for your answer. Answer them at the top of the connectors page.",
+  "senders.failed": "It did not work: {message}",
+} as const
+
+export type MessageKey = keyof typeof en
+
+export const ja: { readonly [Key in MessageKey]: string } = {
+  "senders.title": "送ってよい相手: {account}",
+  "senders.loading": "送信元のルールを読み込んでいます…",
+  "senders.unavailable": "送信元のルールを表示できません: {message}",
+  "senders.noAccount": "上でアカウントを選ぶと、誰からのメールを受け取るかを決められます。",
+  "senders.unknown": "知らない送信元",
+  "senders.unknown.allow": "メールをモデルに見せます。",
+  "senders.unknown.ask": "あなたが許可か拒否を決めるまで、メールを預かります。",
+  "senders.unknown.deny": "メールをモデルに見せません。",
+  "senders.noPolicy":
+    "このアカウントには、まだ送信元のルールがありません。知らない送信元の扱いを選んでください。",
+  "senders.allow": "許可",
+  "senders.ask": "確認",
+  "senders.deny": "拒否",
+  "senders.rules": "ルール",
+  "senders.noRules": "まだルールはありません。ここで許可した相手のメールは、いつも見せます。",
+  "senders.kind.address": "アドレス",
+  "senders.kind.domain": "ドメイン",
+  "senders.remove": "外す",
+  "senders.removeLabel": "{value} のルールを外す",
+  "senders.add": "追加",
+  "senders.adding": "追加しています…",
+  "senders.addLabel": "ルールを足す",
+  "senders.value": "アドレスかドメイン",
+  "senders.verdict": "許可か拒否",
+  "senders.problem.address": "ann@example.com のようなメールアドレスを書いてください。",
+  "senders.problem.domain": "example.com や *.example.com のようなドメインを書いてください。",
+  "senders.freemail":
+    "{value} は無料のメールサービスです。許可すると、そこにアドレスを持つ誰でもこのアカウントに送れます。アドレスごとに許可してください。",
+  "senders.waiting":
+    "{count} 件の送信元があなたの答えを待っています。コネクターのページの上で答えてください。",
+  "senders.failed": "うまくいきませんでした: {message}",
+}

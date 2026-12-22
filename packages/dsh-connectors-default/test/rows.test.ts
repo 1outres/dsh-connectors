@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
 import type {
   ConnectionInfo,
   ConnectorDefinition,
@@ -209,6 +211,33 @@ describe("the default connector rows", () => {
     expect(runtime.senders.policy("conn-1")).toEqual({ unknown: "ask", rules: [] })
     expect(owners).toHaveLength(1)
     expect(owners[0]?.id).toBe("dsh-connectors-default-senders")
+  })
+
+  it("show each connector with the icon of its row", () => {
+    const { ctx, connectors } = fakeContext()
+    for (const row of [gmailRow, gcalRow, gdriveRow, outlineRow, redmineRow]) {
+      row.apply(ctx as never, { ...CONFIG, ...OUTLINE_CONFIG })
+    }
+    protonRow.apply(ctx as never)
+    const rowOf: Readonly<Record<string, string>> = {
+      gmail: "gmail",
+      gcal: "gcal",
+      gdrive: "gdrive",
+      outline: "outline",
+      redmine: "redmine",
+      protonmail: "proton",
+    }
+    expect([...connectors.keys()].sort()).toEqual(Object.keys(rowOf).sort())
+    for (const [id, definition] of connectors) {
+      const svg = readFileSync(
+        fileURLToPath(new URL(`../rows/${rowOf[id]}/icon.svg`, import.meta.url)),
+        "utf8",
+      )
+      expect(definition.icon).toEqual({
+        kind: "image",
+        url: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+      })
+    }
   })
 
   it("export the config schemas of the rows that had one", () => {
