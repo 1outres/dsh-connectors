@@ -42,7 +42,14 @@ describe.each([
   [DEFAULT_DIRECTORY, defaultDirectory, defaults],
 ])("%s", (directoryName, directory, manifest) => {
   it("shares the repository manifest conventions and version", () => {
-    expect(commonManifestProblems(directory, directoryName, base)).toEqual([])
+    expect(
+      commonManifestProblems(
+        directory,
+        directoryName,
+        base,
+        directoryName === DEFAULT_DIRECTORY ? "MIT AND GPL-3.0-or-later" : "MIT",
+      ),
+    ).toEqual([])
     expect(manifest.version).toBe("0.1.0")
   })
 
@@ -56,8 +63,17 @@ describe.each([
     expect(descriptionProblems(manifest)).toEqual([])
   })
 
-  it("inserts the connector-hub row of the base bundle", () => {
-    expect(patchRows(directory)).toEqual([{ id: BASE_ROW_ID, name: BASE_PACKAGE }])
+  it("inserts the connector-hub row first, and the default rows after it", () => {
+    const rows = patchRows(directory) as { id: string; name: string }[]
+    expect(rows[0]).toEqual({ id: BASE_ROW_ID, name: BASE_PACKAGE })
+    if (directoryName === DEFAULT_DIRECTORY) {
+      expect(rows.length).toBeGreaterThan(1)
+      for (const row of rows.slice(1)) {
+        expect(row.name.startsWith("@loutres/dsh-connectors-default/")).toBe(true)
+      }
+    } else {
+      expect(rows).toHaveLength(1)
+    }
   })
 })
 

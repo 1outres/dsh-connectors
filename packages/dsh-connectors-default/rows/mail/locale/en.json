@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mail sender policy",
+    "description": "The sender policy store and its Host API for the mail connectors."
+  }
+}

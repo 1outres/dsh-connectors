@@ -144,7 +144,11 @@
       }
     },
     {
-      "includes": ["packages/*/src/**", "!packages/*/src/index.ts"],
+      "includes": [
+        "packages/*/src/**",
+        "!packages/*/src/index.ts",
+        "!packages/dsh-connectors-default/src/*/index.ts"
+      ],
       "linter": {
         "rules": {
           "style": {

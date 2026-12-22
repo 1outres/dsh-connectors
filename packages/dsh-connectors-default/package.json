@@ -12,6 +12,39 @@
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
+    "./gcal": "./lib/gcal/index.js",
+    "./gcal/icon": "./rows/gcal/icon.svg",
+    "./gcal/locale/*.json": "./rows/gcal/locale/*.json",
+    "./gdrive": "./lib/gdrive/index.js",
+    "./gdrive/icon": "./rows/gdrive/icon.svg",
+    "./gdrive/locale/*.json": "./rows/gdrive/locale/*.json",
+    "./gmail": "./lib/gmail/index.js",
+    "./gmail/icon": "./rows/gmail/icon.svg",
+    "./gmail/locale/*.json": "./rows/gmail/locale/*.json",
+    "./google": "./lib/google/index.js",
+    "./google/icon": "./rows/google/icon.svg",
+    "./google/locale/*.json": "./rows/google/locale/*.json",
+    "./mail": "./lib/mail/index.js",
+    "./mail/icon": "./rows/mail/icon.svg",
+    "./mail/locale/*.json": "./rows/mail/locale/*.json",
+    "./outline": "./lib/outline/index.js",
+    "./outline/icon": "./rows/outline/icon.svg",
+    "./outline/locale/*.json": "./rows/outline/locale/*.json",
+    "./outline-provider": "./lib/outline-provider/index.js",
+    "./outline-provider/icon": "./rows/outline-provider/icon.svg",
+    "./outline-provider/locale/*.json": "./rows/outline-provider/locale/*.json",
+    "./proton": "./lib/proton/index.js",
+    "./proton/icon": "./rows/proton/icon.svg",
+    "./proton/locale/*.json": "./rows/proton/locale/*.json",
+    "./proton-provider": "./lib/proton-provider/index.js",
+    "./proton-provider/icon": "./rows/proton-provider/icon.svg",
+    "./proton-provider/locale/*.json": "./rows/proton-provider/locale/*.json",
+    "./redmine": "./lib/redmine/index.js",
+    "./redmine/icon": "./rows/redmine/icon.svg",
+    "./redmine/locale/*.json": "./rows/redmine/locale/*.json",
+    "./redmine-provider": "./lib/redmine-provider/index.js",
+    "./redmine-provider/icon": "./rows/redmine-provider/icon.svg",
+    "./redmine-provider/locale/*.json": "./rows/redmine-provider/locale/*.json",
     "./package.json": "./package.json"
   },
   "files": [
@@ -32,7 +65,7 @@
     "connector",
     "deepseek-harness"
   ],
-  "license": "MIT",
+  "license": "MIT AND GPL-3.0-or-later",
   "publishConfig": {
     "access": "public"
   },
@@ -47,7 +80,21 @@
     "@deepseek-ai/cordis": "~4.2.1"
   },
   "dependencies": {
-    "@loutres/dsh-connectors": "workspace:*"
+    "@deepseek-ai/schemastery": "~3.20.1",
+    "@googleapis/calendar": "^20.2.0",
+    "@googleapis/drive": "^27.1.0",
+    "@googleapis/gmail": "^22.1.0",
+    "@googleapis/sheets": "^18.1.3",
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
+    "@loutres/dsh-connectors": "workspace:*",
+    "google-auth-library": "^11.3.4",
+    "imapflow": "^2.12.2",
+    "nodemailer": "^10.6.1",
+    "openpgp": "6.3.3",
+    "postal-mime": "^4.2.1",
+    "zod": "4.4.3",
+    "@deepseek-ai/dsh-home-paths": "0.3.0-rc.4"
   },
   "dsh": {
     "bundle": {

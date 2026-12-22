@@ -1,0 +1,224 @@
+import type {
+  ConnectionInfo,
+  ConnectorDefinition,
+  ConnectorHub,
+  InquiryOwner,
+} from "@loutres/dsh-connectors/contract"
+import { describe, expect, it } from "vitest"
+import * as gcalRow from "../src/gcal/index"
+import * as gdriveRow from "../src/gdrive/index"
+import * as gmailRow from "../src/gmail/index"
+import * as googleRow from "../src/google/index"
+import * as mailRow from "../src/mail/index"
+import { MAIL_RUNTIME_SERVICE, type MailRuntime } from "../src/mail/service"
+import * as outlineRow from "../src/outline/index"
+import * as outlineProviderRow from "../src/outline-provider/index"
+import * as protonRow from "../src/proton/index"
+import * as protonProviderRow from "../src/proton-provider/index"
+import * as redmineRow from "../src/redmine/index"
+import * as redmineProviderRow from "../src/redmine-provider/index"
+
+const CONFIG = {
+  development: { googleOrigin: "" },
+  drive: { maxDownloadBytes: 1024, maxUploadBytes: 1024 },
+}
+const OUTLINE_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
+const REDMINE_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
+
+const senders = {
+  senders: () => {
+    throw new Error("no sender access")
+  },
+  events: <H>(source: H) => source,
+}
+
+function fakeContext() {
+  const services = new Map<string, unknown>()
+  const connectors = new Map<string, ConnectorDefinition<unknown, unknown>>()
+  const providers = new Map<string, unknown>()
+  const disposers: (() => unknown)[] = []
+  const owners: InquiryOwner[] = []
+  const connections: ConnectionInfo[] = [
+    {
+      id: "conn-1",
+      provider: "google",
+      method: "oauth",
+      services: ["gmail"],
+      label: "ann@example.com",
+      account: { subject: "s1", email: "ann@example.com", name: "Ann" },
+      status: "active",
+      createdAt: 1,
+      authorizedAt: 1,
+    },
+  ]
+  const hub = {
+    registerConnector: (definition: ConnectorDefinition<unknown, unknown>) => {
+      connectors.set(definition.id, definition)
+      return () => {}
+    },
+    registerProvider: (provider: { readonly id: string }) => {
+      providers.set(provider.id, provider)
+      return () => {}
+    },
+    catalog: () =>
+      [...connectors.values()].map((definition) => ({
+        id: definition.id,
+        name: definition.name,
+        description: definition.description,
+        icon: definition.icon,
+      })),
+    accounts: {
+      connections: () => connections,
+      subscribe: () => () => {},
+    },
+    inquiries: {
+      registerOwner: (owner: InquiryOwner) => {
+        owners.push(owner)
+        return {
+          open: async () => {
+            throw new Error("no inquiries in this test")
+          },
+          update: async () => {
+            throw new Error("no inquiries in this test")
+          },
+          withdraw: async () => {},
+          list: () => [],
+          dispose: () => {},
+        }
+      },
+      open: () => [],
+      get: () => undefined,
+      answer: async () => ({ ok: false, reason: "not-found" }),
+      subscribe: () => () => {},
+    },
+  } as unknown as ConnectorHub
+  const mail: MailRuntime = { senders: senders as never, api: {} as never }
+  const ctx = {
+    get: (name: string) => {
+      if (name === "connectorHub") return hub
+      if (name === MAIL_RUNTIME_SERVICE) return mail
+      return services.get(name)
+    },
+    effect: (setup: () => unknown) => {
+      const disposer = setup()
+      if (typeof disposer === "function") disposers.push(disposer as () => unknown)
+    },
+    provide: (name: string, value: unknown) => {
+      services.set(name, value)
+    },
+    logger: { warn: () => {} },
+    storageDomain: {
+      open: async () => {
+        const tables = new Map<string, Map<string, unknown>>()
+        for (const name of ["policies", "holds", "outbox"]) tables.set(name, new Map())
+        return {
+          table: (name: string) => {
+            const values = tables.get(name)
+            if (values === undefined) throw new Error(`no table ${name}`)
+            return {
+              get: (key: string) => values.get(key),
+              entries: () => values.entries(),
+              put: async (key: string, value: unknown) => {
+                values.set(key, value)
+              },
+              delete: async (key: string) => values.delete(key),
+            }
+          },
+          close: async () => {},
+        }
+      },
+    },
+  }
+  return {
+    ctx,
+    connectors,
+    providers,
+    services,
+    owners,
+    disposers,
+    connections,
+  }
+}
+
+describe("the default connector rows", () => {
+  it("each declare the hub injection and their row names", () => {
+    for (const row of [
+      mailRow,
+      googleRow,
+      gmailRow,
+      gcalRow,
+      gdriveRow,
+      outlineRow,
+      outlineProviderRow,
+      redmineRow,
+      redmineProviderRow,
+      protonRow,
+      protonProviderRow,
+    ]) {
+      expect(row.inject).toContain("connectorHub")
+      expect(row.name).toMatch(/^connector-[a-z0-9-]+$/)
+      expect(typeof row.apply).toBe("function")
+    }
+  })
+
+  it("register the Google provider and its three connectors", async () => {
+    const { ctx, connectors, providers } = fakeContext()
+    googleRow.apply(ctx as never, CONFIG)
+    gmailRow.apply(ctx as never, CONFIG)
+    gcalRow.apply(ctx as never, CONFIG)
+    gdriveRow.apply(ctx as never, CONFIG)
+    expect([...providers.keys()]).toEqual(["google"])
+    expect([...connectors.keys()].sort()).toEqual(["gcal", "gdrive", "gmail"])
+    expect(gmailRow.Config).toBe(googleRow.Config)
+    expect(gcalRow.Config).toBe(googleRow.Config)
+    expect(gdriveRow.Config).toBe(googleRow.Config)
+    expect(gmailRow.inject).toContain(MAIL_RUNTIME_SERVICE)
+  })
+
+  it("register the Outline provider and connector", () => {
+    const { ctx, connectors, providers } = fakeContext()
+    outlineProviderRow.apply(ctx as never)
+    outlineRow.apply(ctx as never, OUTLINE_CONFIG)
+    expect([...providers.keys()]).toEqual(["outline"])
+    expect([...connectors.keys()]).toEqual(["outline"])
+    expect(outlineRow.Config).toBeDefined()
+  })
+
+  it("register the Redmine provider and connector", () => {
+    const { ctx, connectors, providers } = fakeContext()
+    redmineProviderRow.apply(ctx as never)
+    redmineRow.apply(ctx as never, REDMINE_CONFIG)
+    expect([...providers.keys()]).toEqual(["redmine"])
+    expect([...connectors.keys()]).toEqual(["redmine"])
+    expect(redmineRow.Config).toBeDefined()
+  })
+
+  it("register the Proton connector and expose its provider row", () => {
+    const { ctx, connectors } = fakeContext()
+    protonRow.apply(ctx as never)
+    expect([...connectors.keys()]).toEqual(["protonmail"])
+    expect(protonProviderRow.name).toBe("connector-proton-provider")
+    expect(protonProviderRow.inject).toEqual(["connectorHub"])
+  })
+
+  it("provide the sender policy service and give new accounts an ask policy", async () => {
+    const { ctx, services, owners } = fakeContext()
+    await mailRow.apply(ctx as never)
+    const runtime = services.get(MAIL_RUNTIME_SERVICE) as MailRuntime
+    expect(runtime).toBeDefined()
+    expect(runtime.senders.policy("conn-1")).toEqual({ unknown: "ask", rules: [] })
+    expect(owners).toHaveLength(1)
+    expect(owners[0]?.id).toBe("dsh-connectors-default-senders")
+  })
+
+  it("export the config schemas of the rows that had one", () => {
+    for (const row of [googleRow, gmailRow, gcalRow, gdriveRow, outlineRow, redmineRow]) {
+      expect(row.Config).toBeDefined()
+    }
+    expect(protoConfigProbe()).toBeUndefined()
+  })
+})
+
+function protoConfigProbe(): unknown {
+  return (protonRow as { Config?: unknown }).Config
+}

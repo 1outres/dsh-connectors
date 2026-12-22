@@ -10,7 +10,7 @@ import {
   DEFAULT_DIRECTORY,
   PACKAGE_DIRECTORIES,
 } from "../scripts/package-kinds.mjs"
-import { type PackageManifest, readManifest } from "./support/packages"
+import { defaultRowNames, type PackageManifest, readManifest } from "./support/packages"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 
@@ -81,8 +81,14 @@ describe.each(PACKAGE_DIRECTORIES)("%s's host bundles", (directoryName) => {
 })
 
 describe("the default package's entries", () => {
-  it("are empty until a default connector row is added", () => {
-    expect(packageEntries(DEFAULT_DIRECTORY, join(root, "packages", DEFAULT_DIRECTORY))).toEqual([])
+  it("hold one entry for every default connector and provider row", () => {
+    const names = defaultRowNames(root)
+    expect(names.length).toBeGreaterThan(0)
+    expect(
+      packageEntries(DEFAULT_DIRECTORY, join(root, "packages", DEFAULT_DIRECTORY)).map(
+        (entry) => entry.output,
+      ),
+    ).toEqual(names.map((name) => `${name}/index`))
   })
 })
 

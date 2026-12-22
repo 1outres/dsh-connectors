@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Redmine",
+    "description": "接続した Redmine アカウントとしてチケット・作業時間・Wiki を読み、書き込みます。"
+  }
+}

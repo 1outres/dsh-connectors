@@ -9,8 +9,10 @@ import {
   BASE_ROW_ID,
   DEFAULT_DIRECTORY,
   DEFAULT_PACKAGE,
+  rowIdOf,
+  rowNameOf,
 } from "../scripts/package-kinds.mjs"
-import { readManifest } from "./support/packages"
+import { defaultRowNames, readManifest } from "./support/packages"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const baseDirectory = join(root, "packages", BASE_DIRECTORY)
@@ -21,11 +23,18 @@ function insertedRows(directory: string): unknown {
 }
 
 describe("the default bundle", () => {
-  it("inserts the same connector-hub row as the base bundle", () => {
-    expect(insertedRows(defaultDirectory)).toEqual(insertedRows(baseDirectory))
+  it("inserts the connector-hub row first and then its connector and provider rows", () => {
     expect(insertedRows(baseDirectory)).toEqual([
       { insert: [{ id: BASE_ROW_ID, name: BASE_PACKAGE }] },
     ])
+    const patch = insertedRows(defaultDirectory) as [{ insert: { id: string; name: string }[] }]
+    expect(patch).toHaveLength(1)
+    const [insert] = patch
+    expect(insert.insert[0]).toEqual({ id: BASE_ROW_ID, name: BASE_PACKAGE })
+    const expected = defaultRowNames(root)
+      .map((name) => ({ id: rowIdOf(name), name: rowNameOf(name) }))
+      .sort((a, b) => a.id.localeCompare(b.id))
+    expect([...insert.insert.slice(1)].sort((a, b) => a.id.localeCompare(b.id))).toEqual(expected)
   })
 
   it("depends on the base package in dependencies, not peerDependencies", () => {
@@ -34,10 +43,8 @@ describe("the default bundle", () => {
     expect(manifest.peerDependencies?.[BASE_PACKAGE]).toBeUndefined()
   })
 
-  it("ships no row of its own yet, while its patch has only the base row", () => {
-    expect(insertedRows(defaultDirectory)).toEqual([
-      { insert: [{ id: BASE_ROW_ID, name: BASE_PACKAGE }] },
-    ])
+  it("ships its own connector and provider rows", () => {
+    expect(defaultRowNames(root)).toContain("gmail")
     expect(readManifest(defaultDirectory).name).toBe(DEFAULT_PACKAGE)
   })
 })

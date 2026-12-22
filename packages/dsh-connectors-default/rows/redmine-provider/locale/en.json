@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Redmine accounts",
+    "description": "The Redmine API key account provider of the default connectors."
+  }
+}

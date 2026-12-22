@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Redmine アカウント",
+    "description": "既定のコネクターの Redmine API キーアカウントプロバイダーです。"
+  }
+}
