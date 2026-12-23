@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { CONNECTION_CALLBACK_PATH } from "../src/contract"
+import { CONNECTION_CALLBACK_PATH, type ConnectionProviderReadiness } from "../src/contract"
 import type { OAuthFetch } from "../src/host/accounts/oauth"
 import {
   accountsRuntimeFixture,
@@ -49,7 +49,7 @@ const connectors = [
   connector("pmail", { accounts: { kind: "managed", provider: "proton" } }),
 ]
 
-async function apiSetup() {
+async function apiSetup(options: { readonly managedReadiness?: ConnectionProviderReadiness } = {}) {
   const endpoint = fakeOAuthEndpoint()
   const fixture = await accountsRuntimeFixture({ connectors, oauthFetch: endpoint.fetch })
   const api = fixture.runtime.accounts
@@ -72,6 +72,10 @@ async function apiSetup() {
   fixture.runtime.providers.register(fakeSecretProvider())
   fixture.runtime.providers.register(
     fakeManagedProvider({
+      readiness: {
+        read: () => options.managedReadiness ?? { state: "ready" },
+        subscribe: () => () => {},
+      },
       signIn: {
         begin: async () => ({
           first: {
@@ -146,6 +150,18 @@ describe("the accounts API", () => {
       attempts: [],
       removals: [],
     })
+    await s.fixture.close()
+  })
+
+  it("keeps the failure code of a managed provider", async () => {
+    const readiness: ConnectionProviderReadiness = {
+      state: "failed",
+      code: "missing-pass",
+      reason: "pass is not installed on the Host",
+    }
+    const s = await apiSetup({ managedReadiness: readiness })
+    const provider = s.api.providers().find((each) => each.id === "proton")
+    expect(provider?.method).toEqual({ kind: "managed", readiness })
     await s.fixture.close()
   })
 

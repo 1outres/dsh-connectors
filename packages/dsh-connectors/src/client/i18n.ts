@@ -38,6 +38,32 @@ const hubEn = {
     "This connector needs an account. Choose one in Accounts below, or sign in to add one.",
   "readiness.detail.consent":
     "This connector runs a program on this computer. Review the program below before it can start.",
+  "readiness.failure.unsupported-host": "Proton Mail Bridge runs only on a Linux x86_64 Host.",
+  "readiness.failure.missing-loader":
+    "The Host has no /lib64/ld-linux-x86-64.so.2, which Proton Mail Bridge needs. On NixOS, turn on nix-ld.",
+  "readiness.failure.missing-pass":
+    "The Host has no pass command, which Proton Mail Bridge needs. Install pass (for example, apt install pass).",
+  "readiness.failure.missing-gpg":
+    "The Host has no gpg command, which Proton Mail Bridge needs. Install GnuPG.",
+  "readiness.failure.missing-gpgconf":
+    "The Host has no gpgconf command, which Proton Mail Bridge needs. Install GnuPG.",
+  "readiness.failure.bridge-start":
+    "Proton Mail Bridge could not start. Check that libsecret, glib, and libfido2 are on the Host.",
+  "readiness.failure.bridge-version":
+    "Proton Mail Bridge is not the version DSH expects. Update DSH.",
+  "readiness.failure.bridge-install": "Proton Mail Bridge could not be installed or checked.",
+  "readiness.failure.bridge-setup": "Proton Mail Bridge could not be set up safely.",
+  "readiness.failure.bridge-busy":
+    "Another Proton Mail Bridge is using the Host. Stop it, then restart DSH.",
+  "readiness.failure.bridge-ports":
+    "Proton Mail Bridge could not open its mail ports because another program uses them. Stop that program, then restart DSH.",
+  "readiness.failure.bridge-keychain": "Proton Mail Bridge found no keychain it can use safely.",
+  "readiness.failure.bridge-update": "Proton needs a newer Proton Mail Bridge. Update DSH.",
+  "readiness.failure.bridge-stopped":
+    "Proton Mail Bridge stopped and did not come back. Restart DSH.",
+  "readiness.failure.bridge-missing":
+    "Proton Mail Bridge is not installed on the Host. Restart DSH.",
+  "readiness.failure.bridge-prepare": "Proton Mail Bridge could not be prepared on the Host.",
   "status.unfinished": "Setup needed",
   "status.blocked": "Cannot turn on",
   "add.menu": "Add",
@@ -192,6 +218,36 @@ const hubJa: { readonly [Key in keyof typeof hubEn]: string } = {
     "このコネクターにはアカウントが必要です。下の「アカウント」で選ぶか、サインインして足してください。",
   "readiness.detail.consent":
     "このコネクターはこのコンピューターでプログラムを動かします。動かす前に、下でプログラムを確かめてください。",
+  "readiness.failure.unsupported-host":
+    "Proton Mail Bridge は Linux x86_64 の Host でだけ動きます。",
+  "readiness.failure.missing-loader":
+    "Host に /lib64/ld-linux-x86-64.so.2 がありません。Proton Mail Bridge が必要とします。NixOS では nix-ld を有効にしてください。",
+  "readiness.failure.missing-pass":
+    "Host に pass コマンドがありません。Proton Mail Bridge が必要とします。pass を入れてください（例: apt install pass）。",
+  "readiness.failure.missing-gpg":
+    "Host に gpg コマンドがありません。Proton Mail Bridge が必要とします。GnuPG を入れてください。",
+  "readiness.failure.missing-gpgconf":
+    "Host に gpgconf コマンドがありません。Proton Mail Bridge が必要とします。GnuPG を入れてください。",
+  "readiness.failure.bridge-start":
+    "Proton Mail Bridge を起動できませんでした。Host に libsecret、glib、libfido2 があるか確かめてください。",
+  "readiness.failure.bridge-version":
+    "Proton Mail Bridge が DSH の期待したバージョンではありません。DSH を更新してください。",
+  "readiness.failure.bridge-install":
+    "Proton Mail Bridge を入れるか確かめることができませんでした。",
+  "readiness.failure.bridge-setup": "Proton Mail Bridge を安全に設定できませんでした。",
+  "readiness.failure.bridge-busy":
+    "別の Proton Mail Bridge が Host を使っています。止めてから DSH を再起動してください。",
+  "readiness.failure.bridge-ports":
+    "Proton Mail Bridge のメールのポートが別のプログラムに使われています。そのプログラムを止めてから DSH を再起動してください。",
+  "readiness.failure.bridge-keychain":
+    "Proton Mail Bridge が安全に使えるキーチェーンを見つけられませんでした。",
+  "readiness.failure.bridge-update":
+    "Proton は新しい Proton Mail Bridge を求めています。DSH を更新してください。",
+  "readiness.failure.bridge-stopped":
+    "Proton Mail Bridge が止まり、戻りませんでした。DSH を再起動してください。",
+  "readiness.failure.bridge-missing":
+    "Host に Proton Mail Bridge が入っていません。DSH を再起動してください。",
+  "readiness.failure.bridge-prepare": "Proton Mail Bridge を Host で準備できませんでした。",
   "status.unfinished": "設定が必要",
   "status.blocked": "オンにできません",
   "add.menu": "追加",

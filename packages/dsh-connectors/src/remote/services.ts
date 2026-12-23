@@ -23,7 +23,7 @@ import type { RemoteCaller } from "../host/remote/caller"
 import type { EntriesHandlers } from "../host/remote/entries"
 import type { InquiriesHandlers } from "../host/remote/inquiries"
 import type { McpHandlers } from "../host/remote/mcp"
-import { watchStream } from "../host/remote/stream"
+import { snapshotDigest, watchStream } from "../host/remote/stream"
 import type {
   AsksSnapshot,
   EntryEdit,
@@ -52,6 +52,8 @@ import type {
 
 const callerOf = (ctx: Context): RemoteCaller | undefined => ctx.invocation?.peer.principal
 
+const snapshotVersion = (snapshot: unknown): string => snapshotDigest(JSON.stringify(snapshot))
+
 const ENTRIES = Symbol("connectorHubEntries")
 
 export const ENTRIES_REMOTE = "connectorHubEntries" satisfies RemoteNamespace
@@ -65,15 +67,37 @@ export class HubEntriesRemoteService extends TypertRemoteService implements HubE
   }
 
   @Remote({ mode: "stream" })
-  async *watchOverview(signal?: AbortSignal): AsyncIterable<HubOverview> {
+  async *watchOverview(cursor?: string, signal?: AbortSignal): AsyncIterable<HubOverview> {
     const handlers = this[ENTRIES]
-    yield* watchStream(handlers.overview(callerOf(this.ctx)), handlers.subscribe, signal)
+    yield* watchStream<HubOverview>(
+      handlers.overview(callerOf(this.ctx)),
+      handlers.subscribe,
+      signal,
+      {
+        cursor,
+        versionOf: snapshotVersion,
+        withVersion: (snapshot, version) => ({ ...snapshot, version }),
+      },
+    )
   }
 
   @Remote({ mode: "stream" })
-  async *watchPage(subject: PageSubject, signal?: AbortSignal): AsyncIterable<HubPage> {
+  async *watchPage(
+    subject: PageSubject,
+    cursor?: string,
+    signal?: AbortSignal,
+  ): AsyncIterable<HubPage> {
     const handlers = this[ENTRIES]
-    yield* watchStream(handlers.page(callerOf(this.ctx), subject), handlers.subscribe, signal)
+    yield* watchStream<HubPage>(
+      handlers.page(callerOf(this.ctx), subject),
+      handlers.subscribe,
+      signal,
+      {
+        cursor,
+        versionOf: snapshotVersion,
+        withVersion: (snapshot, version) => ({ ...snapshot, version }),
+      },
+    )
   }
 
   @Remote

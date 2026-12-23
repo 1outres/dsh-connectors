@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   CONNECTION_CALLBACK_PATH,
   CONNECTION_METHODS,
+  CONNECTION_PROVIDER_FAILURE_CODES,
   CONNECTION_STATUSES,
   MAX_CONNECTION_LABEL,
   MAX_CREDENTIAL_FIELD_LENGTH,
@@ -27,6 +28,27 @@ describe("the account contract", () => {
 
   it("knows the three OAuth client authentication methods", () => {
     expect(OAUTH_CLIENT_AUTH_METHODS).toEqual(["none", "client_secret_post", "client_secret_basic"])
+  })
+
+  it("knows the provider failure codes", () => {
+    expect(CONNECTION_PROVIDER_FAILURE_CODES).toEqual([
+      "unsupported-host",
+      "missing-loader",
+      "missing-pass",
+      "missing-gpg",
+      "missing-gpgconf",
+      "bridge-start",
+      "bridge-version",
+      "bridge-install",
+      "bridge-setup",
+      "bridge-busy",
+      "bridge-ports",
+      "bridge-keychain",
+      "bridge-update",
+      "bridge-stopped",
+      "bridge-missing",
+      "bridge-prepare",
+    ])
   })
 
   it("keeps the limits of the account inputs", () => {

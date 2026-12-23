@@ -40,7 +40,10 @@ describe("the Remote contract", () => {
       method: "watchPage",
       mode: "stream",
       cancellation: { parameter: "signal" },
-      parameters: [{ name: "subject", wire: "subject", source: "json" }],
+      parameters: [
+        { name: "subject", wire: "subject", source: "json" },
+        { name: "cursor", wire: "cursor", source: "json" },
+      ],
     })
     const edit = HOST_REMOTE_CONTRIBUTION.invocations.find(
       (invocation) => invocation.method === "editEntry",

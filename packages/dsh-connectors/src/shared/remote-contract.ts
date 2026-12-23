@@ -38,8 +38,8 @@ export const REMOTE_PACKAGE = "@loutres/dsh-connectors"
 export const REMOTE_JSON_TYPE = `${REMOTE_PACKAGE}/json`
 
 export interface HubEntriesApi {
-  watchOverview(signal?: AbortSignal): AsyncIterable<HubOverview>
-  watchPage(subject: PageSubject, signal?: AbortSignal): AsyncIterable<HubPage>
+  watchOverview(cursor?: string, signal?: AbortSignal): AsyncIterable<HubOverview>
+  watchPage(subject: PageSubject, cursor?: string, signal?: AbortSignal): AsyncIterable<HubPage>
   addEntry(request: NewEntryRequest): Promise<HubResult>
   removeEntry(entryId: string): Promise<HubResult>
   setInput(entryId: string, input: ConnectorJson): Promise<HubResult>
@@ -125,8 +125,8 @@ export const REMOTE_METHODS: {
   readonly [Namespace in RemoteNamespace]: MethodContracts<ConnectorHubRemoteApi[Namespace]>
 } = {
   connectorHubEntries: {
-    watchOverview: watch(),
-    watchPage: watch("subject"),
+    watchOverview: watch("cursor"),
+    watchPage: watch("subject", "cursor"),
     addEntry: call("request"),
     removeEntry: call("entryId"),
     setInput: call("entryId", "input"),

@@ -1,4 +1,4 @@
-import type { ConnectionProviderFailureCode } from "../../shared/readiness"
+import type { ConnectionProviderFailureCode } from "@loutres/dsh-connectors/contract"
 import type { CommandResult, CommandSpec, ProcessEnvironment } from "./process"
 
 export const LOADER = "/lib64/ld-linux-x86-64.so.2"

@@ -665,7 +665,11 @@ describe("managed connection access", () => {
   it("refuses a provider that is not ready without changing the stored status", async () => {
     const s = await managedSetup()
     await s.connect()
-    s.bridge.setReadiness({ state: "failed", reason: "pass is not installed" })
+    s.bridge.setReadiness({
+      state: "failed",
+      code: "missing-pass",
+      reason: "pass is not installed",
+    })
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(s.store.get("conn-1")?.status).toBe("active")
     await expect(s.opener("conn-1")).rejects.toThrow(

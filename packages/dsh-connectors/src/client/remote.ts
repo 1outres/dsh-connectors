@@ -35,8 +35,8 @@ export type Remoted<Api> = {
 }
 
 export interface EntriesRemote extends Remoted<Omit<HubEntriesApi, "watchOverview" | "watchPage">> {
-  watchOverview(): StreamHandle<HubOverview>
-  watchPage(subject: PageSubject): StreamHandle<HubPage>
+  watchOverview(cursor: string | undefined): StreamHandle<HubOverview>
+  watchPage(subject: PageSubject, cursor: string | undefined): StreamHandle<HubPage>
 }
 
 export interface AccountsRemote extends Remoted<Omit<HubAccountsApi, "watch" | "watchAttempt">> {

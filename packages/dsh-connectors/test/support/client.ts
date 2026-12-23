@@ -3,7 +3,7 @@ import type { Translate } from "../../src/client/dsh"
 import type { HubFace } from "../../src/client/face"
 import type { HubClient, Loaded } from "../../src/client/feeds"
 import { HUB_UI } from "../../src/client/hub-ui"
-import { en, type MessageKey } from "../../src/client/i18n"
+import { en } from "../../src/client/i18n"
 import { constant, type Observable } from "../../src/client/observable"
 import { createSlotSeats } from "../../src/client/seats"
 import type { ConnectionsSnapshot, ConnectorText } from "../../src/contract"
@@ -16,13 +16,17 @@ import type {
 } from "../../src/shared/hub-views"
 import type { McpEntryView } from "../../src/shared/mcp-views"
 
-export const t: Translate = (key, params) => {
-  const template = (en as Readonly<Record<string, string>>)[key as MessageKey]
-  if (template === undefined) throw new Error(`no English text for ${key}`)
-  return template.replace(/\{(\w+)\}/g, (_match, name: string) =>
-    String(params?.[name] ?? `{${name}}`),
-  )
-}
+export const translateWith =
+  (dictionary: Readonly<Record<string, string>>): Translate =>
+  (key, params) => {
+    const template = dictionary[key]
+    if (template === undefined) throw new Error(`no text for ${key}`)
+    return template.replace(/\{(\w+)\}/g, (_match, name: string) =>
+      String(params?.[name] ?? `{${name}}`),
+    )
+  }
+
+export const t: Translate = translateWith(en)
 
 export const text = (value: ConnectorText) => value.en
 

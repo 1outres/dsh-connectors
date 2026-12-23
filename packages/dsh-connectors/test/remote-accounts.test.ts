@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest"
-import type { ConnectionAccounts } from "../src/contract"
+import type { ConnectionAccounts, ConnectionsSnapshot } from "../src/contract"
 import { createApprovalAsks } from "../src/host/approval-asks"
 import { createAccountsHandlers } from "../src/host/remote/accounts"
 import { createAsksHandlers } from "../src/host/remote/asks"
 
 const owner = { kind: "owner" }
 
-function fakeAccounts() {
+function fakeAccounts(
+  snapshot: ConnectionsSnapshot = { providers: [], connections: [], attempts: [], removals: [] },
+) {
   const calls: unknown[][] = []
   const record =
     (name: string, value: unknown) =>
@@ -15,7 +17,7 @@ function fakeAccounts() {
       return value
     }
   const accounts = {
-    snapshot: () => ({ providers: [], connections: [], attempts: [], removals: [] }),
+    snapshot: () => snapshot,
     providers: () => [],
     connections: () => [],
     configureClient: record("configureClient", { id: "google" }),
@@ -103,6 +105,32 @@ describe("the accounts Remote", () => {
       ["attempt", "att-1"],
       ["attempt", "att-1"],
     ])
+  })
+
+  it("keeps a managed provider failure code in the snapshot", () => {
+    const readiness = {
+      state: "failed",
+      code: "missing-pass",
+      reason: "pass is not installed on the Host",
+    } as const
+    const { accounts } = fakeAccounts({
+      providers: [
+        {
+          id: "proton",
+          name: "Proton Mail",
+          services: [],
+          method: { kind: "managed", readiness },
+          development: false,
+        },
+      ],
+      connections: [],
+      attempts: [],
+      removals: [],
+    })
+    const handlers = createAccountsHandlers(accounts)
+    expect(handlers.snapshot(owner)()).toMatchObject({
+      providers: [{ method: { kind: "managed", readiness } }],
+    })
   })
 })
 

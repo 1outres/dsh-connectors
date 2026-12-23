@@ -132,7 +132,7 @@ export function lazyFeed<T>(start: (store: Store<Loaded<T>>) => () => void): Obs
 
 export function createHubClient(deps: HubClientDeps): HubClient {
   const follow =
-    <T>(open: (remote: HubRemote) => StreamHandle<T>) =>
+    <T>(open: (remote: HubRemote, current: T | undefined) => StreamHandle<T>) =>
     (store: Store<Loaded<T>>) => {
       let stopped = false
       let stop: (() => void) | undefined
@@ -141,7 +141,10 @@ export function createHubClient(deps: HubClientDeps): HubClient {
           if (stopped) return
           stop = followStream<T>({
             generation: deps.generation,
-            open: () => open(remote),
+            open: () => {
+              const current = store.getSnapshot()
+              return open(remote, current.status === "ready" ? current.value : undefined)
+            },
             item: (value) => store.set({ status: "ready", value }),
             lost: (message) => {
               if (message !== undefined) store.set({ status: "failed", message })
@@ -172,10 +175,13 @@ export function createHubClient(deps: HubClientDeps): HubClient {
   const accounts = (remote: HubRemote) => remote.connectorHubAccounts
   const mcp = (remote: HubRemote) => remote.connectorHubMcp
   return {
-    overview: lazyFeed(follow((remote) => entries(remote).watchOverview())),
+    overview: lazyFeed(
+      follow((remote, current) => entries(remote).watchOverview(current?.version)),
+    ),
     page: keyed(
       (subject: PageSubject) => JSON.stringify(subject),
-      (subject) => lazyFeed(follow((remote) => entries(remote).watchPage(subject))),
+      (subject) =>
+        lazyFeed(follow((remote, current) => entries(remote).watchPage(subject, current?.version))),
     ),
     accounts: lazyFeed(follow((remote) => accounts(remote).watch())),
     attempt: keyed(

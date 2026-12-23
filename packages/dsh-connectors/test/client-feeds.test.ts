@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest"
 import { createHubClient } from "../src/client/feeds"
-import { constant } from "../src/client/observable"
+import { constant, createStore } from "../src/client/observable"
 import type { HubRemote } from "../src/client/remote"
+import { overview } from "./support/client"
 
 const ok = <T>(value: T) => Promise.resolve({ ok: true as const, value })
 
@@ -32,6 +33,51 @@ function fakeRemote() {
 }
 
 describe("the hub client", () => {
+  it("passes the overview version when the stream opens again", async () => {
+    const generation = createStore<object | undefined>({})
+    const cursors: (string | undefined)[] = []
+    let first = true
+    const watchOverview = vi.fn((cursor: string | undefined) => {
+      cursors.push(cursor)
+      if (first) {
+        first = false
+        return {
+          dispose: vi.fn(),
+          async *[Symbol.asyncIterator]() {
+            yield { ...overview, version: "v1" }
+          },
+        }
+      }
+      return {
+        dispose: vi.fn(),
+        async *[Symbol.asyncIterator]() {
+          yield { ...overview, version: "v2" }
+        },
+      }
+    })
+    const remote = {
+      connectorHubEntries: { watchOverview },
+    } as unknown as HubRemote
+    const client = createHubClient({
+      remote: Promise.resolve(remote),
+      generation,
+      origin: () => "https://dsh.example",
+    })
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+    const off = client.overview.subscribe(() => {})
+    await settle()
+    await settle()
+    expect(client.overview.getSnapshot()).toEqual({
+      status: "ready",
+      value: { ...overview, version: "v1" },
+    })
+    generation.set({})
+    await settle()
+    await settle()
+    expect(cursors).toEqual([undefined, "v1"])
+    off()
+  })
+
   it("sends the MCP operations to the MCP Remote", async () => {
     const s = fakeRemote()
     await s.client.mcpActions.loadTools("e1", { connectionId: "c1" })

@@ -1,4 +1,4 @@
-import type { ConnectionProviderFailureCode } from "../../shared/readiness"
+import type { ConnectionProviderFailureCode } from "@loutres/dsh-connectors/contract"
 import type { BridgeCalls } from "./api"
 
 export const BRIDGE_KEYCHAIN = "pass-app"

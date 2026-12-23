@@ -37,6 +37,7 @@ export interface HubOverview {
   readonly kinds: readonly TargetKindView[]
   readonly targets: readonly TargetView[]
   readonly sources: readonly SourceItem[]
+  readonly version?: string
 }
 
 export interface ToolView {
@@ -105,6 +106,7 @@ export interface HubPage {
   readonly target?: TargetView
   readonly entries: readonly EntryView[]
   readonly catalog: readonly CatalogChoice[]
+  readonly version?: string
 }
 
 export type EntryEdit =

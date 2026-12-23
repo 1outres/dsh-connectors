@@ -1,5 +1,7 @@
-import type { ManagedReadinessSource } from "@loutres/dsh-connectors/contract"
-import type { ConnectionProviderFailureCode } from "../../shared/readiness"
+import type {
+  ConnectionProviderFailureCode,
+  ManagedReadinessSource,
+} from "@loutres/dsh-connectors/contract"
 import type { BridgeConnection, BridgeEvent, BridgeServerConfig } from "./api"
 import { BridgeSetupError } from "./configure"
 import { HostCheckError } from "./host-check"

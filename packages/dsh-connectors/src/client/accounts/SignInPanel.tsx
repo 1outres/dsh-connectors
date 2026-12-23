@@ -13,6 +13,7 @@ import { useAttempt } from "../pages/use-action"
 import { SlotSeat } from "../seats"
 import { ACCOUNT_SIGN_IN_SLOT, type AccountSignInProps } from "../slot-contract"
 import { BlockRow, Button, Code, Group, NoteRow, Row, StatusPill, TextInput } from "../ui"
+import { providerFailureText } from "./readiness"
 
 export interface SignInTarget {
   readonly provider: ConnectionProviderView
@@ -339,7 +340,9 @@ function ManagedSignIn(props: SignInPanelProps) {
           trailing={<StatusPill tone="busy" label={readiness.step ?? t("readiness.preparing")} />}
         />
       )}
-      {readiness?.state === "failed" && <NoteRow text={readiness.reason} tone="danger" />}
+      {readiness?.state === "failed" && (
+        <NoteRow text={providerFailureText(t, readiness.code)} tone="danger" />
+      )}
       {attempt.error !== null && <NoteRow text={attempt.error} tone="danger" />}
       <Row
         label={t("signIn.with", { provider: provider.name })}

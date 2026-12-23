@@ -1,0 +1,59 @@
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import { describe, expect, it } from "vitest"
+import { SignInPanel } from "../src/client/accounts/SignInPanel"
+import { FaceContext } from "../src/client/face"
+import { en, ja } from "../src/client/i18n"
+import {
+  CONNECTION_PROVIDER_FAILURE_CODES,
+  type ConnectionProviderReadiness,
+  type ConnectionProviderView,
+} from "../src/contract"
+import { fakeFace, t, translateWith } from "./support/client"
+
+const managed = (readiness: ConnectionProviderReadiness): ConnectionProviderView => ({
+  id: "proton",
+  name: "Proton Mail",
+  services: [],
+  method: { kind: "managed", readiness },
+  development: false,
+})
+
+const render = (provider: ConnectionProviderView, translate = t) => {
+  const face = { ...fakeFace().face, t: translate }
+  return renderToStaticMarkup(
+    createElement(
+      FaceContext.Provider,
+      { value: face },
+      createElement(SignInPanel, {
+        provider,
+        services: ["mail"],
+        onDone: () => {},
+        onCancel: () => {},
+      }),
+    ),
+  )
+}
+
+describe("managed provider failures in the accounts panel", () => {
+  it("has a text in English and Japanese for every failure code", () => {
+    for (const code of CONNECTION_PROVIDER_FAILURE_CODES) {
+      expect(() => translateWith(en)(`readiness.failure.${code}`)).not.toThrow()
+      expect(() => translateWith(ja)(`readiness.failure.${code}`)).not.toThrow()
+    }
+  })
+
+  it("shows a failure from its code in the language of the screen", () => {
+    const provider = managed({
+      state: "failed",
+      code: "missing-pass",
+      reason: "pass is not installed on the Host (install pass)",
+    })
+    const english = render(provider)
+    expect(english).toContain(en["readiness.failure.missing-pass"])
+    expect(english).not.toContain("pass is not installed on the Host")
+    const japanese = render(provider, translateWith(ja))
+    expect(japanese).toContain(ja["readiness.failure.missing-pass"])
+    expect(japanese).not.toContain("pass is not installed on the Host")
+  })
+})
