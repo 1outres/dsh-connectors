@@ -5,6 +5,7 @@ import type {
   InquiryContext,
   InquiryRequest,
 } from "../contract"
+import { INQUIRY_CHOICE_ID, MAX_INQUIRY_CHOICES } from "../contract"
 import { isConnectorJson } from "./json"
 
 export const INQUIRY_MIN_TTL_MS = 60_000
@@ -41,6 +42,9 @@ function choiceProblem(value: unknown): string | undefined {
   if (typeof value !== "object" || value === null) return "an inquiry choice is not an object"
   const choice = value as Partial<InquiryChoice>
   if (typeof choice.id !== "string" || choice.id === "") return "an inquiry choice has no id"
+  if (!INQUIRY_CHOICE_ID.test(choice.id)) {
+    return `the inquiry choice "${choice.id}" has an invalid id`
+  }
   const label = textProblem(
     choice.label,
     `the inquiry choice "${choice.id}"`,
@@ -55,6 +59,9 @@ function choiceProblem(value: unknown): string | undefined {
 
 function choicesProblem(value: unknown): string | undefined {
   if (!Array.isArray(value) || value.length === 0) return "the inquiry has no choices"
+  if (value.length > MAX_INQUIRY_CHOICES) {
+    return `the inquiry has more than ${MAX_INQUIRY_CHOICES} choices`
+  }
   const ids = new Set<string>()
   for (const item of value) {
     const problem = choiceProblem(item)

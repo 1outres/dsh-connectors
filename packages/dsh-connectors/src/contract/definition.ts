@@ -63,32 +63,37 @@ export interface ConnectorEventSource<Access> {
   ): Promise<ConnectorPoll>
 }
 
-export interface ConnectorStreamRun<Up> extends ConnectorContext {
+export interface ConnectorStreamRun<Up, Attachment = unknown> extends ConnectorContext {
   readonly uplink: AsyncIterable<Up>
+  readonly attachment: Attachment
 }
 
-export interface ConnectorStreamDefinition<Up> {
+export interface ConnectorStreamDefinition<Up, Attachment = unknown> {
   readonly name: string
   parse(item: unknown): Up
-  open(stream: ConnectorStreamRun<Up>): AsyncIterable<ConnectorJson>
+  open(stream: ConnectorStreamRun<Up, Attachment>): AsyncIterable<ConnectorJson>
 }
 
-export type ConnectorStream = ConnectorStreamDefinition<unknown>
+export type ConnectorStream<Attachment = unknown> = ConnectorStreamDefinition<unknown, Attachment>
 
-export function connectorStream<Up>(stream: ConnectorStreamDefinition<Up>): ConnectorStream {
-  return stream as ConnectorStream
+export function connectorStream<Up, Attachment = unknown>(
+  stream: ConnectorStreamDefinition<Up, Attachment>,
+): ConnectorStream<Attachment> {
+  return stream as ConnectorStream<Attachment>
 }
 
-export interface ConnectorPanel {
+export interface ConnectorPanel<Attachment = unknown> {
   readonly title: ConnectorText
   readonly icon: ConnectorIcon
   readonly presentation: "side" | "popover"
-  readonly streams: readonly ConnectorStream[]
+  readonly streams: readonly ConnectorStream<Attachment>[]
 }
 
 export interface ConnectorStatus {
   readonly text: ConnectorText
   readonly tone: "neutral" | "busy" | "warning"
+  readonly request?: { readonly id: string; readonly reason: string; readonly since: number }
+  readonly operatedBy?: "person"
 }
 
 export interface ConnectorStatusSource {
@@ -109,7 +114,7 @@ export interface ConnectorDefinition<Access = unknown, Attachment = undefined> {
   readonly preparation?: ConnectorPreparation
   readonly attachment?: ConnectorAttachmentSource<Attachment>
   readonly events?: ConnectorEventSource<Access>
-  readonly panel?: ConnectorPanel
+  readonly panel?: ConnectorPanel<Attachment>
   readonly status?: ConnectorStatusSource
 }
 

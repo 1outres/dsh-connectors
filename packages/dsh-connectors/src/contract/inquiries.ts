@@ -1,6 +1,8 @@
 import type { ConnectorJson, ConnectorText, Disposer } from "./json"
 
 export const INQUIRY_ID = /^[a-z][a-z0-9_-]{0,63}$/
+export const INQUIRY_CHOICE_ID = /^[a-z][a-z0-9-]{0,31}$/
+export const MAX_INQUIRY_CHOICES = 5
 
 export interface InquiryChoice {
   readonly id: string

@@ -121,6 +121,17 @@ describe("resolveTarget switch and visibility", () => {
     expect(result.entries[0]?.switch).toEqual({ on: true, overridden: true })
     expect(result.entries[0]?.active).toBe(true)
   })
+
+  it("names each entry whose definition was built", () => {
+    const result = resolve([
+      item("g", { definition: def("g", { name: { en: "Wiki", ja: "ウィキ" } }) }),
+      problem("p", { en: "not installed" }),
+      missing("m"),
+    ])
+    expect(result.entries[0]?.name).toEqual({ en: "Wiki", ja: "ウィキ" })
+    expect(result.entries[1]?.name).toBeUndefined()
+    expect(result.entries[2]?.name).toBeUndefined()
+  })
 })
 
 describe("resolveTarget blocks", () => {

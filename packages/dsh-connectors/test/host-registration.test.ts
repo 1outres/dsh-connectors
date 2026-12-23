@@ -56,6 +56,7 @@ describe("registerConnector", () => {
         name: definition.name,
         description: definition.description,
         icon: definition.icon,
+        capabilities: [],
       },
     ])
     dispose()
@@ -311,6 +312,20 @@ describe("catalog", () => {
     h.hub.registerConnector(connector("wiki"))
     h.hub.registerConnector(connector("mail"))
     expect(h.hub.catalog().map((item) => item.id)).toEqual(["wiki", "mail"])
+  })
+
+  it("merges the capabilities of the connector and all its tools", () => {
+    const h = hubFixture()
+    h.hub.registerConnector(
+      connector("wiki", {
+        requires: { capabilities: ["files.read"] },
+        tools: [
+          { ...tool("search"), requires: ["files.write"] },
+          { ...tool("edit"), requires: ["files.read", "process"] },
+        ],
+      }),
+    )
+    expect(h.hub.catalog()[0]?.capabilities).toEqual(["files.read", "files.write", "process"])
   })
 })
 

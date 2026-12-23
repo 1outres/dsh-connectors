@@ -25,6 +25,7 @@ import type { ConnectorFeedTables } from "./feed/domain"
 import { type HostToolMount, mountHostSurface } from "./host-tools"
 import { createInquiries } from "./inquiries/service"
 import { createTargetKindRegistry, type TargetKindOperations } from "./kinds"
+import { createPanels } from "./panels"
 import { createPendingCalls } from "./pending-calls"
 import { createPipeline, type Pipeline } from "./pipeline"
 import { createWriteQueue } from "./queue"
@@ -178,6 +179,17 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     later: deps.later,
     warn: deps.warn,
   })
+  const panels = createPanels({
+    repository: deps.repository,
+    definitions,
+    connectors,
+    kinds,
+    entries,
+    readiness,
+    attachments,
+    subscribe,
+    warn: deps.warn,
+  })
   const inquiries = createInquiries({
     inquiries: deps.feed.inquiries,
     newId: deps.newInquiryId ?? deps.newId,
@@ -250,6 +262,7 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     consents,
     events: events.feed,
     inquiries: inquiries.inquiries,
+    panels: panels.panels,
   }
   const hostMounts = new Set<() => void>()
   return {
@@ -289,6 +302,7 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
       scheduledReadiness?.()
       scheduledReadiness = undefined
       readiness.dispose()
+      panels.dispose()
       for (const dispose of [...hostMounts]) dispose()
       hostMounts.clear()
       kinds.disposeAll()

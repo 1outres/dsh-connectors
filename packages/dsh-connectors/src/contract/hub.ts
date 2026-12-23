@@ -12,6 +12,7 @@ import type { ConnectorEventFeed } from "./events"
 import type { ConnectorImports } from "./imports"
 import type { ConnectorInquiries } from "./inquiries"
 import type { ConnectorJson, ConnectorText, Disposer } from "./json"
+import type { ConnectorPanels } from "./panels"
 import type { ConnectionProvider } from "./providers"
 import type { ConnectorConsents, ConnectorReadinessView } from "./readiness"
 import type { AnyConnectorSource, SourceHandle } from "./sources"
@@ -45,6 +46,7 @@ export interface ResolvedSwitch {
 
 export interface ResolvedEntry {
   readonly entry: ConnectorEntryView
+  readonly name?: ConnectorText
   readonly switch: ResolvedSwitch
   readonly blocks: readonly EntryBlock[]
   readonly active: boolean
@@ -106,6 +108,7 @@ export interface CatalogItem {
   readonly name: ConnectorText
   readonly description: ConnectorText
   readonly icon: ConnectorIcon
+  readonly capabilities: readonly CapabilityKey[]
 }
 
 export interface SourceItem {
@@ -140,4 +143,5 @@ export interface ConnectorHub {
   readonly consents: ConnectorConsents
   readonly events: ConnectorEventFeed
   readonly inquiries: ConnectorInquiries
+  readonly panels: ConnectorPanels
 }

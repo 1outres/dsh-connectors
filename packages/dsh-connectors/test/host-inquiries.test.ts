@@ -207,6 +207,22 @@ describe("inquiries", () => {
     await s.close()
   })
 
+  it("refuses choices with an invalid id or more than five choices", async () => {
+    const s = await inquirySetup()
+    await expect(s.handle.open(s.request({ choices: [choice("Yes")] }))).rejects.toThrow(
+      'the inquiry choice "Yes" has an invalid id',
+    )
+    await expect(
+      s.handle.open(
+        s.request({
+          choices: ["one", "two", "three", "four", "five", "six"].map((id) => choice(id)),
+        }),
+      ),
+    ).rejects.toThrow("the inquiry has more than 5 choices")
+    expect(s.handle.list()).toEqual([])
+    await s.close()
+  })
+
   it("updates the body and data of an open inquiry without moving its expiry", async () => {
     const s = await inquirySetup()
     const inquiry = await s.handle.open(s.request())

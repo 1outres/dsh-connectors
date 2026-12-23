@@ -308,6 +308,7 @@ export function resolveTarget(input: ResolveTargetInput): ResolvedTarget {
     })
     return {
       entry: candidate.view,
+      ...(candidate.definition === undefined ? {} : { name: candidate.definition.name }),
       switch: candidate.switch,
       blocks: blocksOf(candidate, connectors),
       active: active.has(candidate.view.id),

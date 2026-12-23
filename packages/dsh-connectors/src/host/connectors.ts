@@ -1,5 +1,5 @@
 import type { AnyConnectorDefinition, CatalogItem, Disposer } from "../contract"
-import { definitionProblem } from "../shared/definition"
+import { connectorCapabilities, definitionProblem } from "../shared/definition"
 import { type CompiledTool, compiledTool, compiledTools } from "./tools"
 
 export interface ConnectorRegistry {
@@ -65,6 +65,7 @@ export function createConnectorRegistry(deps: ConnectorRegistryDeps): ConnectorR
         name: definition.name,
         description: definition.description,
         icon: definition.icon,
+        capabilities: connectorCapabilities(definition),
       }))
     },
     generation() {

@@ -1,5 +1,6 @@
 import {
   type AnyConnectorDefinition,
+  type CapabilityKey,
   CONNECTOR_ID,
   type ConnectorAccountRule,
   type ConnectorTool,
@@ -22,6 +23,16 @@ const ACCOUNT_ARGUMENT = "account"
 
 export function connectorToolName(connectorId: string, tool: string): string {
   return `${connectorId}_${tool}`
+}
+
+export function connectorCapabilities(
+  definition: AnyConnectorDefinition,
+): readonly CapabilityKey[] {
+  const keys = new Set<CapabilityKey>(definition.requires?.capabilities ?? [])
+  for (const tool of definition.tools) {
+    for (const key of tool.requires ?? []) keys.add(key)
+  }
+  return [...keys]
 }
 
 function textProblem(value: unknown, what: string): string | undefined {

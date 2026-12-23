@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { InquiryChoice } from "../src/contract"
+import { INQUIRY_CHOICE_ID, MAX_INQUIRY_CHOICES } from "../src/contract"
 import {
   INQUIRY_MAX_TTL_MS,
   INQUIRY_MIN_TTL_MS,
@@ -75,6 +76,27 @@ describe("inquiry requests", () => {
     ).toBe('the inquiry choice "yes" has an unknown tone')
     expect(inquiryRequestProblem(request({ choices: [{ id: "yes" }] }) as never)).toBe(
       'the inquiry choice "yes" has no English label',
+    )
+  })
+
+  it("checks choice ids against the pattern and limits the number of choices", () => {
+    expect(INQUIRY_CHOICE_ID.test("yes")).toBe(true)
+    expect(INQUIRY_CHOICE_ID.test("allow-1")).toBe(true)
+    expect(INQUIRY_CHOICE_ID.test("a".repeat(32))).toBe(true)
+    expect(
+      inquiryRequestProblem(request({ choices: [choice("allow-1")] }) as never),
+    ).toBeUndefined()
+    for (const id of ["Yes", "1yes", "yes_x", "a".repeat(33)]) {
+      expect(INQUIRY_CHOICE_ID.test(id)).toBe(false)
+      expect(inquiryRequestProblem(request({ choices: [choice(id)] }) as never)).toBe(
+        `the inquiry choice "${id}" has an invalid id`,
+      )
+    }
+    const tooMany = Array.from({ length: MAX_INQUIRY_CHOICES + 1 }, (_, index) =>
+      choice(`choice-${index}`),
+    )
+    expect(inquiryRequestProblem(request({ choices: tooMany }) as never)).toBe(
+      `the inquiry has more than ${MAX_INQUIRY_CHOICES} choices`,
     )
   })
 
