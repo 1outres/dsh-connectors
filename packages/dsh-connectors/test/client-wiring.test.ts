@@ -74,6 +74,7 @@ describe("the client wiring", () => {
     expect(Object.keys(SEAT_SLOTS)).toEqual([
       "connectorHub.source.input",
       "connectorHub.entry.section",
+      "connectorHub.entry.targetSection",
       "connectorHub.account.signIn",
       "connectorHub.page.notices",
     ])

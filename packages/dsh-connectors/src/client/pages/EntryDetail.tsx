@@ -5,9 +5,10 @@ import { AccountsChooser } from "../accounts/AccountsChooser"
 import { ConnectorIcon } from "../ConnectorIcon"
 import { useFace } from "../face"
 import { entryIcon, entryName, rowStatusOf, switchLocked } from "../models/rows"
+import { entrySections } from "../models/sections"
 import { accountsChanged } from "../models/tools"
 import { SlotSeat } from "../seats"
-import { ENTRY_SECTION_SLOT, type EntrySectionProps } from "../slot-contract"
+import type { EntrySectionProps } from "../slot-contract"
 import {
   BackRow,
   Button,
@@ -215,17 +216,13 @@ function EntrySections(props: { readonly page: HubPage; readonly entry: EntryVie
     }),
     [page.subject, entry, face],
   )
-  const keys = [
-    entry.source,
-    ...(entry.connector === undefined || entry.connector === entry.source ? [] : [entry.connector]),
-  ]
   return (
     <>
-      {keys.map((key) => (
+      {entrySections(page.subject, entry).map(({ slot, key }) => (
         <SlotSeat
-          key={key}
+          key={`${slot}/${key}`}
           seats={face.seats}
-          slot={ENTRY_SECTION_SLOT}
+          slot={slot}
           entryKey={key}
           owner={owner}
           fallback={null}

@@ -17,6 +17,7 @@ import {
   INQUIRIES_NOTICE,
   PAGE_NOTICES_SLOT,
   SOURCE_INPUT_SLOT,
+  TARGET_SECTION_SLOT,
 } from "./slot-contract"
 import { HUB_CSS } from "./styles"
 
@@ -28,6 +29,7 @@ export const APPROVAL_DETAIL_PRIORITY = -1
 export const SEAT_SLOTS = {
   [SOURCE_INPUT_SLOT]: { kind: "keyed", scope: "root" },
   [ENTRY_SECTION_SLOT]: { kind: "keyed", scope: "root" },
+  [TARGET_SECTION_SLOT]: { kind: "keyed", scope: "root" },
   [ACCOUNT_SIGN_IN_SLOT]: { kind: "keyed", scope: "root" },
   [PAGE_NOTICES_SLOT]: { kind: "keyed", scope: "root" },
 } as const

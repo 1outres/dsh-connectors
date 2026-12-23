@@ -1,5 +1,6 @@
 import { useState } from "react"
 import type { ConnectionProviderView, ConnectionsSnapshot, ConnectionView } from "../../contract"
+import { ActiveFace } from "../ActiveFace"
 import { useFace } from "../face"
 import { useObservable } from "../hooks"
 import { IconKey } from "../icons"
@@ -50,6 +51,14 @@ export function AccountsPage() {
       )}
       <Removals snapshot={snapshot} />
     </div>
+  )
+}
+
+export function ConnectorAccountsPage() {
+  return (
+    <ActiveFace>
+      <AccountsPage />
+    </ActiveFace>
   )
 }
 

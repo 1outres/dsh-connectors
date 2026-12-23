@@ -8,6 +8,7 @@ import { createSlotSeats } from "./seats"
 import { NAMESPACE, wireSlots, wireStyles } from "./wiring"
 
 export type { EntryView, HubPage, PageSubject } from "../shared/hub-views"
+export { ConnectorAccountsPage } from "./accounts/AccountsPage"
 export type { RemoteResult, StreamHandle } from "./dsh"
 export type { HubFace } from "./face"
 export { type FollowOptions, followStream } from "./follow"

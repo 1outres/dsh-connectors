@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import { FaceContext, type HubFace, publishFace } from "../src/client/face"
 import { HUB_UI } from "../src/client/hub-ui"
 import { en, ja } from "../src/client/i18n"
+import { ConnectorAccountsPage } from "../src/client/index"
 import { ApprovalDetail } from "../src/client/pages/ApprovalDetail"
 import { CatalogPicker } from "../src/client/pages/CatalogPicker"
 import { ConnectorsSettings, ConnectorTargetPage } from "../src/client/pages/ConnectorsSettings"
@@ -123,6 +124,21 @@ describe("the page for another plugin's target", () => {
     unpublish()
     expect(html).toContain("notes")
     expect(html).toContain("No connectors yet")
+  })
+})
+
+describe("the accounts page for another plugin", () => {
+  it("refuses to draw without the running platform", () => {
+    expect(renderToStaticMarkup(createElement(ConnectorAccountsPage))).toContain("not running")
+  })
+
+  it("draws the accounts page of the running platform", () => {
+    const { face } = fakeFace()
+    const unpublish = publishFace(face)
+    const html = renderToStaticMarkup(createElement(ConnectorAccountsPage))
+    unpublish()
+    expect(html).toContain("Connected accounts")
+    expect(html).toContain("No account providers are installed")
   })
 })
 
@@ -263,6 +279,29 @@ describe("the entry detail", () => {
     expect(html).toContain("TOKEN")
     expect(html).toContain("Grant")
     expect(html).toContain("Revoke consent")
+  })
+
+  it("draws the seats of the entry sections and of the target kind", () => {
+    const entry = gmail()
+    const page = targetPage({ entries: [entry] })
+    const { face } = fakeFace({ page })
+    const html = inFace(
+      face,
+      createElement(EntryDetail, { page, overview, entry, onBack: () => {} }),
+    )
+    expect(html).toContain('data-dshc-seat="connectorHub.entry.targetSection"')
+    expect(html).toContain('data-dshc-seat="connectorHub.entry.section"')
+    expect(
+      inFace(
+        face,
+        createElement(EntryDetail, {
+          page: globalPage({ entries: [entry] }),
+          overview,
+          entry,
+          onBack: () => {},
+        }),
+      ),
+    ).not.toContain('data-dshc-seat="connectorHub.entry.targetSection"')
   })
 })
 

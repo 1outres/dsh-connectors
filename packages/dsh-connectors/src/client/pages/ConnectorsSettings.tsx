@@ -1,8 +1,9 @@
 import { useState } from "react"
 import type { TargetRef } from "../../contract"
+import { ActiveFace } from "../ActiveFace"
 import { AccountsPage } from "../accounts/AccountsPage"
 import type { SettingsSectionOwnerProps } from "../dsh"
-import { activeFace, FaceContext, type HubFace, useFace } from "../face"
+import { FaceContext, type HubFace, useFace } from "../face"
 import { useObservable } from "../hooks"
 import { IconFolder } from "../icons"
 import { EmptyState, ErrorText, Group, Row, Segmented, Select } from "../ui"
@@ -108,20 +109,12 @@ export interface ConnectorTargetPageProps {
 }
 
 export function ConnectorTargetPage({ target }: ConnectorTargetPageProps) {
-  const face = useObservable(activeFace)
-  if (face === undefined) {
-    return (
-      <p className="dshc-ui-error" role="alert">
-        The connector platform is not running in this page.
-      </p>
-    )
-  }
   return (
-    <FaceContext.Provider value={face}>
+    <ActiveFace>
       <TargetPage
         key={`${target.kind}/${target.id}`}
         subject={{ kind: "target", target: { kind: target.kind, id: target.id } }}
       />
-    </FaceContext.Provider>
+    </ActiveFace>
   )
 }

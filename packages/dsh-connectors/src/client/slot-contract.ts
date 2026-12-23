@@ -26,6 +26,7 @@ import type {
 
 export const SOURCE_INPUT_SLOT = "connectorHub.source.input"
 export const ENTRY_SECTION_SLOT = "connectorHub.entry.section"
+export const TARGET_SECTION_SLOT = "connectorHub.entry.targetSection"
 export const ACCOUNT_SIGN_IN_SLOT = "connectorHub.account.signIn"
 export const PAGE_NOTICES_SLOT = "connectorHub.page.notices"
 export const INQUIRIES_NOTICE = "inquiries"

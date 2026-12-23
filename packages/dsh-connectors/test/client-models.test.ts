@@ -8,6 +8,7 @@ import {
   rowStatusOf,
   switchLocked,
 } from "../src/client/models/rows"
+import { entrySections } from "../src/client/models/sections"
 import { accountRows, accountsChanged, settingChanged, toolRows } from "../src/client/models/tools"
 import type { ConnectionView } from "../src/contract"
 import type { EntryView, HubPage, PageSubject } from "../src/shared/hub-views"
@@ -265,5 +266,30 @@ describe("the approval card", () => {
     expect(askOf([ask], call)).toBe(ask)
     expect(askOf([{ ...ask, args: { to: "b@example.com" } }], call)).toBeUndefined()
     expect(askOf([ask], { name: "gmail_send", argsRaw: "{" })).toBeUndefined()
+  })
+})
+
+describe("the sections of an entry", () => {
+  it("adds the section of the target kind on a target page", () => {
+    const entry = gmail()
+    expect(entrySections({ kind: "target", target: { kind: "device", id: "d1" } }, entry)).toEqual([
+      { slot: "connectorHub.entry.section", key: "catalog" },
+      { slot: "connectorHub.entry.section", key: "gmail" },
+      { slot: "connectorHub.entry.targetSection", key: "device" },
+    ])
+  })
+
+  it("adds no section of a target kind on the global page", () => {
+    expect(entrySections(globalPage, gmail())).toEqual([
+      { slot: "connectorHub.entry.section", key: "catalog" },
+      { slot: "connectorHub.entry.section", key: "gmail" },
+    ])
+  })
+
+  it("shows the source section once when the entry has no separate connector", () => {
+    expect(entrySections(targetPage, gmail({ connector: undefined }))).toEqual([
+      { slot: "connectorHub.entry.section", key: "catalog" },
+      { slot: "connectorHub.entry.targetSection", key: "workspace" },
+    ])
   })
 })
