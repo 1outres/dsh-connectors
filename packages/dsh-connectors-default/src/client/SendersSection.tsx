@@ -5,6 +5,7 @@ import {
   SENDER_UNKNOWNS,
   SENDER_VERDICTS,
   type SenderPolicyView,
+  type SenderRuleOrigin,
 } from "../mail/shared/senders"
 import type { Observable, Translate } from "./dsh"
 import type { SendersClient } from "./feed"
@@ -44,6 +45,17 @@ function useWork(t: Translate) {
     }
   }
   return { busy, error, run }
+}
+
+function originText(t: Translate, origin: SenderRuleOrigin): string {
+  if (origin.place !== undefined) {
+    return origin.who === undefined
+      ? origin.place
+      : t("senders.origin.place", { who: origin.who, place: origin.place })
+  }
+  if (origin.who !== undefined) return t("senders.origin.who", { who: origin.who })
+  if (origin.surface === "web") return t("senders.origin.web")
+  return origin.surface
 }
 
 export function SendersSection(props: Props) {
@@ -118,7 +130,10 @@ function AccountPolicy(props: Props & { readonly view: SenderPolicyView }) {
           <Row
             key={`${rule.match.kind}:${rule.match.value}`}
             label={rule.match.value}
-            meta={t(`senders.kind.${rule.match.kind}`)}
+            meta={t("senders.ruleMeta", {
+              kind: t(`senders.kind.${rule.match.kind}`),
+              origin: originText(t, rule.origin),
+            })}
             density="compact"
             marks={{ "data-dshd-senders-rule": rule.match.value }}
             trailing={

@@ -9,15 +9,16 @@ import type {
   InquiryChoice,
   InquiryOrigin,
 } from "@loutres/dsh-connectors/contract"
+import { parseSenderPolicy } from "../../shared/sender-import"
 import {
   type ConnectorSender,
   hiddenTally,
   judgeSender,
   normalizeSenderAddress,
   parseSenderMatch,
+  parseSenderUnknown,
   SENDER_CHOICES,
   SENDER_INQUIRY_TTL_MS,
-  SENDER_UNKNOWNS,
   SENDER_VERDICTS,
   type SenderChoice,
   type SenderHiddenReason,
@@ -27,7 +28,6 @@ import {
   type SenderPolicy,
   type SenderRule,
   type SenderRuleChange,
-  type SenderUnknown,
   senderChoiceRule,
   senderChoicesFor,
   senderDomainOf,
@@ -90,6 +90,7 @@ export interface SenderLibrary {
     readonly dropped: number
   }>
   policy(connectionId: string): SenderPolicy | undefined
+  importPolicy(connectionId: string, input: unknown): Promise<void>
   setUnknown(connectionId: string, input: unknown): Promise<void>
   putRules(connectionId: string, input: unknown, origin: InquiryOrigin): Promise<void>
   removeRule(connectionId: string, input: unknown): Promise<void>
@@ -148,13 +149,6 @@ function parseRuleChanges(input: unknown): readonly SenderRuleChange[] {
     changes.push({ match: parsed, verdict: verdict as SenderRuleChange["verdict"] })
   }
   return changes
-}
-
-function parseUnknown(input: unknown): SenderUnknown {
-  if (!SENDER_UNKNOWNS.includes(input as never)) {
-    throw new Error(`unknown senders are one of ${SENDER_UNKNOWNS.join(", ")}`)
-  }
-  return input as SenderUnknown
 }
 
 function holdKey(connectionId: string, address: string): string {
@@ -243,6 +237,7 @@ export function createSenderLibrary(
   inquiries: SenderInquiryHandle,
 ): SenderLibrary {
   const { store, lock } = deps
+  let seen: ReadonlySet<string> = new Set()
 
   const requirePolicy = (connectionId: string): SenderPolicy => {
     const policy = store.policy(connectionId)
@@ -443,11 +438,18 @@ export function createSenderLibrary(
     },
     async sync(connectionIds) {
       await lock.run(async () => {
+        const current = new Set(connectionIds)
         for (const connectionId of connectionIds) {
           if (store.policy(connectionId) === undefined) {
             await store.setUnknown(connectionId, "ask")
           }
         }
+        for (const record of store.policies()) {
+          if (!current.has(record.connectionId) && seen.has(record.connectionId)) {
+            await store.deletePolicy(record.connectionId)
+          }
+        }
+        seen = current
       })
     },
     senders(connectionId) {
@@ -502,9 +504,16 @@ export function createSenderLibrary(
       return lock.run(() => screen(connectionId, connectorId, events))
     },
     policy: (connectionId) => store.policy(connectionId),
+    importPolicy: (connectionId, input) =>
+      lock.run(async () => {
+        if (store.policy(connectionId) !== undefined) {
+          throw new Error(`account "${connectionId}" already has a sender policy`)
+        }
+        await store.replace(connectionId, parseSenderPolicy(input))
+      }),
     setUnknown: (connectionId, input) =>
       lock.run(async () => {
-        await store.setUnknown(connectionId, parseUnknown(input))
+        await store.setUnknown(connectionId, parseSenderUnknown(input))
         await settle(connectionId)
       }),
     putRules: (connectionId, input, origin) =>

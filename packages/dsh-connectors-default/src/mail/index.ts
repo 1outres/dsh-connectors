@@ -88,7 +88,11 @@ export async function apply(ctx: Context): Promise<void> {
     library: created,
     connections: () => hub.accounts.connections(),
   })
-  const runtime: MailRuntime = { senders: created, api }
+  const runtime: MailRuntime = {
+    senders: created,
+    api,
+    importPolicy: (connectionId, policy) => api.importPolicy(connectionId, policy),
+  }
   host.provide(MAIL_RUNTIME_SERVICE, runtime)
   await created.sync(hub.accounts.connections().map((connection) => connection.id))
   host.effect(() => {

@@ -348,6 +348,141 @@ describe("the per-connection policy store and screens", () => {
   })
 })
 
+describe("importing a sender policy", () => {
+  it("stores a full policy once without inquiries", async () => {
+    const { library, inquiries } = world()
+    const policy = {
+      unknown: "ask" as const,
+      rules: [
+        {
+          match: { kind: "address" as const, value: "Ann@Example.COM" },
+          verdict: "allow" as const,
+          decidedAt: 1_234,
+          origin: { surface: "channel", who: "owner-1", place: "Discord" },
+        },
+        {
+          match: { kind: "domain" as const, value: "*.friends.example" },
+          verdict: "deny" as const,
+          decidedAt: 2_345,
+          origin: { surface: "web" },
+        },
+      ],
+    }
+    await library.importPolicy("conn-1", policy)
+    const stored = {
+      unknown: "ask",
+      rules: [
+        {
+          match: { kind: "address", value: "ann@example.com" },
+          verdict: "allow",
+          decidedAt: 1_234,
+          origin: { surface: "channel", who: "owner-1", place: "Discord" },
+        },
+        {
+          match: { kind: "domain", value: "*.friends.example" },
+          verdict: "deny",
+          decidedAt: 2_345,
+          origin: { surface: "web" },
+        },
+      ],
+    }
+    expect(library.policy("conn-1")).toEqual(stored)
+    expect(inquiries.open()).toEqual([])
+    await library.sync(["conn-1"])
+    expect(library.policy("conn-1")).toEqual(stored)
+    await expect(library.importPolicy("conn-1", policy)).rejects.toThrow(
+      'account "conn-1" already has a sender policy',
+    )
+    expect(library.policy("conn-1")?.unknown).toBe("ask")
+  })
+
+  it("removes the policy of a connection it saw go away and keeps unseen imports", async () => {
+    const { library } = world()
+    await library.sync(["conn-1", "conn-2"])
+    const imported = {
+      unknown: "allow" as const,
+      rules: [
+        {
+          match: { kind: "domain" as const, value: "friends.example" },
+          verdict: "allow" as const,
+          decidedAt: 10,
+          origin: { surface: "web" },
+        },
+      ],
+    }
+    await library.importPolicy("conn-3", imported)
+    await library.sync(["conn-1"])
+    expect(library.policy("conn-1")).toEqual({ unknown: "ask", rules: [] })
+    expect(library.policy("conn-2")).toBeUndefined()
+    expect(library.policy("conn-3")).toEqual(imported)
+  })
+
+  it("refuses an invalid policy and keeps no policy", async () => {
+    const { library } = world()
+    const rule = {
+      match: { kind: "address", value: "ann@example.com" },
+      verdict: "allow",
+      decidedAt: 1_234,
+      origin: { surface: "web" },
+    }
+    const policy = (change: object) => ({ unknown: "ask", rules: [rule], ...change })
+    await expect(library.importPolicy("conn-1", policy({ unknown: "maybe" }))).rejects.toThrow(
+      "unknown senders are one of allow, ask, deny",
+    )
+    await expect(
+      library.importPolicy("conn-1", policy({ rules: [{ ...rule, verdict: "maybe" }] })),
+    ).rejects.toThrow("a sender rule's verdict is allow or deny")
+    await expect(
+      library.importPolicy("conn-1", policy({ rules: [{ ...rule, decidedAt: -1 }] })),
+    ).rejects.toThrow("a sender rule's decidedAt is not a time in milliseconds")
+    await expect(
+      library.importPolicy("conn-1", policy({ rules: [{ ...rule, origin: { who: "owner-1" } }] })),
+    ).rejects.toThrow("a sender rule's origin has no surface")
+    await expect(
+      library.importPolicy(
+        "conn-1",
+        policy({ rules: [{ ...rule, origin: { surface: "web", who: "" } }] }),
+      ),
+    ).rejects.toThrow("a sender rule's origin has an empty person")
+    await expect(
+      library.importPolicy(
+        "conn-1",
+        policy({ rules: [{ ...rule, origin: { surface: "web", place: "" } }] }),
+      ),
+    ).rejects.toThrow("a sender rule's origin has an empty place")
+    await expect(
+      library.importPolicy(
+        "conn-1",
+        policy({ rules: [{ ...rule, match: { kind: "address", value: "bad" } }] }),
+      ),
+    ).rejects.toThrow("the sender address is not an email address")
+    await expect(
+      library.importPolicy("conn-1", policy({ rules: [rule, { ...rule, verdict: "deny" }] })),
+    ).rejects.toThrow("ann@example.com is listed twice")
+    await expect(
+      library.importPolicy("conn-1", policy({ rules: [{ ...rule, extra: true }] })),
+    ).rejects.toThrow("a sender rule has an unknown field")
+    await expect(
+      library.importPolicy(
+        "conn-1",
+        policy({ rules: [{ ...rule, origin: { surface: "web", kind: "web" } }] }),
+      ),
+    ).rejects.toThrow("a sender rule's origin has an unknown field")
+    await expect(
+      library.importPolicy(
+        "conn-1",
+        policy({
+          rules: [{ ...rule, match: { kind: "address", value: "ann@example.com", extra: "x" } }],
+        }),
+      ),
+    ).rejects.toThrow("a sender match has an unknown field")
+    await expect(library.importPolicy("conn-1", policy({ updatedAt: 10 }))).rejects.toThrow(
+      "a sender policy has an unknown field",
+    )
+    expect(library.policy("conn-1")).toBeUndefined()
+  })
+})
+
 describe("screening events and inquiries", () => {
   it("opens one inquiry per address, holds at most the limit, and releases on allow", async () => {
     const { library, inquiries, advance, store } = world()
@@ -517,5 +652,28 @@ describe("the sender Host API", () => {
     await api.removeRule("a", { kind: "address", value: "friend@example.com" })
     expect(api.view("a").policy?.rules).toEqual([])
     expect(() => api.view("missing")).toThrow("no account")
+  })
+
+  it("imports a full policy without requiring the account", async () => {
+    const { library, inquiries } = world()
+    const api = createSenderApi({
+      library,
+      connections: () => [],
+    })
+    const policy = {
+      unknown: "ask" as const,
+      rules: [
+        {
+          match: { kind: "address" as const, value: "friend@example.com" },
+          verdict: "allow" as const,
+          decidedAt: 5,
+          origin: { surface: "web" },
+        },
+      ],
+    }
+    await expect(api.importPolicy("a", policy)).resolves.toBeUndefined()
+    expect(library.policy("a")).toEqual(policy)
+    expect(inquiries.open()).toEqual([])
+    await expect(api.importPolicy("a", policy)).rejects.toThrow("already has a sender policy")
   })
 })

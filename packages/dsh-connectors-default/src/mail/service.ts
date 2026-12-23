@@ -7,6 +7,7 @@ export const MAIL_RUNTIME_SERVICE = "connectorDefaultMail"
 export interface MailRuntime {
   readonly senders: SenderLibrary
   readonly api: SenderApi
+  importPolicy(connectionId: string, policy: unknown): Promise<void>
 }
 
 export function mailRuntimeOf(ctx: Context): MailRuntime {

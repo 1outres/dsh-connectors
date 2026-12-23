@@ -94,7 +94,13 @@ function fakeContext() {
       subscribe: () => () => {},
     },
   } as unknown as ConnectorHub
-  const mail: MailRuntime = { senders: senders as never, api: {} as never }
+  const mail: MailRuntime = {
+    senders: senders as never,
+    api: {} as never,
+    importPolicy: async () => {
+      throw new Error("no sender import in this test")
+    },
+  }
   const ctx = {
     get: (name: string) => {
       if (name === "connectorHub") return hub
@@ -211,6 +217,44 @@ describe("the default connector rows", () => {
     expect(runtime.senders.policy("conn-1")).toEqual({ unknown: "ask", rules: [] })
     expect(owners).toHaveLength(1)
     expect(owners[0]?.id).toBe("dsh-connectors-default-senders")
+  })
+
+  it("imports a sender policy before the account appears and removes it after a disconnect", async () => {
+    const { ctx, services, connections } = fakeContext()
+    await mailRow.apply(ctx as never)
+    const runtime = services.get(MAIL_RUNTIME_SERVICE) as MailRuntime
+    const policy = {
+      unknown: "allow" as const,
+      rules: [
+        {
+          match: { kind: "address" as const, value: "friend@example.com" },
+          verdict: "deny" as const,
+          decidedAt: 1_000,
+          origin: { surface: "channel", who: "owner-1", place: "Discord" },
+        },
+      ],
+    }
+    await expect(runtime.importPolicy("conn-2", policy)).resolves.toBeUndefined()
+    expect(runtime.senders.policy("conn-2")).toEqual(policy)
+    connections.push({
+      id: "conn-2",
+      provider: "google",
+      method: "oauth",
+      services: ["gmail"],
+      label: "bob@example.com",
+      account: { subject: "s2", email: "bob@example.com", name: "Bob" },
+      status: "active",
+      createdAt: 1,
+      authorizedAt: 1,
+    })
+    await runtime.senders.sync(connections.map((connection) => connection.id))
+    expect(runtime.senders.policy("conn-2")).toEqual(policy)
+    connections.splice(
+      connections.findIndex((connection) => connection.id === "conn-2"),
+      1,
+    )
+    await runtime.senders.sync(connections.map((connection) => connection.id))
+    expect(runtime.senders.policy("conn-2")).toBeUndefined()
   })
 
   it("show each connector with the icon of its row", () => {

@@ -10,6 +10,7 @@ import type { SenderLibrary } from "./library"
 export interface SenderApi {
   snapshot(): SendersSnapshot
   view(connectionId: string): SenderPolicyView
+  importPolicy(connectionId: string, policy: unknown): Promise<void>
   setUnknown(connectionId: string, unknown: unknown): Promise<SenderPolicyView>
   putRules(
     connectionId: string,
@@ -60,6 +61,9 @@ export function createSenderApi(deps: SenderApiDeps): SenderApi {
         .map((info) => view(info.id)),
     }),
     view,
+    async importPolicy(connectionId, policy) {
+      await deps.library.importPolicy(connectionId, policy)
+    },
     async setUnknown(connectionId, unknown) {
       requireConnection(connectionId)
       await deps.library.setUnknown(connectionId, unknown)

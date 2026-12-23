@@ -31,6 +31,7 @@ export interface SenderStore {
   setUnknown(connectionId: string, unknown: SenderUnknown): Promise<void>
   putRules(connectionId: string, rules: readonly SenderRule[]): Promise<void>
   removeRule(connectionId: string, match: SenderMatch): Promise<void>
+  deletePolicy(connectionId: string): Promise<void>
   replace(connectionId: string, policy: SenderPolicy): Promise<void>
   hold(key: string): HoldRecord | undefined
   holds(): readonly HoldRecord[]
@@ -102,6 +103,10 @@ export function createSenderStore(deps: SenderStoreDeps): SenderStore {
           unknown: current.unknown,
           rules: current.rules.filter((rule) => !sameSenderMatch(rule.match, match)),
         })
+      }),
+    deletePolicy: (connectionId) =>
+      write(async () => {
+        await deps.policies.delete(connectionId)
       }),
     replace: (connectionId, policy) => write(() => save(connectionId, policy)),
     hold: (key) => deps.holds.get(key),

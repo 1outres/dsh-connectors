@@ -8,6 +8,7 @@ const time = z.number().int().nonnegative()
 const originSchema = z.strictObject({
   surface: z.string().min(1),
   who: z.string().min(1).optional(),
+  place: z.string().min(1).optional(),
 })
 
 const matchSchema = z.strictObject({

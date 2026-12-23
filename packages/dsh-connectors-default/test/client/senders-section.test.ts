@@ -27,7 +27,7 @@ const view: SenderPolicyView = {
         match: { kind: "domain", value: "example.com" },
         verdict: "allow",
         decidedAt: 1,
-        origin: { surface: "web" },
+        origin: { surface: "channel", who: "owner-1", place: "Discord" },
       },
     ],
   },
@@ -95,6 +95,7 @@ describe("the sender policy section", () => {
     expect(html).toContain("Their mail is held until you allow or deny the sender.")
     expect(html).toContain('data-dshd-senders-rule="example.com"')
     expect(html).toContain('data-dshd-senders-remove="example.com"')
+    expect(html).toContain("owner-1 in Discord")
     expect(html).toContain("1 senders are waiting for your answer.")
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-dshd-senders-submit=""/)
   })

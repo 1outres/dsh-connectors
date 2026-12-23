@@ -2,6 +2,13 @@ export type SenderUnknown = "allow" | "ask" | "deny"
 
 export const SENDER_UNKNOWNS: readonly SenderUnknown[] = ["allow", "ask", "deny"]
 
+export function parseSenderUnknown(input: unknown): SenderUnknown {
+  if (!SENDER_UNKNOWNS.includes(input as never)) {
+    throw new Error(`unknown senders are one of ${SENDER_UNKNOWNS.join(", ")}`)
+  }
+  return input as SenderUnknown
+}
+
 export type SenderVerdict = "allow" | "deny"
 
 export const SENDER_VERDICTS: readonly SenderVerdict[] = ["allow", "deny"]
@@ -18,6 +25,7 @@ export interface SenderMatch {
 export interface SenderRuleOrigin {
   readonly surface: string
   readonly who?: string
+  readonly place?: string
 }
 
 export interface SenderRule {
