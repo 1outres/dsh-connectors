@@ -19,6 +19,9 @@
       "@loutres/dsh-connectors/client": ["./packages/dsh-connectors/src/client/index.tsx"],
       "@loutres/dsh-connectors/*": ["./packages/dsh-connectors/src/modules/*.ts"],
       "@loutres/dsh-connectors-default": ["./packages/dsh-connectors-default/src/index.ts"],
+      "@loutres/dsh-connectors-default/mail-service": [
+        "./packages/dsh-connectors-default/src/modules/mail-service.ts"
+      ],
       "@loutres/dsh-connectors-default/*": ["./packages/dsh-connectors-default/src/*/index.ts"]
     }
   },

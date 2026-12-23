@@ -55,6 +55,12 @@ export default defineConfig({
         ),
       },
       {
+        find: /^@loutres\/dsh-connectors-default\/mail-service$/,
+        replacement: fileURLToPath(
+          new URL("./packages/dsh-connectors-default/src/modules/mail-service.ts", import.meta.url),
+        ),
+      },
+      {
         find: /^@loutres\/dsh-connectors-default\/([a-z0-9-]+)$/,
         replacement: fileURLToPath(
           new URL("./packages/dsh-connectors-default/src/$1/index.ts", import.meta.url),

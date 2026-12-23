@@ -73,8 +73,8 @@ function missingFrom(list: readonly string[] | undefined, required: readonly str
   return required.filter((entry) => !(list ?? []).includes(entry))
 }
 
-function baseModuleNames(root: string): string[] {
-  const directory = join(root, "packages", BASE_DIRECTORY, "src", "modules")
+function moduleNames(root: string, directoryName: string): string[] {
+  const directory = join(root, "packages", directoryName, "src", "modules")
   if (!existsSync(directory)) return []
   return readdirSync(directory)
     .filter((file) => file.endsWith(".ts"))
@@ -103,9 +103,7 @@ export function expectedExports(root: string, directoryName: string): Record<str
   if (existsSync(join(root, "packages", directoryName, "src", "index.ts"))) {
     exports["."] = directoryName === BASE_DIRECTORY ? typedExport("index") : "./lib/index.js"
   }
-  if (directoryName === BASE_DIRECTORY) {
-    for (const name of baseModuleNames(root)) exports[`./${name}`] = typedExport(name)
-  }
+  for (const name of moduleNames(root, directoryName)) exports[`./${name}`] = typedExport(name)
   if (clientEntry(join(root, "packages", directoryName)) !== undefined) {
     exports["./client"] =
       directoryName === BASE_DIRECTORY ? typedExport("client") : "./lib/client.js"

@@ -23,4 +23,6 @@ Each connector shows the icon of its row. The mail connectors (Gmail and Proton 
 
 An account's sender policy can be imported once, while the account has no policy yet. The import keeps the choice for unknown senders and every rule with its match, verdict, decision time and origin. It refuses an account that already has a policy and a policy that is not valid. Open sender inquiries are not imported: the next mail from such a sender opens a new inquiry, and the account's owner is asked again.
 
+The public module `@loutres/dsh-connectors-default/mail-service` exports `connectorDefaultMailOf(ctx)` and the `MailImports` type with the sender policy types, so another package can import a sender policy through the `connectorDefaultMail` service.
+
 The package uses only the public modules of the platform: `@loutres/dsh-connectors/contract`, `/service` and `/client`.

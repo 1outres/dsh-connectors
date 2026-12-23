@@ -11,6 +11,10 @@
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./mail-service": {
+      "types": "./lib/mail-service.d.ts",
+      "default": "./lib/mail-service.js"
+    },
     "./client": "./lib/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",

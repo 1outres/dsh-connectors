@@ -25,7 +25,11 @@ function defaultEntries(packageDir) {
   if (!existsSync(src)) return []
   const index = join(src, "index.ts")
   const root = existsSync(index) ? [{ output: "index", path: index }] : []
-  return [...root, ...rowEntries(src)]
+  const modules = moduleNames(join(src, "modules")).map((name) => ({
+    output: name,
+    path: join(src, "modules", `${name}.ts`),
+  }))
+  return [...root, ...modules, ...rowEntries(src)]
 }
 
 function rowEntries(src) {
