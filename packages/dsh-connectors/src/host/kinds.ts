@@ -1,4 +1,5 @@
 import {
+  type ApprovalToken,
   type ApprovedRun,
   CONNECTOR_ID,
   type Disposer,
@@ -10,6 +11,7 @@ import {
   type ToolOutcome,
 } from "../contract"
 import { sameTarget } from "../shared/entries"
+import { sessionClassProblem } from "../shared/session-classes"
 import type { ConnectorAttachments } from "./attachments"
 import type { ConsentStore } from "./consents"
 import type { PendingCalls } from "./pending-calls"
@@ -93,6 +95,10 @@ export function createTargetKindRegistry(deps: TargetKindRegistryDeps): TargetKi
       if (records.has(kind.id)) {
         throw new Error(`connector-hub: target kind "${kind.id}" is already registered`)
       }
+      const sessionProblem = sessionClassProblem(kind.sessionClasses)
+      if (sessionProblem !== undefined) {
+        throw new Error(`connector-hub: target kind "${kind.id}": ${sessionProblem}`)
+      }
       const record: KindRecord = {
         kind,
         unsubscribe: undefined,
@@ -114,6 +120,12 @@ export function createTargetKindRegistry(deps: TargetKindRegistryDeps): TargetKi
         surface: (target: TargetRef): TargetSurfaceView => deps.operations.surface(kind, target),
         runApproved: (run: ApprovedRun): Promise<ToolOutcome> =>
           deps.operations.runApproved(kind, run),
+        withdraw: (token: ApprovalToken): Promise<void> => {
+          if (records.get(kind.id) !== record) return Promise.resolve()
+          const pending = deps.pending.get(token.value)
+          if (pending === undefined || pending.target.kind !== kind.id) return Promise.resolve()
+          return deps.pending.delete(token.value)
+        },
         dispose: (): void => {
           if (disposed) return
           disposed = true

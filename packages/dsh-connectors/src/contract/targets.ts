@@ -26,7 +26,9 @@ export interface CapabilityScope {
   readonly target: TargetRef
   readonly entry: ConnectorEntryView
   readonly signal: AbortSignal
+  readonly lifetime: AbortSignal
   readonly sessionId?: string
+  readonly tool?: string
 }
 
 export interface TargetCapabilities {
@@ -55,6 +57,7 @@ export interface EscalationRequest {
 export interface SessionClass {
   readonly id: string
   readonly label: ConnectorText
+  readonly within?: readonly string[]
 }
 
 export interface ApprovalToken {
@@ -92,7 +95,7 @@ export interface TargetKind {
   list(): readonly TargetView[]
   subscribe(listener: () => void): Disposer
   capabilities(target: TargetRef): TargetCapabilities
-  generation?(target: TargetRef): string | undefined
+  generation?(target: TargetRef): string | { readonly unavailable: string } | undefined
   admit?(request: AdmissionRequest): Admission
   escalate?(request: EscalationRequest): Permission
 }

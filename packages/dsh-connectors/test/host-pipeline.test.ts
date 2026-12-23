@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import {
   type AnyConnectorDefinition,
   type CapabilityKey,
@@ -91,14 +91,14 @@ const setup = (options: Parameters<typeof hubFixture>[0] = {}) => {
   const { calls, wiki } = defs()
   fixture.hub.registerSource(catalogSource)
   fixture.hub.registerConnector(wiki)
-  const opens: { key: CapabilityKey; scope: CapabilityScope }[] = []
+  const opens: { key: CapabilityKey; scope: CapabilityScope; aborted: boolean }[] = []
   const kind = fixture.hub.registerTargetKind(
     targetKind({
       id: "bot",
       targets: [botTarget],
       capabilities: ["files.read"],
       open: (key, scope) => {
-        opens.push({ key, scope })
+        opens.push({ key, scope, aborted: scope.lifetime.aborted })
         if (key === "files.read") {
           return { root: `/workspace/${scope.target.id}`, readFile: async () => new Uint8Array() }
         }
@@ -251,6 +251,110 @@ describe("the execution pipeline", () => {
     })
     expect(connections.openings.map((opening) => opening.id)).toEqual(["c1"])
     expect(connections.releases).toEqual(["c1"])
+  })
+
+  it("passes the tool name and a lifetime that ends with the run to opened capabilities", async () => {
+    const s = setup()
+    await s.add()
+    const signal = new AbortController().signal
+    await s.kind.surface(botTarget).call({
+      sessionId: "s1",
+      toolName: "wiki_search",
+      args: { account: "ann@acme.test", query: "x" },
+      signal,
+    })
+    const opened = s.opens[0]
+    if (opened === undefined) throw new Error("no capability was opened")
+    expect(opened.aborted).toBe(false)
+    expect(opened.scope.tool).toBe("search")
+    expect(opened.scope.signal).toBe(signal)
+    expect(opened.scope.signal.aborted).toBe(false)
+    expect(opened.scope.lifetime).not.toBe(opened.scope.signal)
+    expect(opened.scope.lifetime.aborted).toBe(true)
+  })
+
+  it("opens attachment capabilities without a tool and aborts their lifetime when the attachment ends", async () => {
+    const fixture = hubFixture()
+    fixture.hub.registerSource(catalogSource)
+    const scopes: CapabilityScope[] = []
+    const kind = fixture.hub.registerTargetKind(
+      targetKind({
+        id: "bot",
+        targets: [botTarget],
+        capabilities: ["files.read"],
+        open: (_key, scope) => {
+          scopes.push(scope)
+          return { root: "/workspace/b1", readFile: async () => new Uint8Array() }
+        },
+      }),
+    )
+    let finish: (() => void) | undefined
+    const tools = connectorTools<unknown, undefined>()
+    const definition = defineConnector({
+      id: "res",
+      name: { en: "Res" },
+      description: { en: "A resource." },
+      icon: { kind: "builtin", name: "book" },
+      requires: { capabilities: ["files.read"] },
+      attachment: {
+        async open(context) {
+          context.capability("files.read")
+          return {
+            value: "held",
+            ended: new Promise<void>((resolve) => {
+              finish = resolve
+            }),
+            dispose: async () => {},
+          }
+        },
+      },
+      tools: [
+        tools.tool({
+          name: "use",
+          description: "Use.",
+          parameters: {},
+          permission: { default: "allow" },
+          preview: () => ({ title: "Use", fields: [] }),
+          execute: async (_args, run) => {
+            run.capability("files.read")
+            return { text: "used" }
+          },
+        }),
+      ],
+    })
+    fixture.hub.registerConnector(definition)
+    await addCatalogEntry(
+      {
+        hub: fixture.hub,
+        fixture,
+        kind,
+        bot1: botTarget,
+        bot2: botTarget,
+        wiki: definition,
+        catalog: undefined as never,
+      },
+      "res",
+      { kind: "global" },
+      { initially: { bot: true } },
+    )
+    const outcome = await kind.surface(botTarget).call({
+      sessionId: "s1",
+      toolName: "res_use",
+      args: {},
+      signal: new AbortController().signal,
+    })
+    expect(outcome).toEqual({ kind: "result", result: { text: "used" } })
+    const attachmentScope = scopes[0]
+    const toolScope = scopes[1]
+    if (attachmentScope === undefined || toolScope === undefined) {
+      throw new Error("expected an attachment scope and a tool scope")
+    }
+    expect(attachmentScope.tool).toBeUndefined()
+    expect(attachmentScope.lifetime.aborted).toBe(false)
+    expect(toolScope.tool).toBe("use")
+    expect(toolScope.lifetime.aborted).toBe(true)
+    finish?.()
+    await vi.waitFor(() => expect(attachmentScope.lifetime.aborted).toBe(true))
   })
 
   it("refuses when the account rule needs an account and none is usable", async () => {
@@ -680,6 +784,96 @@ describe("the execution pipeline", () => {
     ).toEqual({
       kind: "refused",
       reason: 'mainonly_look works only in the "main" session of bot b1',
+    })
+  })
+
+  it("lets a session class call connectors for its own class or a class within it", async () => {
+    const fixture = hubFixture()
+    fixture.hub.registerSource(catalogSource)
+    const tools = connectorTools<unknown, undefined>()
+    const look = (id: string, required: string): AnyConnectorDefinition =>
+      defineConnector({
+        id,
+        name: { en: id },
+        description: { en: `${id}.` },
+        icon: { kind: "builtin", name: "book" },
+        sessions: { bot: required },
+        tools: [
+          tools.tool({
+            name: "look",
+            description: "Look.",
+            parameters: {},
+            permission: { default: "allow" },
+            preview: () => ({ title: "Look", fields: [] }),
+            execute: async () => ({ text: `looked from ${id}` }),
+          }),
+        ],
+      })
+    const mainOnly = look("mainonly", "main")
+    const workingOnly = look("workingonly", "working")
+    const deepOnly = look("deeponly", "bot")
+    for (const definition of [mainOnly, workingOnly, deepOnly]) {
+      fixture.hub.registerConnector(definition)
+    }
+    const kind = fixture.hub.registerTargetKind(
+      targetKind({
+        id: "bot",
+        targets: [botTarget],
+        sessionClasses: [
+          { id: "main", label: { en: "Main" }, within: ["working", "bot"] },
+          { id: "working", label: { en: "Working" }, within: ["bot"] },
+          { id: "bot", label: { en: "Bot" } },
+        ],
+      }),
+    )
+    for (const definition of [mainOnly, workingOnly, deepOnly]) {
+      await addCatalogEntry(
+        {
+          hub: fixture.hub,
+          fixture,
+          kind,
+          bot1: botTarget,
+          bot2: botTarget,
+          wiki: definition,
+          catalog: undefined as never,
+        },
+        definition.id,
+        { kind: "global" },
+        { initially: { bot: true } },
+      )
+    }
+    const surface = kind.surface(botTarget)
+    expect(surface.tools("main").map((item) => item.name)).toEqual([
+      "mainonly_look",
+      "workingonly_look",
+      "deeponly_look",
+    ])
+    expect(surface.tools("working").map((item) => item.name)).toEqual([
+      "workingonly_look",
+      "deeponly_look",
+    ])
+    expect(surface.tools("bot").map((item) => item.name)).toEqual(["deeponly_look"])
+    const signal = new AbortController().signal
+    expect(
+      await surface.call({
+        sessionId: "s1",
+        sessionClass: "main",
+        toolName: "workingonly_look",
+        args: {},
+        signal,
+      }),
+    ).toEqual({ kind: "result", result: { text: "looked from workingonly" } })
+    expect(
+      await surface.call({
+        sessionId: "s1",
+        sessionClass: "bot",
+        toolName: "workingonly_look",
+        args: {},
+        signal,
+      }),
+    ).toEqual({
+      kind: "refused",
+      reason: 'workingonly_look works only in the "working" session of bot b1',
     })
   })
 

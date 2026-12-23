@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import {
   type AnyConnectorDefinition,
   type CapabilityKey,
+  type CapabilityScope,
   type ConnectorContext,
   type ConnectorSettingField,
   connectorTools,
@@ -209,6 +210,118 @@ describe("readiness", () => {
       state: "ready",
       since: 1_000,
     })
+  })
+
+  it("reports the reason given by a generation that is unavailable", async () => {
+    let generation: string | { readonly unavailable: string } | undefined = {
+      unavailable: "the machine is starting",
+    }
+    const fixture = hubFixture()
+    fixture.hub.registerSource(catalogSource)
+    const kind = fixture.hub.registerTargetKind(
+      targetKind({
+        id: "bot",
+        targets: [bot],
+        generation: () => generation,
+      }),
+    )
+    const definition = plain("envreason")
+    fixture.hub.registerConnector(definition)
+    const entry = await addCatalogEntry(
+      {
+        hub: fixture.hub,
+        fixture,
+        kind,
+        bot1: bot,
+        bot2: bot,
+        wiki: definition,
+        catalog: undefined as never,
+      },
+      "envreason",
+      { kind: "global" },
+      { initially: { bot: true } },
+    )
+    expect(fixture.hub.readiness.readiness(bot, entry.id)).toEqual({
+      state: "unavailable",
+      cause: "environment",
+      reason: "the machine is starting",
+    })
+    generation = "gen-1"
+    expect(fixture.hub.readiness.readiness(bot, entry.id)).toEqual({
+      state: "ready",
+      since: 1_000,
+    })
+  })
+
+  it("aborts the capability lifetime when preparation and unpreparation end", async () => {
+    const scopes: CapabilityScope[] = []
+    const fixture = hubFixture()
+    fixture.hub.registerSource(catalogSource)
+    const kind = fixture.hub.registerTargetKind(
+      targetKind({
+        id: "bot",
+        targets: [bot],
+        capabilities: ["process"],
+        open: (_key, scope) => {
+          scopes.push(scope)
+          const spawn: ProcessSpawn = {
+            location: "isolated",
+            review: () => ({ kind: "allowed" }),
+            spawn: async () => {
+              throw new Error("test does not spawn")
+            },
+          }
+          return spawn
+        },
+      }),
+    )
+    let unprepares = 0
+    const definition = plain("prep", {
+      capabilities: ["process"],
+      preparation: {
+        prepare: async (context) => {
+          context.capability("process")
+        },
+        unprepare: async (context) => {
+          unprepares += 1
+          context.capability("process")
+        },
+      },
+    })
+    fixture.hub.registerConnector(definition)
+    const entry = await addCatalogEntry(
+      {
+        hub: fixture.hub,
+        fixture,
+        kind,
+        bot1: bot,
+        bot2: bot,
+        wiki: definition,
+        catalog: undefined as never,
+      },
+      "prep",
+      { kind: "global" },
+      { initially: { bot: true } },
+    )
+    await vi.waitFor(() =>
+      expect(fixture.hub.readiness.readiness(bot, entry.id).state).toBe("ready"),
+    )
+    const prepared = scopes[0]
+    if (prepared === undefined) throw new Error("preparation opened no capability")
+    expect(prepared.tool).toBeUndefined()
+    expect(prepared.signal.aborted).toBe(false)
+    expect(prepared.lifetime).not.toBe(prepared.signal)
+    expect(prepared.lifetime.aborted).toBe(true)
+    await fixture.hub.entries.setOverride(bot, entry.id, { enabled: false })
+    await vi.waitFor(() => {
+      fixture.hub.readiness.readiness(bot, entry.id)
+      expect(unprepares).toBe(1)
+      expect(scopes).toHaveLength(2)
+    })
+    const unprepared = scopes[1]
+    if (unprepared === undefined) throw new Error("unpreparation opened no capability")
+    expect(unprepared.tool).toBeUndefined()
+    expect(unprepared.lifetime.aborted).toBe(true)
   })
 
   it("reports consent while a process review request is pending and ready after a grant", async () => {

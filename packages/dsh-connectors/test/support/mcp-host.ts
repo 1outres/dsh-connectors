@@ -200,6 +200,7 @@ export function mcpSetup(
       target: TargetRef,
       entry: ConnectorEntry,
       signal: AbortSignal,
+      lifetime: AbortSignal,
     ) => ProcessSpawn | undefined
   } = {},
 ) {

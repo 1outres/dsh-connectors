@@ -21,6 +21,7 @@ import { accountsDescription, approvalMissing, connectionName } from "../shared/
 import { sameTarget } from "../shared/entries"
 import { effectivePermission } from "../shared/permissions"
 import { previewProblem } from "../shared/preview"
+import { sessionClassMatches, sessionClassOffered } from "../shared/session-classes"
 import { askInline, type InlineApprovals } from "./approval"
 import type { ApprovalAsks } from "./approval-asks"
 import type { ConnectorAttachments } from "./attachments"
@@ -106,24 +107,6 @@ interface RequestContext {
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-function sessionClassMatches(
-  definition: AnyConnectorDefinition,
-  targetKind: string,
-  sessionClass: string | undefined,
-): boolean {
-  const required = definition.sessions?.[targetKind]
-  return required === undefined || sessionClass === required
-}
-
-function sessionClassOffered(
-  definition: AnyConnectorDefinition,
-  targetKind: string,
-  sessionClass: string | undefined,
-): boolean {
-  const required = definition.sessions?.[targetKind]
-  return required === undefined || sessionClass === undefined || sessionClass === required
-}
-
 function accountsSchema(): ToolJsonSchema {
   return { type: "object", properties: {}, additionalProperties: false }
 }
@@ -159,7 +142,13 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       if (definition === undefined) continue
       const base = { target: view, kind, entry: candidate, definition }
       if (definition.accounts !== undefined && `${definition.id}_accounts` === toolName) {
-        if (!sessionClassMatches(definition, targetRef.kind, sessionClass)) {
+        if (
+          !sessionClassMatches(
+            kind.sessionClasses ?? [],
+            sessionClass,
+            definition.sessions?.[targetRef.kind],
+          )
+        ) {
           return {
             ok: false,
             reason: `${toolName} works only in the "${definition.sessions?.[targetRef.kind] ?? ""}" session of ${view.title}`,
@@ -173,7 +162,13 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       if (missing.length > 0) {
         return { ok: false, reason: `${toolName} is not available for ${view.title} now` }
       }
-      if (!sessionClassMatches(definition, targetRef.kind, sessionClass)) {
+      if (
+        !sessionClassMatches(
+          kind.sessionClasses ?? [],
+          sessionClass,
+          definition.sessions?.[targetRef.kind],
+        )
+      ) {
         return {
           ok: false,
           reason: `${toolName} works only in the "${definition.sessions?.[targetRef.kind] ?? ""}" session of ${view.title}`,
@@ -662,7 +657,15 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
         if (!candidate.active) continue
         const definition = builtOf(candidate)
         if (definition === undefined) continue
-        if (!sessionClassOffered(definition, targetRef.kind, sessionClass)) continue
+        if (
+          !sessionClassOffered(
+            kind.sessionClasses ?? [],
+            sessionClass,
+            definition.sessions?.[targetRef.kind],
+          )
+        ) {
+          continue
+        }
         const callTarget: CallTarget = { target: view, kind, entry: candidate, definition }
         for (const compiled of compiledTools(definition)) {
           const missing = (compiled.tool.requires ?? []).filter(

@@ -28,7 +28,9 @@ export interface ConnectorContextRequest {
   readonly settings: ConnectorSettingValues
   readonly allowed: readonly CapabilityKey[]
   readonly signal: AbortSignal
+  readonly lifetime: AbortSignal
   readonly sessionId?: string
+  readonly tool?: string
 }
 
 function capabilityOpener(
@@ -54,7 +56,9 @@ function capabilityOpener(
       target: { kind: request.target.kind, id: request.target.id },
       entry: request.entry,
       signal: request.signal,
+      lifetime: request.lifetime,
       ...(request.sessionId === undefined ? {} : { sessionId: request.sessionId }),
+      ...(request.tool === undefined ? {} : { tool: request.tool }),
     }
     const value = capabilities.open(key, scope)
     opened.set(key, value)
@@ -152,6 +156,7 @@ export async function prepareRun(
           settings: request.settings,
           allowed: allowedDefinition,
           signal,
+          lifetime: signal,
           ...(request.sessionId === undefined ? {} : { sessionId: request.sessionId }),
         }),
     )
@@ -172,6 +177,7 @@ export async function prepareRun(
     opened = result
   }
   const tracker = trackImages(request.caller)
+  const lifetime = new AbortController()
   const capability = capabilityOpener(
     {
       kind: request.kind,
@@ -181,6 +187,8 @@ export async function prepareRun(
       settings: request.settings,
       allowed: capabilityKeys(request.definition, request.tool),
       signal: request.signal,
+      lifetime: lifetime.signal,
+      tool: request.tool.toolName,
       ...(request.sessionId === undefined ? {} : { sessionId: request.sessionId }),
     },
     request.kind,
@@ -200,6 +208,7 @@ export async function prepareRun(
     run,
     admittedImages: tracker.admitted,
     async release() {
+      lifetime.abort()
       if (opened !== undefined) await opened.release()
     },
   }

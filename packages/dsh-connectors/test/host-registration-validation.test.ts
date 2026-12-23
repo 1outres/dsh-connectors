@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { type ConnectorTool, defineConnector } from "../src/contract"
-import { hubFixture, tool } from "./support/hub"
+import { hubFixture, targetKind, tool } from "./support/hub"
 
 const base = (tools: readonly ConnectorTool[]) =>
   defineConnector({
@@ -149,5 +149,51 @@ describe("connector definition validation at registration", () => {
     expect(() =>
       h.hub.registerConnector({ ...base([tool("search")]), description: { en: " " } }),
     ).toThrow("description")
+  })
+
+  it("refuses session classes within unknown classes and cycles", () => {
+    const unknown = hubFixture()
+    expect(() =>
+      unknown.hub.registerTargetKind(
+        targetKind({
+          id: "bot",
+          sessionClasses: [{ id: "main", label: { en: "Main" }, within: ["missing"] }],
+        }),
+      ),
+    ).toThrow('unknown session class "missing"')
+    const cycle = hubFixture()
+    expect(() =>
+      cycle.hub.registerTargetKind(
+        targetKind({
+          id: "bot",
+          sessionClasses: [
+            { id: "main", label: { en: "Main" }, within: ["working"] },
+            { id: "working", label: { en: "Working" }, within: ["main"] },
+          ],
+        }),
+      ),
+    ).toThrow("cycle")
+    const self = hubFixture()
+    expect(() =>
+      self.hub.registerTargetKind(
+        targetKind({
+          id: "bot",
+          sessionClasses: [{ id: "main", label: { en: "Main" }, within: ["main"] }],
+        }),
+      ),
+    ).toThrow("cycle")
+    const valid = hubFixture()
+    expect(() =>
+      valid.hub.registerTargetKind(
+        targetKind({
+          id: "bot",
+          sessionClasses: [
+            { id: "main", label: { en: "Main" }, within: ["working", "bot"] },
+            { id: "working", label: { en: "Working" }, within: ["bot"] },
+            { id: "bot", label: { en: "Bot" } },
+          ],
+        }),
+      ),
+    ).not.toThrow()
   })
 })

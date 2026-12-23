@@ -175,6 +175,61 @@ describe("the MCP host operations", () => {
     s.operations.dispose()
   })
 
+  it("gives the stdio tool probe a lifetime that ends with the probe", async () => {
+    const room = target("r1", "room")
+    const captured: { readonly signal: AbortSignal; readonly lifetime: AbortSignal }[] = []
+    const s = setup({
+      processFor: (targetRef, _entry, signal, lifetime) => {
+        if (targetRef.kind !== "room" || targetRef.id !== "r1") return undefined
+        captured.push({ signal, lifetime })
+        return fakeMcpProcessSpawn({ location: "host", tools: serverTools }).capability
+      },
+    })
+    s.hub.registerTargetKind(targetKind({ id: "room", targets: [room] }))
+    const entry = await addEntry(s.hub, stdioInput(), {
+      kind: "target",
+      target: { kind: "room", id: "r1" },
+    })
+    const signal = new AbortController().signal
+    await s.operations.loadTools(entry.id, {
+      signal,
+      target: { kind: "room", id: "r1" },
+    })
+    const normal = captured[0]
+    if (normal === undefined) throw new Error("the probe did not ask for a process")
+    expect(normal.signal).toBe(signal)
+    expect(normal.lifetime).not.toBe(signal)
+    expect(normal.lifetime.aborted).toBe(true)
+    expect(signal.aborted).toBe(false)
+    s.operations.dispose()
+
+    const failedLifetimes: AbortSignal[] = []
+    const failing = setup({
+      processFor: (_targetRef, _entry, _signal, lifetime) => {
+        failedLifetimes.push(lifetime)
+        return fakeMcpProcessSpawn({
+          location: "host",
+          review: { kind: "consent", digest: "d", reason: { en: "no" } },
+        }).capability
+      },
+    })
+    failing.hub.registerTargetKind(targetKind({ id: "room", targets: [room] }))
+    const failedEntry = await addEntry(failing.hub, stdioInput(), {
+      kind: "target",
+      target: { kind: "room", id: "r1" },
+    })
+    await expect(
+      failing.operations.loadTools(failedEntry.id, {
+        signal: new AbortController().signal,
+        target: { kind: "room", id: "r1" },
+      }),
+    ).rejects.toThrow("no")
+    const failed = failedLifetimes[0]
+    if (failed === undefined) throw new Error("the failed probe did not ask for a process")
+    expect(failed.aborted).toBe(true)
+    failing.operations.dispose()
+  })
+
   it("runs an added HTTP MCP server end to end and records changed tools", async () => {
     let tools = serverTools
     const server = fakeMcpHttpServer({ tools: () => tools })

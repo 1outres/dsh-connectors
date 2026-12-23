@@ -49,6 +49,7 @@ export interface ReadinessKeeper extends ConnectorReadinessView {
 interface Job {
   readonly key: string
   readonly controller: AbortController
+  readonly lifetime: AbortController
 }
 
 interface Entry {
@@ -193,6 +194,7 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
 
   const abortJob = (entry: Entry) => {
     entry.running?.controller.abort()
+    entry.running?.lifetime.abort()
   }
 
   const halt = (entry: Entry) => {
@@ -231,7 +233,11 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     })
   }
 
-  const contextFor = (last: NonNullable<Entry["last"]>, signal: AbortSignal): ConnectorContext =>
+  const contextFor = (
+    last: NonNullable<Entry["last"]>,
+    signal: AbortSignal,
+    lifetime: AbortSignal,
+  ): ConnectorContext =>
     connectorContext({
       kind: last.kind,
       target: last.target,
@@ -240,6 +246,7 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
       settings: last.settings,
       allowed: last.definition.requires?.capabilities ?? [],
       signal,
+      lifetime,
     })
 
   const unprepare = (target: TargetRef, last: NonNullable<Entry["last"]>) => {
@@ -249,13 +256,16 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     enqueue(target, async () => {
       if (closed) return
       const controller = new AbortController()
-      const context = contextFor(last, controller.signal)
+      const lifetime = new AbortController()
+      const context = contextFor(last, controller.signal, lifetime.signal)
       try {
         await undo.call(preparation, context)
       } catch (error) {
         deps.warn(
           `connector-hub: connector "${last.definition.id}" could not undo its preparation: ${messageOf(error)}`,
         )
+      } finally {
+        lifetime.abort()
       }
     })
   }
@@ -272,11 +282,11 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     enqueue(target, async () => {
       if (closed || entry.queued !== key) return
       const controller = new AbortController()
-      const job: Job = { key, controller }
+      const job: Job = { key, controller, lifetime: new AbortController() }
       entry.running = job
       const current = () => !closed && entry.running === job && !controller.signal.aborted
       try {
-        const context = contextFor(last, controller.signal)
+        const context = contextFor(last, controller.signal, job.lifetime.signal)
         set(
           target,
           last.entry.id,
@@ -328,6 +338,7 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
           retryAt: at + delay,
         })
       } finally {
+        job.lifetime.abort()
         if (entry.running === job) entry.running = undefined
         if (entry.queued === key) entry.queued = undefined
         if (!closed) evaluate(target, last.entry.id)
@@ -437,6 +448,15 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
       return
     }
     const generation = located.kind.generation?.(target)
+    if (generation !== undefined && typeof generation === "object") {
+      halt(entry)
+      set(target, entryId, definition.id, {
+        state: "unavailable",
+        cause: "environment",
+        reason: generation.unavailable,
+      })
+      return
+    }
     if (located.kind.generation !== undefined && generation === undefined) {
       halt(entry)
       set(target, entryId, definition.id, {

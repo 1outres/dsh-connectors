@@ -67,15 +67,24 @@ export function createConnectorAttachments(deps: {
           (resource) => {
             void resource.ended?.then(
               () => {
-                if (held.get(id) === created) held.delete(id)
+                if (held.get(id) === created) {
+                  created.lifetime.abort()
+                  held.delete(id)
+                }
               },
               () => {
-                if (held.get(id) === created) held.delete(id)
+                if (held.get(id) === created) {
+                  created.lifetime.abort()
+                  held.delete(id)
+                }
               },
             )
           },
           () => {
-            if (held.get(id) === created) held.delete(id)
+            if (held.get(id) === created) {
+              created.lifetime.abort()
+              held.delete(id)
+            }
           },
         )
       }

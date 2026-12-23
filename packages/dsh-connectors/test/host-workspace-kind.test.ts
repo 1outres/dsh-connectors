@@ -175,6 +175,7 @@ const scope = (entryId = "e1", sessionId?: string): CapabilityScope => ({
   target: { kind: "workspace", id: "w1" },
   entry: entryView(entryId),
   signal: new AbortController().signal,
+  lifetime: new AbortController().signal,
   ...(sessionId === undefined ? {} : { sessionId }),
 })
 

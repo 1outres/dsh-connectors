@@ -407,11 +407,16 @@ export async function apply(ctx: Context): Promise<void> {
     deadline: (ms) => AbortSignal.timeout(ms),
     now: Date.now,
     writeState: (entryId, state) => mcpSourceHandle.writeState(entryId, state),
-    processFor: (target, entry, signal) => {
+    processFor: (target, entry, signal, lifetime) => {
       if (workspaceKind === undefined || target.kind !== workspaceKind.id) return undefined
       const capabilities = workspaceKind.capabilities(target)
       if (!capabilities.keys.includes("process")) return undefined
-      return capabilities.open("process", { target, entry: mcpEntryView(entry), signal })
+      return capabilities.open("process", {
+        target,
+        entry: mcpEntryView(entry),
+        signal,
+        lifetime,
+      })
     },
     warn,
   })

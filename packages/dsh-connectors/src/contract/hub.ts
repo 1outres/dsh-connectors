@@ -16,7 +16,7 @@ import type { ConnectionProvider } from "./providers"
 import type { ConnectorConsents, ConnectorReadinessView } from "./readiness"
 import type { AnyConnectorSource, SourceHandle } from "./sources"
 import type { ApprovedRun, TargetSurfaceView } from "./surface"
-import type { TargetKind, TargetRef, TargetView } from "./targets"
+import type { ApprovalToken, TargetKind, TargetRef, TargetView } from "./targets"
 import type { ToolOutcome } from "./tools"
 
 export const CONTRACT_VERSION = "0.1.0"
@@ -120,6 +120,7 @@ export interface TargetKindHandle {
   removed(target: TargetRef): Promise<void>
   surface(target: TargetRef): TargetSurfaceView
   runApproved(run: ApprovedRun): Promise<ToolOutcome>
+  withdraw(token: ApprovalToken): Promise<void>
   dispose: Disposer
 }
 

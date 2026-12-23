@@ -19,7 +19,6 @@ import type {
   SourceHandle,
   TargetKind,
   TargetKindHandle,
-  TargetRef,
   TargetView,
   ToolPermissionDefault,
 } from "../../src/contract"
@@ -265,7 +264,7 @@ export interface TargetKindOptions {
   readonly targets?: readonly TargetView[]
   readonly capabilities?: readonly CapabilityKey[]
   readonly open?: (key: CapabilityKey, scope: CapabilityScope) => unknown
-  readonly generation?: (target: TargetRef) => string | undefined
+  readonly generation?: TargetKind["generation"]
   readonly subscribe?: (listener: () => void) => () => void
   readonly sessionClasses?: readonly SessionClass[]
   readonly admit?: (request: AdmissionRequest) => Admission

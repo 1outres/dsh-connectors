@@ -508,6 +508,31 @@ describe("deferred approvals", () => {
     expect(s.fixture.pendingCalls.size).toBe(0)
   })
 
+  it("withdraws a pending record only from the kind it belongs to", async () => {
+    const s = makeDeferred()
+    await s.add()
+    await s.call("wiki_edit", { account: "ann@acme.test", page: "p" })
+    await s.call("wiki_edit", { account: "ann@acme.test", page: "q" })
+    const first = s.pending[0]
+    const second = s.pending[1]
+    if (first === undefined || second === undefined) throw new Error("no calls")
+    const other = s.hub.registerTargetKind(targetKind({ id: "other", targets: [bot] }))
+    await other.withdraw(first.token)
+    expect(s.fixture.pendingCalls.has(first.token.value)).toBe(true)
+    await s.kind.withdraw({ value: "missing" })
+    expect(s.fixture.pendingCalls.size).toBe(2)
+    await s.kind.withdraw(first.token)
+    expect(s.fixture.pendingCalls.has(first.token.value)).toBe(false)
+    expect(s.fixture.pendingCalls.has(second.token.value)).toBe(true)
+    expect(
+      await s.kind.runApproved({
+        token: first.token,
+        decision: { kind: "approve", at: 2_000 },
+        signal: new AbortController().signal,
+      }),
+    ).toEqual({ kind: "refused", reason: "the approval token is not known" })
+  })
+
   it("refuses unknown, expired, used and other-kind tokens", async () => {
     let clock = 1_000
     const s = makeDeferred({ now: () => clock })

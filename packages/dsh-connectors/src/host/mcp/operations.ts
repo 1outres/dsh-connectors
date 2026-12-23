@@ -69,6 +69,7 @@ export interface McpOperationsDeps {
     target: TargetRef,
     entry: ConnectorEntry,
     signal: AbortSignal,
+    lifetime: AbortSignal,
   ) => ProcessSpawn | undefined
   readonly warn: (message: string) => void
 }
@@ -221,19 +222,29 @@ export function createMcpOperations(deps: McpOperationsDeps): McpOperations {
     if (options.target === undefined) {
       throw new Error("choose a target before you load the tools of a stdio MCP server")
     }
-    const process = deps.processFor(options.target, context.entry, options.signal)
-    if (process === undefined) {
-      throw new Error(
-        `the target "${options.target.kind}/${options.target.id}" has no process capability to run this MCP server`,
+    const lifetime = new AbortController()
+    try {
+      const process = deps.processFor(
+        options.target,
+        context.entry,
+        options.signal,
+        lifetime.signal,
       )
+      if (process === undefined) {
+        throw new Error(
+          `the target "${options.target.kind}/${options.target.id}" has no process capability to run this MCP server`,
+        )
+      }
+      return await mcpStdioToolList({
+        process,
+        transport: context.input.transport,
+        deadline: deps.deadline,
+        signal: options.signal,
+        warn: deps.warn,
+      })
+    } finally {
+      lifetime.abort()
     }
-    return mcpStdioToolList({
-      process,
-      transport: context.input.transport,
-      deadline: deps.deadline,
-      signal: options.signal,
-      warn: deps.warn,
-    })
   }
 
   const syncNow = async (): Promise<void> => {

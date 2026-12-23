@@ -135,6 +135,15 @@ interface Capabilities {
   "files.write": FilesWrite
   process: ProcessSpawn
 }
+
+interface CapabilityScope {
+  readonly target: TargetRef
+  readonly entry: ConnectorEntryView
+  readonly signal: AbortSignal
+  readonly lifetime: AbortSignal
+  readonly sessionId?: string
+  readonly tool?: string
+}
 ```
 
 - 能力は型の表 `Capabilities` に、TypeScript の interface の追加（module augmentation）で足す。基盤は `files.read`、`files.write`、`process` だけを定義する。dsh-bots は `bot.environment`（VM の exec / spawn / readFile / writeFile）、`bot.vault`（ログイン）、`bot.identity`（ボットの名前など）を足す。
@@ -143,6 +152,7 @@ interface Capabilities {
   - ボット: そのボットの VM の中で、bot ユーザーとして動かす。中身は今の `environment.spawn`。
   - コネクターは `process` を要る能力に書くだけで、どこで動くかを知らない。stdio の MCP はこれを使うので、全体に足した 1 つの stdio の MCP も、Workspace では Host、ボットでは VM で動く。
 - `capability(key)` は、コネクターかツールの `requires` に書いた能力だけを返す。書いていない能力を求めると例外にする（宣言と使い方がずれないようにする）。
+- 能力を開くときは `CapabilityScope` を渡す。`signal` は呼び出しの取り消し、`lifetime` はその能力を開いた実行、準備、常駐リソースが終わったら abort される。`tool` はツールの短い名前で、準備と常駐リソースには無い。
 - 今の `run.subject`、`run.environment`、`run.files`、`run.vault`、`run.attachment` はこの形に移す。`run.attachment` は `ConnectorRun` の型引数で残す。
 - 送信元ポリシーの `run.senders` は、既定のコネクターのメールの部品に移す（8 章）。
 
@@ -159,7 +169,7 @@ interface TargetKind {
   subscribe(listener: () => void): () => void
   targetOfAgent?(agent: AgentRef): TargetRef | "refused" | undefined
   capabilities(target: TargetRef): CapabilitySet
-  generation?(target: TargetRef): string | undefined
+  generation?(target: TargetRef): string | { readonly unavailable: string } | undefined
   admit?(target: TargetRef, entry: ConnectorEntryView, definition: ConnectorDefinition): AdmitResult
   escalate?(call: PendingCallView): Permission | undefined
   sessionClasses?: readonly SessionClass[]
@@ -169,10 +179,11 @@ interface TargetKind {
 - `ownsScope` が真の使い手は、コネクターの置き場所になれる（Workspace、ボット）。
 - `surface: "host"` は、基盤が Host のツールとして登録し、`when` と `targetOfAgent` で出す相手を絞る（今の Workspace の仕組み）。`surface: "self"` は、使い手の種類のプラグインが `connectorHub.surface(target)` でツールの定義と `call` を受け取り、自分の範囲に登録する（ボットは isolation で Host のツールが見えないため）。
 - `approval` は 5.4。
-- `generation` は環境の世代（VM を作り直すと変わる）。準備は「環境の世代 × 設定 × 要るコネクターが ready になった時刻」ごとに 1 回走る（今の規則のまま）。
+- `generation` は環境の世代（VM を作り直すと変わる）。`{ unavailable }` を返すと、その文字列を「利用できない」理由にする。`undefined` のときは「環境は準備できていません」になる。準備は「環境の世代 × 設定 × 要るコネクターが ready になった時刻」ごとに 1 回走る（今の規則のまま）。
 - `admit` は使い手の種類だけが知る条件の検査（VM のスペックの下限など）。断る理由を返す。
 - `escalate` は、使い手の種類が権限を強めるための口（仲間のボットの発言を受けたターンでは Allow も Ask にする、など）。弱めることはできない。
-- `sessionClasses` は、使い手の中のセッションの区別（ボットの `main` / `working` / `bot`）。コネクターの `sessions`（4.1）はこの値に照らして検査する。
+- `sessionClasses` は、使い手の中のセッションの区別（ボットの `main` / `working` / `bot`）。コネクターの `sessions`（4.1）はこの値に照らして検査する。区別 S のセッションは、コネクターが求める区別 R が S 自身か `S.within` にあるときに呼べる。登録のときに、知らない id と循環を断る。
+- 使い手の種類を登録すると `TargetKindHandle` が返る。`withdraw(token)` は、その種類の承認待ちの記録だけを消す。無ければ何もしない。
 - Workspace の使い手の種類は基盤の中にあるが、同じ `TargetKind` の契約で書く。基盤だけが使える近道は作らない。
 
 ### 4.5 作り方（source）
