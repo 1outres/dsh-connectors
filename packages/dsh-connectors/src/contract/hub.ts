@@ -9,6 +9,7 @@ import type {
   TargetOverride,
 } from "./entries"
 import type { ConnectorEventFeed } from "./events"
+import type { ConnectorImports } from "./imports"
 import type { ConnectorInquiries } from "./inquiries"
 import type { ConnectorJson, ConnectorText, Disposer } from "./json"
 import type { ConnectionProvider } from "./providers"
@@ -132,6 +133,7 @@ export interface ConnectorHub {
   sources(): readonly SourceItem[]
   targets(): readonly TargetView[]
   readonly entries: ConnectorEntries
+  readonly imports: ConnectorImports
   readonly accounts: ConnectionAccounts
   readonly readiness: ConnectorReadinessView
   readonly consents: ConnectorConsents

@@ -28,7 +28,9 @@ import {
   type ConnectionAccountsRuntime,
   createConnectionAccounts,
 } from "../../src/host/accounts/accounts"
+import type { CredentialFetch } from "../../src/host/accounts/credential-http"
 import type { ClientRecord, ConnectionRecord, RemovalRecord } from "../../src/host/accounts/domain"
+import type { OAuthFetch } from "../../src/host/accounts/oauth"
 import type { InlineApprovals } from "../../src/host/approval"
 import { catalogSource } from "../../src/host/catalog-source"
 import type { ConnectionGateway } from "../../src/host/connection-gateway"
@@ -68,17 +70,25 @@ export interface HubFixture {
   readonly overrides: Map<string, EntryOverrideRecord>
   readonly pendingCalls: Map<string, PendingCallRecord>
   readonly consentRecords: Map<string, ConsentRecord>
+  readonly connectionRecords: Map<string, ConnectionRecord>
+  readonly clientRecords: Map<string, ClientRecord>
+  readonly removalRecords: Map<string, RemovalRecord>
+  readonly credentials: ReturnType<typeof memoryCredentials>
   readonly feed: ConnectorFeedTables
   close(): Promise<void>
 }
 
 function fakeAccountsRuntime(gateway: ConnectionGateway): ConnectionAccountsRuntime {
+  const unavailable = async (): Promise<never> => {
+    throw new Error("connection imports are not available with a fake gateway")
+  }
   return {
     gateway,
     providers: {
       register: () => () => {},
     },
     accounts: {},
+    imports: { connection: unavailable, client: unavailable },
     dispose: async () => {},
   } as unknown as ConnectionAccountsRuntime
 }
@@ -95,6 +105,9 @@ export function hubFixture(
     readonly feed?: ConnectorFeedTables
     readonly newInquiryId?: () => string
     readonly wrapRepository?: (repository: ConnectorRepository) => ConnectorRepository
+    readonly credentialRecords?: ReturnType<typeof memoryCredentials>
+    readonly oauthFetch?: OAuthFetch
+    readonly credentialFetch?: CredentialFetch
   } = {},
 ): HubFixture {
   const entries = new Map<string, ConnectorEntry>()
@@ -114,6 +127,7 @@ export function hubFixture(
   const now = options.now ?? (() => 1_000)
   const later = options.later ?? (() => () => {})
   const warn = options.warn ?? (() => {})
+  const credentials = options.credentialRecords ?? memoryCredentials()
   const newId = options.newId ?? (() => `entry-${++counter}`)
   const feed = options.feed ?? {
     streams: table(streamRecords),
@@ -146,14 +160,18 @@ export function hubFixture(
               clients: table(clientRecords),
               removals: table(removalRecords),
               connectors,
-              credentials: memoryCredentials(),
+              credentials,
               credentialsReady: () => true,
-              oauthFetch: async () => {
-                throw new Error("no OAuth in hub tests")
-              },
-              credentialFetch: async () => {
-                throw new Error("no HTTP in hub tests")
-              },
+              oauthFetch:
+                options.oauthFetch ??
+                (async () => {
+                  throw new Error("no OAuth in hub tests")
+                }),
+              credentialFetch:
+                options.credentialFetch ??
+                (async () => {
+                  throw new Error("no HTTP in hub tests")
+                }),
               now,
               newConnectionId: () => `conn-${++connectionCounter}`,
               newAttemptId: () => `att-${++attemptCounter}`,
@@ -173,6 +191,10 @@ export function hubFixture(
     overrides,
     pendingCalls,
     consentRecords,
+    connectionRecords,
+    clientRecords,
+    removalRecords,
+    credentials,
     feed,
     close: () => runtime.dispose(),
   }

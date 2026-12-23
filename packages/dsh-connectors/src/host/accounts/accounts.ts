@@ -14,6 +14,7 @@ import { createCredentialSignIn } from "./credential-signin"
 import type { ClientRecord, ConnectionRecord, RemovalRecord } from "./domain"
 import { type ConnectionForget, createConnectionForget } from "./forget"
 import { createConnectionGateway } from "./gateway"
+import { createConnectionImports } from "./imports"
 import { createManagedSignIns } from "./managed-signin"
 import { createManagedStatus } from "./managed-status"
 import type { OAuthFetch } from "./oauth"
@@ -51,6 +52,7 @@ export interface ConnectionAccountsDeps {
 export interface ConnectionAccountsRuntime {
   readonly providers: ConnectionProviders
   readonly accounts: ConnectionAccounts
+  readonly imports: ReturnType<typeof createConnectionImports>
   readonly store: ReturnType<typeof createConnectionStore>
   readonly open: ConnectionOpener
   readonly gateway: ConnectionGateway
@@ -78,6 +80,15 @@ export function createConnectionAccounts(deps: ConnectionAccountsDeps): Connecti
     vault,
     providers,
     warn: deps.warn,
+  })
+  const imports = createConnectionImports({
+    store,
+    providers,
+    vault,
+    credentialRecords,
+    secretRecords,
+    clients,
+    now: deps.now,
   })
   const reloadClients = () => {
     if (!deps.credentialsReady()) return
@@ -201,6 +212,7 @@ export function createConnectionAccounts(deps: ConnectionAccountsDeps): Connecti
   return {
     providers,
     accounts,
+    imports,
     store,
     open,
     gateway,

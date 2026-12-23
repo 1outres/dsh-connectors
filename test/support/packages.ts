@@ -91,16 +91,24 @@ export function defaultRowNames(root: string): string[] {
     .sort()
 }
 
-export function expectedExports(root: string, directoryName: string): Record<string, string> {
-  const exports: Record<string, string> = {}
+export type ExportTarget = string | { readonly types: string; readonly default: string }
+
+const typedExport = (name: string): ExportTarget => ({
+  types: `./lib/${name}.d.ts`,
+  default: `./lib/${name}.js`,
+})
+
+export function expectedExports(root: string, directoryName: string): Record<string, ExportTarget> {
+  const exports: Record<string, ExportTarget> = {}
   if (existsSync(join(root, "packages", directoryName, "src", "index.ts"))) {
-    exports["."] = "./lib/index.js"
+    exports["."] = directoryName === BASE_DIRECTORY ? typedExport("index") : "./lib/index.js"
   }
   if (directoryName === BASE_DIRECTORY) {
-    for (const name of baseModuleNames(root)) exports[`./${name}`] = `./lib/${name}.js`
+    for (const name of baseModuleNames(root)) exports[`./${name}`] = typedExport(name)
   }
   if (clientEntry(join(root, "packages", directoryName)) !== undefined) {
-    exports["./client"] = "./lib/client.js"
+    exports["./client"] =
+      directoryName === BASE_DIRECTORY ? typedExport("client") : "./lib/client.js"
   }
   exports["./cordis.patch.yml"] = "./cordis.patch.yml"
   exports["./locale/*.json"] = "./locale/*.json"

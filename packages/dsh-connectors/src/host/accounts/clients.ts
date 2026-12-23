@@ -4,6 +4,7 @@ import type {
   OAuthClientView,
 } from "../../contract/connections"
 import { oauthClientRegistrationOf, parseOAuthClientChange } from "../../shared/accounts"
+import type { ClientRecord } from "./domain"
 import type { ClientCredentials } from "./oauth"
 import type { ConnectionProviders } from "./providers"
 import type { ClientEntry, ConnectionStore } from "./store"
@@ -11,7 +12,7 @@ import { clientReplacedText, messageOf } from "./texts"
 import type { ConnectionVault } from "./vault"
 
 export interface OAuthClientsDeps {
-  store: Pick<ConnectionStore, "client" | "setClient" | "list" | "setStatus">
+  store: Pick<ConnectionStore, "client" | "setClient" | "list" | "setStatus" | "importClient">
   vault: Pick<ConnectionVault, "clientSecret" | "writeClientSecret">
   providers: Pick<ConnectionProviders, "get">
   warn(message: string): void
@@ -23,6 +24,7 @@ export interface OAuthClients {
   load(provider: string): Promise<void>
   configure(provider: string, change: unknown): Promise<void>
   register(provider: string, redirectUri: string, signal: AbortSignal): Promise<OAuthClientView>
+  importClient(record: ClientRecord, secret: string | undefined): Promise<boolean>
   forget(provider: string): Promise<void>
   subscribe(listener: () => void): () => void
 }
@@ -97,6 +99,15 @@ export function createOAuthClients(deps: OAuthClientsDeps): OAuthClients {
           : { clientId: change.clientId, authMethod: DEFAULT_METHOD }
       await deps.store.setClient(provider, client)
       changed()
+    },
+    async importClient(record, secret) {
+      const written = await deps.store.importClient(record, () =>
+        deps.vault.writeClientSecret(record.provider, secret),
+      )
+      if (!written) return false
+      secretSet.set(record.provider, secret !== undefined)
+      changed()
+      return true
     },
     async register(provider, redirectUri, signal) {
       const entry = deps.providers.get(provider)

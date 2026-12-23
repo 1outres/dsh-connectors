@@ -43,7 +43,13 @@ describe.each(PACKAGE_DIRECTORIES)("%s's client", (directoryName) => {
   const manifest = readManifest(packageDir)
 
   it("is declared in the manifest exactly when the package has a client entry", () => {
-    expect(manifest.exports?.["./client"]).toBe(entry === undefined ? undefined : "./lib/client.js")
+    expect(manifest.exports?.["./client"]).toEqual(
+      entry === undefined
+        ? undefined
+        : directoryName === BASE_DIRECTORY
+          ? { types: "./lib/client.d.ts", default: "./lib/client.js" }
+          : "./lib/client.js",
+    )
     expect(manifest.dsh?.client?.platform).toBe(entry === undefined ? undefined : "web")
   })
 

@@ -18,6 +18,7 @@ import { createConnectorRegistry } from "./connectors"
 import { type ConsentStore, createConsentStore } from "./consents"
 import { createDefinitionResolver } from "./definitions"
 import { createConnectorEntries } from "./entries"
+import { createEntryImports } from "./entry-imports"
 import { createEventFeed } from "./events/feed"
 import { createExclusiveRuns } from "./exclusive"
 import type { ConnectorFeedTables } from "./feed/domain"
@@ -144,6 +145,15 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     onChange: notify,
     subscribe,
   })
+  const entryImports = createEntryImports({
+    repository: deps.repository,
+    queue,
+    sources,
+    connectors,
+    kinds,
+    newId: deps.newId,
+    onChange: notify,
+  })
   const readiness = createReadiness({
     repository: deps.repository,
     definitions,
@@ -230,6 +240,11 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     sources: () => sources.list(),
     targets: () => kinds.targets(),
     entries,
+    imports: {
+      entry: entryImports,
+      connection: connections.imports.connection,
+      client: connections.imports.client,
+    },
     accounts: connections.accounts,
     readiness: readinessView,
     consents,

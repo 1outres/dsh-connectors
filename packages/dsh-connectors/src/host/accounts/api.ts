@@ -8,7 +8,6 @@ import {
   type ConnectionProviderView,
   type ConnectionRemoval,
   type ConnectionsSnapshot,
-  type ConnectionView,
   type CredentialConnectRequest,
   type CredentialConnectResult,
   type CredentialField,
@@ -30,10 +29,11 @@ import type { ConnectionProviders } from "./providers"
 import type { ConnectionRemovals } from "./removals"
 import type { SecretSignIn } from "./secret-signin"
 import type { ConnectionServices } from "./services"
-import { type ConnectionStore, connectionInfo } from "./store"
+import type { ConnectionStore } from "./store"
 import { messageOf } from "./texts"
 import type { ConnectionTokens } from "./tokens"
 import type { ConnectionVault } from "./vault"
+import { connectionViewOf } from "./view"
 
 export interface ConnectionAccountsApiDeps {
   providers: Pick<ConnectionProviders, "get" | "list" | "subscribe">
@@ -95,25 +95,6 @@ function credentialFieldOf(field: CredentialField): CredentialField {
 type Removal = { readonly revoked: true } | { readonly revoked: false; readonly reason: string }
 
 export function createConnectionAccountsApi(deps: ConnectionAccountsApiDeps): ConnectionAccounts {
-  const viewOf = (record: ConnectionRecord): ConnectionView => {
-    const info = connectionInfo(record)
-    const { authority } = record
-    switch (authority.kind) {
-      case "oauth":
-        return { ...info, method: "oauth", grantedScopes: authority.grantedScopes }
-      case "managed":
-        return { ...info, method: "managed" }
-      case "credential":
-        return {
-          ...info,
-          method: "credential",
-          server: authority.server,
-          parameters: { ...authority.parameters },
-        }
-      case "secret":
-        return { ...info, method: "secret" }
-    }
-  }
   const methodOf = (provider: ConnectionProvider): ConnectionMethodView => {
     switch (provider.kind) {
       case "oauth":
@@ -179,7 +160,7 @@ export function createConnectionAccountsApi(deps: ConnectionAccountsApiDeps): Co
     }
   }
   const providerViews = () => deps.providers.list().map((provider) => providerView(provider.id))
-  const connectionViews = () => deps.store.list().map(viewOf)
+  const connectionViews = () => deps.store.list().map(connectionViewOf)
   return {
     snapshot(): ConnectionsSnapshot {
       return {
@@ -216,7 +197,7 @@ export function createConnectionAccountsApi(deps: ConnectionAccountsApiDeps): Co
           : await deps.credential.connect(request)
       switch (outcome.connected) {
         case true:
-          return { connected: true, view: viewOf(outcome.record) }
+          return { connected: true, view: connectionViewOf(outcome.record) }
         case false:
           return outcome
       }
@@ -226,7 +207,7 @@ export function createConnectionAccountsApi(deps: ConnectionAccountsApiDeps): Co
       if (typeof label !== "string") throw new Error("the label must be text")
       const problem = connectionLabelProblem(label)
       if (problem !== undefined) throw new Error(problem)
-      return viewOf(await deps.store.rename(connectionId, label.trim()))
+      return connectionViewOf(await deps.store.rename(connectionId, label.trim()))
     },
     async disconnect(connectionId: string): Promise<ConnectionRemoval> {
       const record = require(connectionId)

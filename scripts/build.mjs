@@ -3,10 +3,11 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { build, context } from "esbuild"
+import { buildDeclarations } from "./build-declarations.mjs"
 import { clientEntry, entryPointMap, packageEntries } from "./build-entries.mjs"
 import { clientBuildOptions, splitHostBuildOptions } from "./build-options.mjs"
 import { wrapClient } from "./client-bundle.mjs"
-import { PACKAGE_DIRECTORIES } from "./package-kinds.mjs"
+import { BASE_DIRECTORY, PACKAGE_DIRECTORIES } from "./package-kinds.mjs"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const packagesRoot = join(root, "packages")
@@ -74,6 +75,7 @@ async function buildPackage(directory) {
   await mkdir(outDir, { recursive: true })
   await buildHost(directory, packageDir, outDir)
   await buildClient(directory, packageDir, outDir)
+  if (directory === BASE_DIRECTORY) await buildDeclarations()
 }
 
 for (const directory of PACKAGE_DIRECTORIES) {

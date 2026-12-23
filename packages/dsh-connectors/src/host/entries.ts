@@ -47,7 +47,7 @@ export interface ConnectorEntriesDeps {
   readonly subscribe: (listener: () => void) => Disposer
 }
 
-function scopeRefusal(
+export function scopeRefusal(
   scope: ConnectorScope,
   initially: Readonly<Record<string, boolean>> | undefined,
   kinds: TargetKindRegistry,
@@ -70,7 +70,7 @@ function scopeRefusal(
   return undefined
 }
 
-function initiallyProblem(initially: Readonly<Record<string, boolean>>): string | undefined {
+export function initiallyProblem(initially: Readonly<Record<string, boolean>>): string | undefined {
   if (typeof initially !== "object" || initially === null || Array.isArray(initially)) {
     return "initially must be an object"
   }
@@ -81,7 +81,10 @@ function initiallyProblem(initially: Readonly<Record<string, boolean>>): string 
   return undefined
 }
 
-function connectorOfEntry(entry: ConnectorEntry, sources: SourceRegistry): string | undefined {
+export function connectorOfEntry(
+  entry: ConnectorEntry,
+  sources: SourceRegistry,
+): string | undefined {
   const source = sources.get(entry.source.id)
   if (source === undefined) return undefined
   const parsed = source.parseInput(entry.source.input)

@@ -8,6 +8,7 @@ import type { WriteQueue } from "../queue"
 import type { ConnectorTable } from "../repository"
 import type { ClientRecord, ConnectionRecord, RemovalRecord } from "./domain"
 import { type AccountIdentity, recordIdentity, sameIdentity } from "./identity"
+import { messageOf } from "./texts"
 
 export function connectionInfo(record: ConnectionRecord): ConnectionInfo {
   const { authority, ...info } = record
@@ -27,6 +28,12 @@ export interface ConnectionStore {
   list(): readonly ConnectionRecord[]
   byAccount(identity: AccountIdentity): ConnectionRecord | undefined
   put(record: ConnectionRecord): Promise<void>
+  importConnection(
+    record: ConnectionRecord,
+    writeSecret: () => Promise<void>,
+    removeSecret: () => Promise<void>,
+  ): Promise<boolean>
+  importClient(record: ClientRecord, writeSecret: () => Promise<void>): Promise<boolean>
   setStatus(
     connectionId: string,
     status: ConnectionStatus,
@@ -62,9 +69,10 @@ export function createConnectionStore(deps: ConnectionStoreDeps): ConnectionStor
     cachedAll = undefined
     for (const listener of [...listeners]) listener()
   }
-  const write = async (work: () => Promise<unknown>) => {
-    await deps.queue.run(work)
+  const write = async <T>(work: () => Promise<T>): Promise<T> => {
+    const result = await deps.queue.run(work)
     changed()
+    return result
   }
   const read = (connectionId: string) => deps.connections.get(connectionId)
   const all = (): readonly ConnectionRecord[] => {
@@ -85,7 +93,35 @@ export function createConnectionStore(deps: ConnectionStoreDeps): ConnectionStor
     get: read,
     list: all,
     byAccount: (identity) => all().find((record) => sameIdentity(recordIdentity(record), identity)),
-    put: (record) => write(() => deps.connections.put(record.id, record)),
+    put: (record) =>
+      write(async () => {
+        await deps.connections.put(record.id, record)
+      }),
+    importConnection(record, writeSecret, removeSecret) {
+      return write(async () => {
+        if (deps.connections.get(record.id) !== undefined) return false
+        await writeSecret()
+        try {
+          await deps.connections.put(record.id, record)
+        } catch (error) {
+          await removeSecret().catch((dropped: unknown) => {
+            throw new Error(
+              `${messageOf(error)}; its stored secret could not be removed either: ${messageOf(dropped)}`,
+            )
+          })
+          throw error
+        }
+        return true
+      })
+    },
+    importClient(record, writeSecret) {
+      return write(async () => {
+        if (deps.clients.get(record.provider) !== undefined) return false
+        await writeSecret()
+        await deps.clients.put(record.provider, record)
+        return true
+      })
+    },
     setStatus(connectionId, status, reason, opened) {
       return write(async () => {
         const record = read(connectionId)
@@ -109,7 +145,9 @@ export function createConnectionStore(deps: ConnectionStoreDeps): ConnectionStor
       return renamed ?? require(connectionId)
     },
     remove(connectionId) {
-      return write(() => deps.connections.delete(connectionId))
+      return write(async () => {
+        await deps.connections.delete(connectionId)
+      })
     },
     client: (provider) => deps.clients.get(provider),
     setClient(provider, client) {
@@ -130,7 +168,10 @@ export function createConnectionStore(deps: ConnectionStoreDeps): ConnectionStor
         .map(([, record]) => record)
         .sort((a, b) => a.since - b.since),
     putRemoval: (record) => write(() => deps.pendingRemovals.put(record.connectionId, record)),
-    dropRemoval: (connectionId) => write(() => deps.pendingRemovals.delete(connectionId)),
+    dropRemoval: (connectionId) =>
+      write(async () => {
+        await deps.pendingRemovals.delete(connectionId)
+      }),
     subscribe(listener) {
       listeners.add(listener)
       return () => {
