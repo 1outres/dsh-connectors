@@ -46,6 +46,8 @@ export const MCP_STDIO_ENV_MAX = 64
 
 export const MCP_STDIO_ENV_VALUE_MAX = 8192
 
+export const MCP_STDIO_ACCOUNT_ENV_MAX = 32
+
 export const MCP_STDIO_SETUP_MAX = 64 * 1024
 
 export const MCP_OAUTH_SCOPES_MAX = 32
@@ -82,6 +84,7 @@ export type McpStdioTransport = {
   readonly args: readonly string[]
   readonly cwd?: string
   readonly env: Readonly<Record<string, string>>
+  readonly accountEnv: readonly string[]
   readonly setup?: string
 }
 
@@ -121,6 +124,12 @@ function refused<T>(en: string): Parsed<T> {
 
 export function mcpProviderIdOf(serverId: string): string {
   return `mcp-${serverId.replaceAll("_", "-")}`
+}
+
+export function mcpNeedsAccount(input: McpServerInput): boolean {
+  return input.transport.kind === "stdio"
+    ? input.transport.accountEnv.length > 0
+    : input.auth.kind !== "none"
 }
 
 function readUrl(value: unknown): string | undefined {
@@ -216,6 +225,24 @@ function readEnv(value: unknown): Readonly<Record<string, string>> | undefined {
   return env
 }
 
+function readAccountEnv(value: unknown): readonly string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  if (value.length > MCP_STDIO_ACCOUNT_ENV_MAX) return undefined
+  const names: string[] = []
+  for (const entry of value) {
+    if (
+      typeof entry !== "string" ||
+      entry.length > MCP_ENV_NAME_MAX ||
+      !MCP_ENV_NAME.test(entry) ||
+      names.includes(entry)
+    ) {
+      return undefined
+    }
+    names.push(entry)
+  }
+  return names
+}
+
 function readStdioTransport(
   value: Readonly<Record<string, unknown>>,
 ): McpStdioTransport | undefined {
@@ -227,6 +254,7 @@ function readStdioTransport(
         key !== "args" &&
         key !== "cwd" &&
         key !== "env" &&
+        key !== "accountEnv" &&
         key !== "setup",
     )
   ) {
@@ -245,6 +273,9 @@ function readStdioTransport(
   if (args === undefined) return undefined
   const env = readEnv(value.env)
   if (env === undefined) return undefined
+  const accountEnv = readAccountEnv(value.accountEnv)
+  if (accountEnv === undefined) return undefined
+  if (accountEnv.some((name) => Object.hasOwn(env, name))) return undefined
   const cwd = value.cwd
   if (
     cwd !== undefined &&
@@ -267,6 +298,7 @@ function readStdioTransport(
     command,
     args,
     env,
+    accountEnv,
     ...(cwd === undefined ? {} : { cwd }),
     ...(setup === undefined ? {} : { setup }),
   }

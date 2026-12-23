@@ -184,6 +184,16 @@ function StdioFields({ draft, change, problemOf }: FieldsProps) {
         marks={{ "data-dshc-mcp-field": "env" }}
         onChange={(env) => change({ env })}
       />
+      <LinesField
+        label={t("mcp.field.accountEnv")}
+        meta={t("mcp.field.accountEnvMeta")}
+        value={draft.accountEnv}
+        placeholder="API_TOKEN"
+        rows={2}
+        problem={problemOf("accountEnv", draft.accountEnv)}
+        marks={{ "data-dshc-mcp-field": "accountEnv" }}
+        onChange={(accountEnv) => change({ accountEnv })}
+      />
       <LineField
         label={t("mcp.field.cwd")}
         meta={t("mcp.field.cwdMeta")}

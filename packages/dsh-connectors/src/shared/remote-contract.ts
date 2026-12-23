@@ -53,6 +53,7 @@ export interface HubAccountsApi {
   watch(signal?: AbortSignal): AsyncIterable<ConnectionsSnapshot>
   watchAttempt(attemptId: string, signal?: AbortSignal): AsyncIterable<ConnectionAttemptDetail>
   configureClient(provider: string, change: OAuthClientChange): Promise<ConnectionProviderView>
+  forgetClient(provider: string): Promise<ConnectionProviderView>
   authorize(request: ConnectionAuthorizeRequest): Promise<ConnectionAuthorization>
   begin(request: ConnectionBeginRequest): Promise<ConnectionAttemptView>
   submit(
@@ -139,6 +140,7 @@ export const REMOTE_METHODS: {
     watch: watch(),
     watchAttempt: watch("attemptId"),
     configureClient: call("provider", "change"),
+    forgetClient: call("provider"),
     authorize: call("request"),
     begin: call("request"),
     submit: call("attemptId", "stepId", "answer"),

@@ -26,6 +26,9 @@ export type LoadPlan =
       readonly place: "target"
       readonly choices: readonly LoadChoice[]
       readonly chosen: string | undefined
+      readonly accountChoices?: readonly LoadChoice[]
+      readonly chosenAccount?: string | undefined
+      readonly missing?: "account"
       readonly request: McpLoadRequest | undefined
     }
 
@@ -61,7 +64,12 @@ function accountPlan(view: McpEntryView, options: LoadOptions, picked: string | 
   }
 }
 
-function targetPlan(options: LoadOptions, picked: string | undefined) {
+function targetPlan(
+  view: McpEntryView,
+  options: LoadOptions,
+  picked: string | undefined,
+  pickedAccount: string | undefined,
+) {
   const { subject } = options
   const targets =
     subject.kind === "target"
@@ -74,11 +82,48 @@ function targetPlan(options: LoadOptions, picked: string | undefined) {
     [],
   )
   const target = targets.find((candidate) => targetKey(candidate) === chosen)
+  const needsAccount = view.transport === "stdio" && view.provider !== undefined
+  const accounts = needsAccount
+    ? options.connections.filter(
+        (connection) => connection.provider === view.provider && connection.status === "active",
+      )
+    : []
+  const accountChoices = accounts.map((connection) => ({
+    value: connection.id,
+    label: connection.label,
+  }))
+  const chosenAccount = needsAccount
+    ? pickOf(
+        accountChoices.map((choice) => choice.value),
+        pickedAccount,
+        [...options.selected],
+      )
+    : undefined
+  const request =
+    target === undefined
+      ? undefined
+      : needsAccount
+        ? chosenAccount === undefined
+          ? undefined
+          : {
+              target: { kind: target.kind, id: target.id },
+              connectionId: chosenAccount,
+            }
+        : { target: { kind: target.kind, id: target.id } }
   return {
     place: "target" as const,
     choices,
     chosen,
-    request: target === undefined ? undefined : { target: { kind: target.kind, id: target.id } },
+    ...(needsAccount
+      ? {
+          accountChoices,
+          chosenAccount,
+          ...(target !== undefined && chosenAccount === undefined
+            ? { missing: "account" as const }
+            : {}),
+        }
+      : {}),
+    request,
   }
 }
 
@@ -86,6 +131,7 @@ export function loadPlanOf(
   view: McpEntryView,
   options: LoadOptions,
   picked: string | undefined,
+  pickedAccount?: string,
 ): LoadPlan {
   switch (view.load) {
     case "server":
@@ -93,7 +139,7 @@ export function loadPlanOf(
     case "account":
       return accountPlan(view, options, picked)
     case "target":
-      return targetPlan(options, picked)
+      return targetPlan(view, options, picked, pickedAccount)
   }
 }
 

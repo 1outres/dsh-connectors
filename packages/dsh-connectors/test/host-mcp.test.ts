@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { ConnectorAccountRule } from "../src/contract"
+import { type ConnectorAccountRule, SecretBytes } from "../src/contract"
 import type { ConnectionGateway } from "../src/host/connection-gateway"
 import { createMcpFetchSender } from "../src/mcp/fetch"
 import { target, targetKind } from "./support/hub"
@@ -228,6 +228,99 @@ describe("the MCP host operations", () => {
     if (failed === undefined) throw new Error("the failed probe did not ask for a process")
     expect(failed.aborted).toBe(true)
     failing.operations.dispose()
+  })
+
+  it("registers a secret provider and loads stdio tools with the account variables", async () => {
+    const spawned = fakeMcpProcessSpawn({ location: "host", tools: serverTools })
+    const room = target("r1", "room")
+    const rules: ConnectorAccountRule[] = []
+    const gateway: ConnectionGateway = {
+      info: () => undefined,
+      usable: (_rule, ids) => ids,
+      async open(connectionId, rule) {
+        rules.push(rule)
+        return {
+          ok: true,
+          connection: {
+            info: {
+              id: connectionId,
+              provider: "mcp-files",
+              method: "secret",
+              services: ["files"],
+              label: "work",
+              account: { subject: connectionId },
+              status: "active",
+              createdAt: 1,
+              authorizedAt: 1,
+            },
+            access: {
+              kind: "secret",
+              values: { API_TOKEN: SecretBytes.from(new TextEncoder().encode("s3cret")) },
+            },
+          },
+          release: async () => {},
+        }
+      },
+      subscribe: () => () => {},
+    }
+    const s = setup({
+      gateway,
+      processFor: (targetRef) =>
+        targetRef.kind === "room" && targetRef.id === "r1" ? spawned.capability : undefined,
+    })
+    s.hub.registerTargetKind(targetKind({ id: "room", targets: [room] }))
+    const input = stdioInput({
+      transport: {
+        kind: "stdio",
+        command: "node",
+        args: ["server.js"],
+        env: {},
+        accountEnv: ["API_TOKEN"],
+        setup: "npm install",
+      },
+    })
+    const entry = await addEntry(s.hub, input, {
+      kind: "target",
+      target: { kind: "room", id: "r1" },
+    })
+    await s.operations.sync()
+    const signal = new AbortController().signal
+    await expect(
+      s.operations.loadTools(entry.id, { signal, target: { kind: "room", id: "r1" } }),
+    ).rejects.toThrow("choose an account")
+    const loaded = await s.operations.loadTools(entry.id, {
+      signal,
+      target: { kind: "room", id: "r1" },
+      connectionId: "conn-1",
+    })
+    expect(namesOf(loaded)).toEqual(["Read Note", "Write Note"])
+    expect(rules).toEqual([{ kind: "secret", provider: "mcp-files" }])
+    expect(spawned.serverSpecs[0]).toMatchObject({ env: { API_TOKEN: "s3cret" } })
+    s.operations.dispose()
+  })
+
+  it("registers a secret provider for a stdio server that reads account variables", async () => {
+    const s = setup()
+    const entry = await addEntry(
+      s.hub,
+      stdioInput({
+        transport: {
+          kind: "stdio",
+          command: "node",
+          args: ["server.js"],
+          env: {},
+          accountEnv: ["API_TOKEN"],
+        },
+      }),
+    )
+    await s.operations.sync()
+    expect(s.hub.accounts.providers().map((provider) => provider.id)).toEqual(["mcp-files"])
+    expect(s.hub.accounts.providers()[0]?.method).toMatchObject({
+      kind: "secret",
+      fields: [{ key: "API_TOKEN", kind: "secret" }],
+    })
+    expect(entry.id).toBeDefined()
+    s.operations.dispose()
   })
 
   it("runs an added HTTP MCP server end to end and records changed tools", async () => {

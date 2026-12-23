@@ -39,7 +39,7 @@ export interface ConnectionAccountsApiDeps {
   providers: Pick<ConnectionProviders, "get" | "list" | "subscribe">
   services: ConnectionServices
   store: ConnectionStore
-  clients: Pick<OAuthClients, "view" | "configure" | "subscribe">
+  clients: Pick<OAuthClients, "view" | "configure" | "forget" | "subscribe">
   oauth: Pick<OAuthSignIn, "start" | "attempts" | "subscribe">
   managed: Pick<
     ManagedSignIns,
@@ -178,6 +178,12 @@ export function createConnectionAccountsApi(deps: ConnectionAccountsApiDeps): Co
       const found = requireProvider(provider)
       if (found.kind !== "oauth") throw new Error(`${found.name} does not sign in with OAuth`)
       await deps.clients.configure(provider, change)
+      return providerView(provider)
+    },
+    async forgetClient(provider: string) {
+      const found = requireProvider(provider)
+      if (found.kind !== "oauth") throw new Error(`${found.name} does not sign in with OAuth`)
+      await deps.clients.forget(provider)
       return providerView(provider)
     },
     authorize: (request: ConnectionAuthorizeRequest) => deps.oauth.start(request),

@@ -326,6 +326,7 @@ export interface ConnectionAccounts {
   providers(): readonly ConnectionProviderView[]
   connections(): readonly ConnectionView[]
   configureClient(provider: string, change: OAuthClientChange): Promise<ConnectionProviderView>
+  forgetClient(provider: string): Promise<ConnectionProviderView>
   authorize(request: ConnectionAuthorizeRequest): Promise<ConnectionAuthorization>
   begin(request: ConnectionBeginRequest): Promise<ConnectionAttemptView>
   submit(

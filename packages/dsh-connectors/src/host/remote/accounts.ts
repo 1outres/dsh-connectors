@@ -31,6 +31,7 @@ export interface AccountsHandlers {
     provider: unknown,
     change: unknown,
   ): Promise<ConnectionProviderView>
+  forgetClient(caller: RemoteCaller | undefined, provider: unknown): Promise<ConnectionProviderView>
   authorize(caller: RemoteCaller | undefined, request: unknown): Promise<ConnectionAuthorization>
   begin(caller: RemoteCaller | undefined, request: unknown): Promise<ConnectionAttemptView>
   submit(
@@ -75,6 +76,10 @@ export function createAccountsHandlers(accounts: ConnectionAccounts): AccountsHa
         idOf(provider, "the provider"),
         parsed(clientChange, change, "the OAuth client"),
       )
+    },
+    forgetClient(caller, provider) {
+      owner(caller)
+      return accounts.forgetClient(idOf(provider, "the provider"))
     },
     authorize(caller, request) {
       owner(caller)

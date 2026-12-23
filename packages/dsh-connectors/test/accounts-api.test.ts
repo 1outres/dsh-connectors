@@ -124,6 +124,68 @@ async function apiSetup(options: { readonly managedReadiness?: ConnectionProvide
 }
 
 describe("the accounts API", () => {
+  it("forgets a registered OAuth client so that it can be registered again", async () => {
+    const endpoint = fakeOAuthEndpoint()
+    const fixture = await accountsRuntimeFixture({
+      connectors: [
+        connector("localbox", {
+          accounts: { kind: "oauth", provider: "local", scopes: ["mail.read"] },
+        }),
+      ],
+      oauthFetch: endpoint.fetch,
+    })
+    const api = fixture.runtime.accounts
+    fixture.runtime.providers.register(fakeCredentialProvider())
+    fixture.runtime.providers.register(
+      fakeOAuthProvider({
+        id: "local",
+        name: "Local",
+        client: {
+          kind: "registered",
+          async register() {
+            return {
+              clientId: "id",
+              clientSecret: "s3cret",
+              tokenEndpointAuthMethod: "client_secret_post",
+            }
+          },
+        },
+      }),
+    )
+    const authorization = await api.authorize({
+      provider: "local",
+      services: ["localbox"],
+      origin: "https://dsh.example",
+      label: "Work",
+    })
+    const url = new URL(authorization.url)
+    const code = "code-1"
+    endpoint.codes.set(code, "openid mail.read")
+    const response = await fixture.runtime.callback(
+      new Request(
+        `https://dsh.example${CONNECTION_CALLBACK_PATH}?${new URLSearchParams({
+          state: url.searchParams.get("state") ?? "",
+          code,
+        }).toString()}`,
+      ),
+    )
+    expect(response.status).toBe(200)
+    expect(api.providers().find((provider) => provider.id === "local")?.method).toMatchObject({
+      kind: "oauth",
+      client: { kind: "registered", configured: true },
+    })
+    const [connection] = api.connections()
+    if (connection === undefined) throw new Error("no connection")
+    const view = await api.forgetClient("local")
+    expect(view.method).toMatchObject({
+      kind: "oauth",
+      client: { kind: "registered", configured: false },
+    })
+    expect(api.connections()[0]).toMatchObject({ id: connection.id, status: "needs-reauth" })
+    await expect(api.forgetClient("notes")).rejects.toThrow("does not sign in with OAuth")
+    await fixture.close()
+  })
+
   it("lists providers and connections", async () => {
     const s = await apiSetup()
     const providers = s.api.providers()

@@ -12,7 +12,7 @@ const http = (auth: McpServerInput["auth"] = { kind: "none" }): McpServerInput =
 const stdio: McpServerInput = {
   id: "files",
   name: "Files",
-  transport: { kind: "stdio", command: "node", args: ["server.js"], env: {} },
+  transport: { kind: "stdio", command: "node", args: ["server.js"], env: {}, accountEnv: [] },
   auth: { kind: "none" },
 }
 
@@ -67,6 +67,26 @@ describe("the view of an MCP entry", () => {
       provider: "mcp-notes",
       load: "account",
       oauth: { authorizationServer: "https://auth.example", scopes: ["notes.read"] },
+    })
+  })
+
+  it("names the secret provider of a stdio server that reads account variables", () => {
+    const input: McpServerInput = {
+      id: "files",
+      name: "Files",
+      transport: {
+        kind: "stdio",
+        command: "node",
+        args: ["server.js"],
+        env: {},
+        accountEnv: ["API_TOKEN"],
+      },
+      auth: { kind: "none" },
+    }
+    expect(mcpEntryViewOf("e1", input, stateOf(input))).toMatchObject({
+      transport: "stdio",
+      load: "target",
+      provider: "mcp-files",
     })
   })
 

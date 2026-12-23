@@ -69,6 +69,13 @@ export function clientReplacedText(providerName: string): ConnectorText {
   }
 }
 
+export function clientForgottenText(providerName: string): ConnectorText {
+  return {
+    en: `The OAuth client of ${providerName} was forgotten. Sign in to this account again.`,
+    ja: `${providerName} の OAuth クライアントを忘れました。このアカウントはもう一度サインインしてください。`,
+  }
+}
+
 export function keyRefusedText(providerName: string, status: number): ConnectorText {
   return {
     en: `${providerName} did not accept the key (HTTP ${status})`,

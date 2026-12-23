@@ -49,7 +49,7 @@ describe("the Remote contract", () => {
       (invocation) => invocation.method === "editEntry",
     )
     expect(edit?.mode).toBeUndefined()
-    expect(HOST_REMOTE_CONTRIBUTION.invocations).toHaveLength(27)
+    expect(HOST_REMOTE_CONTRIBUTION.invocations).toHaveLength(28)
   })
 })
 

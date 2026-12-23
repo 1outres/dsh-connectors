@@ -7,6 +7,7 @@ import { IconKey } from "../icons"
 import { useAttempt } from "../pages/use-action"
 import {
   AddRow,
+  Button,
   EmptyState,
   ErrorText,
   Group,
@@ -74,10 +75,12 @@ function ProviderGroup(props: {
   const { t } = face
   const { provider, snapshot } = props
   const [signIn, setSignIn] = useState<SignInTarget | undefined>(undefined)
+  const forgetClient = useAttempt()
   const connections = snapshot.connections.filter(
     (connection) => connection.provider === provider.id,
   )
   const services = servicesOf(provider)
+  const client = provider.method.kind === "oauth" ? provider.method.client : undefined
   return (
     <Group
       title={provider.name}
@@ -98,6 +101,27 @@ function ProviderGroup(props: {
           onSignInAgain={() => setSignIn({ provider, services, connectionId: connection.id })}
         />
       ))}
+      {client?.kind === "registered" && client.configured && (
+        <>
+          <Row
+            label={t("accounts.registeredClient")}
+            meta={t("accounts.forgetClientHelp")}
+            trailing={
+              <Button
+                variant="row"
+                disabled={forgetClient.busy}
+                onClick={() =>
+                  void forgetClient.run(() => face.client.accountActions.forgetClient(provider.id))
+                }
+                marks={{ "data-dshc-account-forget-client": "" }}
+              >
+                {forgetClient.busy ? t("accounts.forgettingClient") : t("accounts.forgetClient")}
+              </Button>
+            }
+          />
+          {forgetClient.error !== null && <NoteRow text={forgetClient.error} tone="danger" />}
+        </>
+      )}
       {signIn === undefined ? (
         services.length > 0 && (
           <AddRow

@@ -6,6 +6,7 @@ import type {
   TargetRef,
 } from "../../src/contract"
 import type { ConnectionGateway } from "../../src/host/connection-gateway"
+import { createMcpAccountOpener } from "../../src/host/mcp/account"
 import { createMcpOperations } from "../../src/host/mcp/operations"
 import { createMcpSource } from "../../src/host/mcp/source"
 import type { ConnectorRepository } from "../../src/host/repository"
@@ -55,6 +56,7 @@ export const stdioInput = (over: Partial<McpServerInput> = {}): McpServerInput =
     command: "node",
     args: ["server.js"],
     env: {},
+    accountEnv: [],
     setup: "npm install",
   },
   auth: { kind: "none" },
@@ -231,6 +233,11 @@ export function mcpSetup(
       return handle.writeState(entryId, state)
     },
     warn: (message) => warnings.push(message),
+    openAccount: createMcpAccountOpener({
+      entries: fixture.hub.entries,
+      repository,
+      gateway: fixture.runtime.connections.gateway,
+    }),
   })
   handle = fixture.hub.registerSource(source)
   const processFor =

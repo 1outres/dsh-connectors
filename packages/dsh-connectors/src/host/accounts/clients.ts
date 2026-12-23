@@ -8,7 +8,7 @@ import type { ClientRecord } from "./domain"
 import type { ClientCredentials } from "./oauth"
 import type { ConnectionProviders } from "./providers"
 import type { ClientEntry, ConnectionStore } from "./store"
-import { clientReplacedText, messageOf } from "./texts"
+import { clientForgottenText, clientReplacedText, messageOf } from "./texts"
 import type { ConnectionVault } from "./vault"
 
 export interface OAuthClientsDeps {
@@ -144,9 +144,26 @@ export function createOAuthClients(deps: OAuthClientsDeps): OAuthClients {
       return viewOf(provider)
     },
     async forget(provider) {
+      const entry = deps.providers.get(provider)
+      if (entry === undefined || entry.kind !== "oauth") {
+        throw new Error(`the provider "${provider}" does not sign in with OAuth`)
+      }
+      const rule = entry.client ?? { kind: "configured" }
+      if (rule.kind !== "registered") {
+        throw new Error(`${entry.name} sets up its OAuth client by hand in the connector settings`)
+      }
+      const replaced = deps.store.client(provider) !== undefined
       await deps.store.setClient(provider, undefined)
       await deps.vault.writeClientSecret(provider, undefined)
       secretSet.delete(provider)
+      if (replaced) {
+        const reason = clientForgottenText(entry.name)
+        for (const record of deps.store.list()) {
+          if (record.provider === provider && record.status === "active") {
+            await deps.store.setStatus(record.id, "needs-reauth", reason)
+          }
+        }
+      }
       changed()
     },
     subscribe(listener) {

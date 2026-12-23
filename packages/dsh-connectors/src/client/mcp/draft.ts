@@ -1,9 +1,11 @@
 import {
   MCP_CONTROL_CHARACTER,
   MCP_ENV_NAME,
+  MCP_ENV_NAME_MAX,
   MCP_HEADER_NAME,
   MCP_SERVER_ID,
   MCP_SERVER_NAME_MAX,
+  MCP_STDIO_ACCOUNT_ENV_MAX,
   type McpServerAuth,
   type McpServerInput,
   type McpServerTransport,
@@ -31,6 +33,7 @@ export interface McpDraft {
   readonly command: string
   readonly args: string
   readonly env: string
+  readonly accountEnv: string
   readonly cwd: string
   readonly setup: string
   readonly auth: McpAuthKind
@@ -49,6 +52,7 @@ export const EMPTY_MCP_DRAFT: McpDraft = {
   command: "",
   args: "",
   env: "",
+  accountEnv: "",
   cwd: "",
   setup: "",
   auth: "none",
@@ -58,7 +62,17 @@ export const EMPTY_MCP_DRAFT: McpDraft = {
 }
 
 export type McpDraftField =
-  "id" | "name" | "url" | "headers" | "command" | "args" | "env" | "cwd" | "headerName" | "scopes"
+  | "id"
+  | "name"
+  | "url"
+  | "headers"
+  | "command"
+  | "args"
+  | "env"
+  | "accountEnv"
+  | "cwd"
+  | "headerName"
+  | "scopes"
 
 export type McpDraftIssueKind =
   | "id-empty"
@@ -72,6 +86,7 @@ export type McpDraftIssueKind =
   | "command-format"
   | "args"
   | "env"
+  | "account-env"
   | "cwd"
   | "header-name"
   | "scopes"
@@ -119,6 +134,7 @@ function transportOf(draft: McpDraft): McpServerTransport {
     command: draft.command.trim(),
     args: linesOf(draft.args).map((line) => line.trim()),
     env: Object.fromEntries(readPairs(draft.env, "=").map((pair) => [pair.name, pair.value])),
+    accountEnv: linesOf(draft.accountEnv).map((line) => line.trim()),
     ...(cwd === "" ? {} : { cwd }),
     ...(draft.setup.trim() === "" ? {} : { setup: draft.setup }),
   }
@@ -188,6 +204,17 @@ function stdioIssue(draft: McpDraft): McpDraftIssue | undefined {
   const env = pairsOf(draft.env, "=")
   if (env.some((pair) => pair === undefined || !MCP_ENV_NAME.test(pair.name))) {
     return { field: "env", kind: "env" }
+  }
+  const envNames = new Set(readPairs(draft.env, "=").map((pair) => pair.name))
+  const accountEnv = linesOf(draft.accountEnv).map((line) => line.trim())
+  if (
+    accountEnv.length > MCP_STDIO_ACCOUNT_ENV_MAX ||
+    accountEnv.some(
+      (name) => name.length > MCP_ENV_NAME_MAX || !MCP_ENV_NAME.test(name) || envNames.has(name),
+    ) ||
+    new Set(accountEnv).size !== accountEnv.length
+  ) {
+    return { field: "accountEnv", kind: "account-env" }
   }
   if (MCP_CONTROL_CHARACTER.test(draft.cwd)) return { field: "cwd", kind: "cwd" }
   return undefined

@@ -7,6 +7,7 @@ import type {
   ProcessSpawn,
   TargetRef,
 } from "../../contract"
+import { type McpSecretValues, mcpSecretAccessOf } from "../../mcp/auth"
 import {
   MCP_CALL_TIMEOUT_MS,
   MCP_CLIENT_INFO,
@@ -94,6 +95,11 @@ function accountRuleOf(
   input: McpServerInput,
   state: McpSourceState,
 ): ConnectorAccountRule | undefined {
+  if (input.transport.kind === "stdio") {
+    return input.transport.accountEnv.length === 0
+      ? undefined
+      : { kind: "secret", provider: mcpProviderIdOf(input.id) }
+  }
   switch (input.auth.kind) {
     case "none":
       return undefined
@@ -216,14 +222,34 @@ export function createMcpOperations(deps: McpOperationsDeps): McpOperations {
     options: McpLoadOptions,
   ): Promise<readonly McpServerTool[]> => {
     if (context.input.transport.kind === "http") return listHttpTools(context, options)
-    if (options.connectionId !== undefined) {
+    const transport = context.input.transport
+    const needsAccount = transport.accountEnv.length > 0
+    if (needsAccount && options.connectionId === undefined) {
+      throw new Error("choose an account before you load the tools of this server")
+    }
+    if (!needsAccount && options.connectionId !== undefined) {
       throw new Error("this MCP server has no account to choose")
     }
-    if (options.target === undefined) {
-      throw new Error("choose a target before you load the tools of a stdio MCP server")
+    let values: McpSecretValues = {}
+    let release: (() => Promise<void>) | undefined
+    if (options.connectionId !== undefined) {
+      const rule = accountRuleOf(context.input, context.state)
+      if (rule === undefined) throw new Error("this MCP server needs no account")
+      const opened = await deps.gateway.open(options.connectionId, rule, options.signal)
+      if (!opened.ok) throw new Error(opened.reason.en)
+      release = opened.release
+      try {
+        values = mcpSecretAccessOf(opened.connection.access).values
+      } catch (error) {
+        await release()
+        throw error
+      }
     }
     const lifetime = new AbortController()
     try {
+      if (options.target === undefined) {
+        throw new Error("choose a target before you load the tools of a stdio MCP server")
+      }
       const process = deps.processFor(
         options.target,
         context.entry,
@@ -237,13 +263,21 @@ export function createMcpOperations(deps: McpOperationsDeps): McpOperations {
       }
       return await mcpStdioToolList({
         process,
-        transport: context.input.transport,
+        transport,
+        values,
         deadline: deps.deadline,
         signal: options.signal,
         warn: deps.warn,
       })
     } finally {
       lifetime.abort()
+      if (release !== undefined) {
+        try {
+          await release()
+        } catch (error) {
+          deps.warn(`connector-hub: could not release an MCP account: ${messageOf(error)}`)
+        }
+      }
     }
   }
 
@@ -290,26 +324,45 @@ export function createMcpOperations(deps: McpOperationsDeps): McpOperations {
     const conflicted = new Set<string>()
     for (const context of updated) {
       const { input, state } = context
-      if (input.transport.kind !== "http" || input.auth.kind === "none") continue
+      if (
+        input.transport.kind === "http"
+          ? input.auth.kind === "none"
+          : input.transport.accountEnv.length === 0
+      ) {
+        continue
+      }
       const providerId = mcpProviderIdOf(input.id)
       const config =
-        input.auth.kind === "header"
+        input.transport.kind === "stdio"
           ? {
-              kind: "header",
+              kind: "secret",
               name: input.name,
               service: input.id,
               transport: input.transport,
-              auth: input.auth,
             }
-          : {
-              kind: "oauth",
-              name: input.name,
-              service: input.id,
-              transport: input.transport,
-              auth: input.auth,
-              oauth: state.oauth,
-            }
-      if (input.auth.kind === "oauth" && state.oauth === undefined) continue
+          : input.auth.kind === "header"
+            ? {
+                kind: "header",
+                name: input.name,
+                service: input.id,
+                transport: input.transport,
+                auth: input.auth,
+              }
+            : {
+                kind: "oauth",
+                name: input.name,
+                service: input.id,
+                transport: input.transport,
+                auth: input.auth,
+                oauth: state.oauth,
+              }
+      if (
+        input.transport.kind === "http" &&
+        input.auth.kind === "oauth" &&
+        state.oauth === undefined
+      ) {
+        continue
+      }
       const existing = desired.get(providerId)
       if (existing !== undefined) {
         if (!sameMcpValue(existing.config, config)) {

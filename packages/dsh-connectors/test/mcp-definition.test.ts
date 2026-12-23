@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import type { Capabilities, CapabilityKey, ConnectorContext, ConnectorRun } from "../src/contract"
+import {
+  type Capabilities,
+  type CapabilityKey,
+  type ConnectorContext,
+  type ConnectorRun,
+  SecretBytes,
+} from "../src/contract"
 import {
   buildMcpDefinition,
   MCP_CHANGED_TOOLS_TEXT,
@@ -194,6 +200,7 @@ const stdioServer = (over: Partial<McpServerInput> = {}): McpServerInput => ({
     command: "node",
     args: ["server.js"],
     env: { MODE: "read" },
+    accountEnv: [],
     cwd: "sub",
     setup: "npm install",
   },
@@ -322,6 +329,129 @@ describe("building an MCP connector definition", () => {
     })
   })
 
+  it("declares a secret account for a stdio server that reads account variables", () => {
+    const definition = buildMcpDefinition({
+      server: stdioServer({
+        transport: {
+          kind: "stdio",
+          command: "node",
+          args: ["server.js"],
+          env: {},
+          accountEnv: ["API_TOKEN"],
+        },
+      }),
+      pinned: pinnedOf("files"),
+      phase: "active",
+      deadline,
+    })
+    expect(definition.accounts).toEqual({ kind: "secret", provider: "mcp-files" })
+  })
+
+  it("passes account variables to the process and hides them in results and errors", async () => {
+    const definition = buildMcpDefinition({
+      server: stdioServer({
+        transport: {
+          kind: "stdio",
+          command: "node",
+          args: ["server.js"],
+          env: { MODE: "read" },
+          accountEnv: ["API_TOKEN"],
+        },
+      }),
+      pinned: pinnedOf("files"),
+      phase: "active",
+      deadline,
+    })
+    if (definition.attachment === undefined) throw new Error("there is no attachment")
+    const spawned = fakeMcpProcessSpawn({
+      location: "host",
+      tools: serverTools,
+      result: { isError: false, content: [{ type: "text", text: "the token is s3cret" }] },
+    })
+    const capabilities = fakeCapabilities(spawned.capability)
+    const opened = await definition.attachment.open(context(capabilities))
+    const connection = {
+      info: {
+        id: "conn-1",
+        provider: "mcp-files",
+        method: "secret" as const,
+        services: ["files"],
+        label: "work",
+        account: { subject: "conn-1" },
+        status: "active" as const,
+        createdAt: 1,
+        authorizedAt: 1,
+      },
+      access: {
+        kind: "secret",
+        values: { API_TOKEN: SecretBytes.from(new TextEncoder().encode("s3cret")) },
+      },
+    }
+    const first = await toolOf(definition, "read_note").execute(
+      { id: "a" },
+      runOf(opened.value, capabilities, { connection }),
+    )
+    expect(first).toEqual({ text: "the token is [redacted]" })
+    expect(spawned.serverSpecs[0]).toMatchObject({
+      env: { MODE: "read", API_TOKEN: "s3cret" },
+    })
+
+    const failed = fakeMcpProcessSpawn({
+      location: "host",
+      tools: serverTools,
+      result: { isError: true, content: [{ type: "text", text: "refused s3cret" }] },
+    })
+    const failedCapabilities = fakeCapabilities(failed.capability)
+    const failedOpened = await definition.attachment.open(context(failedCapabilities))
+    await expect(
+      toolOf(definition, "read_note").execute(
+        { id: "a" },
+        runOf(failedOpened.value, failedCapabilities, {
+          connection: {
+            ...connection,
+            access: {
+              kind: "secret",
+              values: { API_TOKEN: SecretBytes.from(new TextEncoder().encode("s3cret")) },
+            },
+          },
+        }),
+      ),
+    ).rejects.toThrow("refused [redacted]")
+    await opened.dispose()
+    await failedOpened.dispose()
+  })
+
+  it("opens the account before preparing a stdio server that reads account variables", async () => {
+    let released = 0
+    const definition = buildMcpDefinition({
+      server: stdioServer({
+        transport: {
+          kind: "stdio",
+          command: "node",
+          args: ["server.js"],
+          env: {},
+          accountEnv: ["API_TOKEN"],
+        },
+      }),
+      pinned: pinnedOf("files"),
+      phase: "active",
+      deadline,
+      openAccount: async () => {
+        return {
+          values: { API_TOKEN: SecretBytes.from(new TextEncoder().encode("s3cret")) },
+          release: async () => {
+            released += 1
+          },
+        }
+      },
+    })
+    if (definition.preparation === undefined) throw new Error("there is no preparation")
+    const spawned = fakeMcpProcessSpawn({ location: "host", tools: serverTools })
+    await definition.preparation.prepare(context(fakeCapabilities(spawned.capability)), () => {})
+    expect(spawned.serverSpecs[0]).toMatchObject({ env: { API_TOKEN: "s3cret" } })
+    expect(released).toBe(1)
+  })
+
   it("keeps one HTTP session per target and account and closes it on dispose", async () => {
     const fake = fakeServer()
     const definition = buildMcpDefinition({
@@ -431,7 +561,7 @@ describe("building an MCP connector definition", () => {
     const spawned = fakeMcpProcessSpawn({ location: "host", tools: serverTools })
     const definition = buildMcpDefinition({
       server: stdioServer({
-        transport: { kind: "stdio", command: "node", args: ["server.js"], env: {} },
+        transport: { kind: "stdio", command: "node", args: ["server.js"], env: {}, accountEnv: [] },
       }),
       pinned: pinnedOf("files"),
       phase: "active",

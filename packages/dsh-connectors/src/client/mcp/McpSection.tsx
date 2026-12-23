@@ -74,7 +74,9 @@ function McpSectionBody(props: BodyProps) {
   return (
     <div className="dshc-form" data-dshc-mcp-section={view.phase}>
       <ServerGroup view={view} entry={props.entry} />
-      {view.auth !== "none" && <SignInGroup {...props} view={view} />}
+      {(view.auth !== "none" || view.provider !== undefined) && (
+        <SignInGroup {...props} view={view} />
+      )}
       <ToolsPart {...props} view={view} />
     </div>
   )
@@ -100,6 +102,7 @@ function ServerGroup(props: { readonly view: McpEntryView; readonly entry: Entry
 
 function accountRuleOf(view: McpEntryView): ConnectorAccountRule | undefined {
   if (view.provider === undefined) return undefined
+  if (view.transport === "stdio") return { kind: "secret", provider: view.provider }
   if (view.auth === "oauth") {
     return view.oauth === undefined
       ? undefined
@@ -319,6 +322,7 @@ const LOAD_LABEL = {
 
 function missingText(t: (key: string) => string, plan: LoadPlan): string | undefined {
   if (plan.place === "server" || plan.request !== undefined) return undefined
+  if (plan.place === "target" && plan.missing === "account") return t("mcp.tools.needAccount")
   return plan.place === "account" ? t("mcp.tools.needAccount") : t("mcp.tools.needTarget")
 }
 
@@ -335,6 +339,7 @@ function LoadRow(
   const overview = useObservable(face.client.overview)
   const accounts = useObservable(face.client.accounts)
   const [picked, setPicked] = useState<string | undefined>()
+  const [pickedAccount, setPickedAccount] = useState<string | undefined>()
   const attempt = useAttempt()
   const plan = loadPlanOf(
     view,
@@ -345,6 +350,7 @@ function LoadRow(
       selected: entry.values.accounts,
     },
     picked,
+    pickedAccount,
   )
   const request: McpLoadRequest | undefined = plan.request
   const run = async () => {
@@ -377,6 +383,19 @@ function LoadRow(
                 marks={{ "data-dshc-mcp-pick": plan.place }}
               />
             )}
+            {plan.place === "target" &&
+              plan.accountChoices !== undefined &&
+              plan.accountChoices.length > 1 &&
+              plan.chosenAccount !== undefined && (
+                <Select
+                  label={t("mcp.tools.account")}
+                  value={plan.chosenAccount}
+                  choices={plan.accountChoices}
+                  disabled={attempt.busy}
+                  onChange={setPickedAccount}
+                  marks={{ "data-dshc-mcp-pick": "account" }}
+                />
+              )}
             <Button
               variant={mode === "reload" ? "secondary" : "primary"}
               disabled={attempt.busy || request === undefined}

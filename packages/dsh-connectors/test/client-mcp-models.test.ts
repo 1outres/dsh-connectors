@@ -62,11 +62,38 @@ describe("the MCP form draft", () => {
         command: "npx",
         args: ["-y", "@acme/server"],
         env: { TOKEN: "abc=def", MODE: "fast" },
+        accountEnv: [],
         cwd: "tools",
         setup: "npm install",
       },
       auth: { kind: "none" },
     })
+  })
+
+  it("reads account variable names one per line and refuses names in the environment", () => {
+    const input = mcpInputOf(
+      draft({
+        transport: "stdio",
+        command: "npx",
+        accountEnv: " API_TOKEN \n\nTEAM",
+      }),
+    )
+    expect(input.transport).toMatchObject({ kind: "stdio", accountEnv: ["API_TOKEN", "TEAM"] })
+    expect(
+      mcpDraftIssue(
+        draft({ transport: "stdio", command: "x", accountEnv: "API_TOKEN\nAPI_TOKEN" }),
+        [],
+      ),
+    ).toEqual({ field: "accountEnv", kind: "account-env" })
+    expect(
+      mcpDraftIssue(
+        draft({ transport: "stdio", command: "x", env: "TOKEN=1", accountEnv: "TOKEN" }),
+        [],
+      ),
+    ).toEqual({ field: "accountEnv", kind: "account-env" })
+    expect(
+      mcpDraftIssue(draft({ transport: "stdio", command: "x", accountEnv: "1BAD" }), []),
+    ).toEqual({ field: "accountEnv", kind: "account-env" })
   })
 
   it("splits OAuth scopes on spaces and lines", () => {
@@ -213,6 +240,44 @@ describe("where the MCP section loads tools from", () => {
       undefined,
     )
     expect(onTarget.request).toEqual({ target: { kind: "workspace", id: "w2" } })
+  })
+
+  it("also chooses an account of a local program that reads account variables", () => {
+    const stdioView = view({
+      transport: "stdio",
+      load: "target",
+      provider: "mcp-files",
+    })
+    const plan = loadPlanOf(
+      stdioView,
+      {
+        subject: { kind: "target", target: { kind: "workspace", id: "w1" } },
+        targets,
+        connections: [
+          connection("c1", { provider: "mcp-files" }),
+          connection("c2", { provider: "mcp-files" }),
+        ],
+        selected: ["c2"],
+      },
+      undefined,
+    )
+    expect(plan).toMatchObject({
+      place: "target",
+      chosenAccount: "c2",
+      request: { target: { kind: "workspace", id: "w1" }, connectionId: "c2" },
+    })
+    expect(
+      loadPlanOf(
+        stdioView,
+        {
+          subject: { kind: "target", target: { kind: "workspace", id: "w1" } },
+          targets,
+          connections: [],
+          selected: [],
+        },
+        undefined,
+      ),
+    ).toMatchObject({ place: "target", request: undefined, missing: "account" })
   })
 })
 

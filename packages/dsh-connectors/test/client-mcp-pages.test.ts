@@ -143,6 +143,30 @@ describe("the MCP section of an entry", () => {
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-dshc-mcp-load="load"/)
   })
 
+  it("asks for an account of a local program that reads account variables", () => {
+    const accounts: ConnectionsSnapshot = {
+      providers: [
+        {
+          id: "mcp-files",
+          name: "Files",
+          method: { kind: "secret", fields: [] },
+          services: [],
+          development: false,
+        },
+      ],
+      connections: [],
+      attempts: [],
+      removals: [],
+    }
+    const html = section(
+      mcpView({ transport: "stdio", provider: "mcp-files", load: "target" }),
+      accounts,
+    )
+    expect(html).toContain('data-dshc-accounts="mcp-files"')
+    expect(html).toContain("Sign in above and choose an account first.")
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-dshc-mcp-load="load"/)
+  })
+
   it("says when the OAuth sign-in server is not found and offers to look for it", () => {
     const html = section(mcpView({ auth: "oauth", provider: "mcp-notes", load: "account" }))
     expect(html).toContain("The sign-in server of this MCP server is not found yet.")

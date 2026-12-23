@@ -28,6 +28,7 @@ const stdioInput = {
     command: "node",
     args: ["server.js"],
     env: { MODE: "read" },
+    accountEnv: ["API_TOKEN"],
     cwd: "sub",
     setup: "npm install",
   },
@@ -102,6 +103,27 @@ describe("an MCP server input", () => {
       {
         ...stdioInput,
         transport: { ...stdioInput.transport, args: ["a\u0000b"] },
+      },
+      {
+        ...stdioInput,
+        transport: { ...stdioInput.transport, accountEnv: ["1BAD"] },
+      },
+      {
+        ...stdioInput,
+        transport: { ...stdioInput.transport, accountEnv: ["API_TOKEN", "API_TOKEN"] },
+      },
+      {
+        ...stdioInput,
+        transport: { ...stdioInput.transport, accountEnv: ["MODE"] },
+      },
+      {
+        ...stdioInput,
+        transport: {
+          kind: "stdio",
+          command: "node",
+          args: [],
+          env: {},
+        },
       },
       {
         ...stdioInput,

@@ -1,5 +1,6 @@
 import {
   type AnyConnectorDefinition,
+  type ConnectorContext,
   type ConnectorJson,
   type ConnectorPreview,
   connectorTools,
@@ -7,13 +8,14 @@ import {
 } from "../contract"
 import type { McpOAuthDiscovery } from "../shared/mcp-oauth"
 import { oauthScopesOf } from "../shared/mcp-oauth"
-import { type McpServerInput, mcpProviderIdOf } from "../shared/mcp-server"
+import { type McpServerInput, mcpNeedsAccount, mcpProviderIdOf } from "../shared/mcp-server"
 import { isMcpToolUsable, type McpPinnedTool } from "../shared/mcp-tools"
 import { MCP_CHANGED_TOOLS_TEXT, MCP_RESTARTED_TEXT } from "./constants"
 import type { McpFetch } from "./fetch"
 import { mcpResult } from "./results"
 import { toolSchema } from "./schema"
 import {
+  type McpAccountValues,
   type McpAttachmentValue,
   mcpHttpAttachment,
   mcpStdioAttachment,
@@ -29,6 +31,7 @@ export interface McpDefinitionOptions {
   readonly deadline: (ms: number) => AbortSignal
   readonly markChanged?: (entryId: string) => Promise<void>
   readonly warn?: (message: string) => void
+  readonly openAccount?: (context: ConnectorContext) => Promise<McpAccountValues>
 }
 
 export interface McpConnectorOptions extends McpServerInput {
@@ -37,6 +40,7 @@ export interface McpConnectorOptions extends McpServerInput {
   readonly fetch?: McpFetch
   readonly deadline: (ms: number) => AbortSignal
   readonly warn?: (message: string) => void
+  readonly openAccount?: (context: ConnectorContext) => Promise<McpAccountValues>
 }
 
 function previewText(value: ConnectorJson): string {
@@ -124,6 +128,7 @@ export function buildMcpDefinition(options: McpDefinitionOptions): AnyConnectorD
           deadline: options.deadline,
           warn,
           ...(markChanged === undefined ? {} : { markChanged }),
+          ...(options.openAccount === undefined ? {} : { openAccount: options.openAccount }),
         })
       : undefined
   return defineConnector<unknown, McpAttachmentValue>({
@@ -136,7 +141,9 @@ export function buildMcpDefinition(options: McpDefinitionOptions): AnyConnectorD
       ? { accounts: { kind: "credential" as const, provider } }
       : server.auth.kind === "oauth"
         ? { accounts: { kind: "oauth" as const, provider, scopes: [...scopes] } }
-        : {}),
+        : server.transport.kind === "stdio" && server.transport.accountEnv.length > 0
+          ? { accounts: { kind: "secret" as const, provider } }
+          : {}),
     ...(server.transport.kind === "stdio"
       ? { requires: { capabilities: ["process" as const] } }
       : {}),
@@ -150,7 +157,7 @@ export function buildMcpDefinition(options: McpDefinitionOptions): AnyConnectorD
         preview: (args) => previewOf(tool, args),
         execute: async (args, run) => {
           if (options.phase === "changed") throw new Error(MCP_CHANGED_TOOLS_TEXT)
-          if (server.auth.kind !== "none" && run.connection === undefined) {
+          if (mcpNeedsAccount(server) && run.connection === undefined) {
             throw new Error("choose an account before you call this MCP server")
           }
           const outcome = await run.attachment.call({
@@ -179,7 +186,7 @@ export function buildMcpDefinition(options: McpDefinitionOptions): AnyConnectorD
 }
 
 export function mcpConnector(options: McpConnectorOptions): AnyConnectorDefinition {
-  const { tools, oauth, fetch, deadline, warn, ...server } = options
+  const { tools, oauth, fetch, deadline, warn, openAccount, ...server } = options
   return buildMcpDefinition({
     server,
     pinned: tools,
@@ -188,5 +195,6 @@ export function mcpConnector(options: McpConnectorOptions): AnyConnectorDefiniti
     ...(oauth === undefined ? {} : { oauth }),
     ...(fetch === undefined ? {} : { fetch }),
     ...(warn === undefined ? {} : { warn }),
+    ...(openAccount === undefined ? {} : { openAccount }),
   })
 }

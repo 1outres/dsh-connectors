@@ -1,6 +1,7 @@
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
+import { AccountsPage } from "../src/client/accounts/AccountsPage"
 import { SignInPanel } from "../src/client/accounts/SignInPanel"
 import { FaceContext } from "../src/client/face"
 import { en, ja } from "../src/client/i18n"
@@ -16,6 +17,23 @@ const managed = (readiness: ConnectionProviderReadiness): ConnectionProviderView
   name: "Proton Mail",
   services: [],
   method: { kind: "managed", readiness },
+  development: false,
+})
+
+const registered = (configured: boolean): ConnectionProviderView => ({
+  id: "mcp-files",
+  name: "Files",
+  services: [{ connectorId: "files", name: "Files", scopes: ["files.read"] }],
+  method: {
+    kind: "oauth",
+    client: {
+      kind: "registered",
+      ...(configured ? { clientId: "id" } : {}),
+      secretSet: configured,
+      configured,
+    },
+    callbackPath: "/connector-hub/oauth/callback",
+  },
   development: false,
 })
 
@@ -55,5 +73,29 @@ describe("managed provider failures in the accounts panel", () => {
     const japanese = render(provider, translateWith(ja))
     expect(japanese).toContain(ja["readiness.failure.missing-pass"])
     expect(japanese).not.toContain("pass is not installed on the Host")
+  })
+})
+
+describe("a client that the provider registers itself", () => {
+  it("signs in and registers the client again instead of asking for a client by hand", () => {
+    const html = render(registered(false))
+    expect(html).toContain('data-dshc-oauth="mcp-files"')
+    expect(html).not.toContain('data-dshc-oauth-client=""')
+  })
+
+  it("offers to forget the registered client on the accounts page", () => {
+    const { face } = fakeFace({
+      accounts: {
+        providers: [registered(true)],
+        connections: [],
+        attempts: [],
+        removals: [],
+      },
+    })
+    const html = renderToStaticMarkup(
+      createElement(FaceContext.Provider, { value: face }, createElement(AccountsPage)),
+    )
+    expect(html).toContain("Forget the registered client")
+    expect(html).toContain('data-dshc-account-forget-client=""')
   })
 })

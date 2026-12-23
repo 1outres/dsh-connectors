@@ -17,6 +17,9 @@ export const mcpEn = {
   "mcp.field.argsMeta": "One per line",
   "mcp.field.env": "Environment",
   "mcp.field.envMeta": "One per line, as NAME=value",
+  "mcp.field.accountEnv": "Account variables",
+  "mcp.field.accountEnvMeta":
+    "Names of variables whose values come from the account, one per line.",
   "mcp.field.cwd": "Folder",
   "mcp.field.cwdMeta": "Relative to the workspace folder. Empty means the workspace folder.",
   "mcp.field.setup": "Setup",
@@ -52,6 +55,8 @@ export const mcpEn = {
   "mcp.issue.command-format": "The command has a character that cannot be used.",
   "mcp.issue.args": "An argument has a character that cannot be used.",
   "mcp.issue.env": "Write each variable on its own line as NAME=value.",
+  "mcp.issue.account-env":
+    "Write each variable name on its own line. Names must not repeat or be in Environment.",
   "mcp.issue.cwd": "The folder has a character that cannot be used.",
   "mcp.issue.header-name": "Write a header name, such as X-Api-Key.",
   "mcp.issue.scopes": "Write the scopes separated by spaces.",
@@ -121,6 +126,8 @@ export const mcpJa: { readonly [Key in keyof typeof mcpEn]: string } = {
   "mcp.field.argsMeta": "1 行に 1 つ",
   "mcp.field.env": "環境変数",
   "mcp.field.envMeta": "1 行に 1 つ、NAME=値 の形で書きます",
+  "mcp.field.accountEnv": "アカウントの環境変数",
+  "mcp.field.accountEnvMeta": "値がアカウントから来る環境変数の名前です。1 行に 1 つ書きます。",
   "mcp.field.cwd": "フォルダー",
   "mcp.field.cwdMeta": "Workspace のフォルダーからの相対パス。空なら Workspace のフォルダーです。",
   "mcp.field.setup": "準備",
@@ -155,6 +162,8 @@ export const mcpJa: { readonly [Key in keyof typeof mcpEn]: string } = {
   "mcp.issue.command-format": "コマンドに使えない文字があります。",
   "mcp.issue.args": "引数に使えない文字があります。",
   "mcp.issue.env": "環境変数は 1 行に 1 つ、NAME=値 の形で書いてください。",
+  "mcp.issue.account-env":
+    "環境変数名は 1 行に 1 つ書いてください。同じ名前や「環境変数」にある名前は使えません。",
   "mcp.issue.cwd": "フォルダーに使えない文字があります。",
   "mcp.issue.header-name": "X-Api-Key のようなヘッダーの名前を入れてください。",
   "mcp.issue.scopes": "スコープは空白で区切って書いてください。",

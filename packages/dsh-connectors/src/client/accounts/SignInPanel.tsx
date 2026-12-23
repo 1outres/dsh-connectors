@@ -35,7 +35,11 @@ export function SignInPanel(props: SignInPanelProps) {
   const { method } = props.provider
   switch (method.kind) {
     case "oauth":
-      return method.client.configured ? <OAuthSignIn {...props} /> : <OAuthClientForm {...props} />
+      return method.client.kind === "registered" || method.client.configured ? (
+        <OAuthSignIn {...props} />
+      ) : (
+        <OAuthClientForm {...props} />
+      )
     case "credential":
     case "secret":
       return <KeyForm {...props} />

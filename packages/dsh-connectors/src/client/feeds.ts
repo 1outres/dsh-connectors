@@ -49,6 +49,7 @@ export interface AuthorizeRequest {
 
 export interface AccountActions {
   configureClient(provider: string, change: OAuthClientChange): Promise<ConnectionProviderView>
+  forgetClient(provider: string): Promise<ConnectionProviderView>
   authorize(request: AuthorizeRequest): Promise<ConnectionAuthorization>
   begin(request: ConnectionBeginRequest): Promise<ConnectionAttemptView>
   submit(
@@ -203,6 +204,7 @@ export function createHubClient(deps: HubClientDeps): HubClient {
     accountActions: {
       configureClient: (provider, change) =>
         call((remote) => accounts(remote).configureClient(provider, change)),
+      forgetClient: (provider) => call((remote) => accounts(remote).forgetClient(provider)),
       authorize: (request) =>
         call((remote) =>
           accounts(remote).authorize({

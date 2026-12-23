@@ -7,8 +7,11 @@ import type {
   OAuthClientRegistration,
   OAuthClientRule,
   OAuthConnectionProvider,
+  SecretConnectionProvider,
+  SecretOpened,
 } from "../../contract"
-import { type McpHttpAccess, mcpCredentialAccess } from "../../mcp/auth"
+import { MAX_SECRET_FIELD_LENGTH } from "../../contract"
+import { type McpHttpAccess, type McpSecretAccess, mcpCredentialAccess } from "../../mcp/auth"
 import {
   MCP_CALL_TIMEOUT_MS,
   MCP_CLIENT_INFO,
@@ -102,6 +105,28 @@ function headerProvider(
   }
 }
 
+function secretProvider(
+  server: McpServerInput,
+  transport: Extract<McpServerInput["transport"], { readonly kind: "stdio" }>,
+): SecretConnectionProvider<McpSecretAccess> {
+  return {
+    kind: "secret",
+    id: mcpProviderIdOf(server.id),
+    name: server.name,
+    identity: "named",
+    services: [server.id],
+    fields: transport.accountEnv.map((name) => ({
+      key: name,
+      kind: "secret" as const,
+      label: { en: name },
+      maxLength: MAX_SECRET_FIELD_LENGTH,
+    })),
+    open(opened: SecretOpened): McpSecretAccess {
+      return { kind: "secret", values: opened.values }
+    },
+  }
+}
+
 function clientRuleOf(
   server: McpServerInput,
   discovery: McpOAuthDiscovery,
@@ -155,7 +180,13 @@ export function createMcpProvider(
   discovery: McpOAuthDiscovery | undefined,
   deps: McpProviderDeps,
 ): ConnectionProvider | undefined {
-  if (server.transport.kind !== "http") return undefined
+  if (server.transport.kind === "stdio") {
+    if (server.auth.kind !== "none") {
+      throw new Error("a stdio MCP server has no auth; put its secrets in the environment")
+    }
+    if (server.transport.accountEnv.length === 0) return undefined
+    return secretProvider(server, server.transport)
+  }
   switch (server.auth.kind) {
     case "none":
       return undefined

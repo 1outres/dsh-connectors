@@ -4,6 +4,7 @@ import {
   type McpServerInput,
   type McpServerPhase,
   type McpSourceState,
+  mcpNeedsAccount,
   mcpProviderIdOf,
 } from "./mcp-server"
 import { isMcpToolUsable, type McpPinnedTool, type McpToolDifference } from "./mcp-tools"
@@ -92,7 +93,7 @@ export function mcpEntryViewOf(
     name: input.name,
     transport: input.transport.kind,
     auth: input.auth.kind,
-    ...(input.auth.kind === "none" ? {} : { provider: mcpProviderIdOf(input.id) }),
+    ...(mcpNeedsAccount(input) ? { provider: mcpProviderIdOf(input.id) } : {}),
     load: mcpLoadPlaceOf(input),
     phase: state.phase,
     ...(state.tools === undefined ? {} : { tools: state.tools.map(toolViewOf) }),

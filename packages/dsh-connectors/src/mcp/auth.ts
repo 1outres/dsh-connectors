@@ -1,10 +1,17 @@
-import type { CredentialHttp, OAuthAccess } from "../contract"
+import { type CredentialHttp, type OAuthAccess, SecretBytes } from "../contract"
 import { MCP_MAX_RESPONSE_BYTES, MCP_NEEDS_SIGN_IN_TEXT } from "./constants"
 import type { McpHttpSender } from "./http"
 
 export interface McpHttpAccess {
   readonly kind: "http"
   readonly sender: McpHttpSender
+}
+
+export type McpSecretValues = Readonly<Record<string, SecretBytes>>
+
+export interface McpSecretAccess {
+  readonly kind: "secret"
+  readonly values: McpSecretValues
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -21,6 +28,25 @@ export function mcpHttpAccessOf(value: unknown): McpHttpAccess {
   }
   const sender = value.sender as { readonly send: McpHttpSender["send"] }
   return { kind: "http", sender: { send: (request) => sender.send(request) } }
+}
+
+export function mcpSecretAccessOf(value: unknown): McpSecretAccess {
+  if (
+    !isRecord(value) ||
+    value.kind !== "secret" ||
+    !isRecord(value.values) ||
+    Object.values(value.values).some((entry) => !(entry instanceof SecretBytes))
+  ) {
+    throw new Error("this account has no secret values")
+  }
+  const values: Record<string, SecretBytes> = {}
+  for (const [key, entry] of Object.entries(value.values)) {
+    if (!(entry instanceof SecretBytes)) {
+      throw new Error("this account has no secret values")
+    }
+    values[key] = entry
+  }
+  return { kind: "secret", values }
 }
 
 export function mcpOAuthAccessOf(value: unknown): OAuthAccess {

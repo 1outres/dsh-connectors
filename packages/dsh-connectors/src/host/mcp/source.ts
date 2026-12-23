@@ -1,5 +1,6 @@
 import {
   type AnyConnectorSource,
+  type ConnectorContext,
   type ConnectorJson,
   type ConnectorText,
   defineSource,
@@ -9,6 +10,7 @@ import {
 } from "../../contract"
 import { buildMcpDefinition } from "../../mcp/definition"
 import type { McpFetch } from "../../mcp/fetch"
+import type { McpAccountValues } from "../../mcp/session-pool"
 import type { McpOAuthDiscovery } from "../../shared/mcp-oauth"
 import {
   initialMcpState,
@@ -29,6 +31,7 @@ export interface McpSourceDeps {
   readonly readState: (entryId: string) => ConnectorJson | undefined
   readonly writeState: (entryId: string, state: ConnectorJson) => Promise<void>
   readonly warn?: (message: string) => void
+  readonly openAccount?: (context: ConnectorContext) => Promise<McpAccountValues>
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -123,6 +126,7 @@ export function createMcpSource(deps: McpSourceDeps): AnyConnectorSource {
           deadline: deps.deadline,
           ...(oauth === undefined ? {} : { oauth }),
           ...(deps.warn === undefined ? {} : { warn: deps.warn }),
+          ...(deps.openAccount === undefined ? {} : { openAccount: deps.openAccount }),
           markChanged: (entryId) => markChanged(deps, entryId),
         })
         return { kind: "definition", definition }

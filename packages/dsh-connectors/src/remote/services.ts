@@ -169,6 +169,11 @@ export class HubAccountsRemoteService extends TypertRemoteService implements Hub
   }
 
   @Remote
+  forgetClient(provider: string): Promise<ConnectionProviderView> {
+    return this[ACCOUNTS].forgetClient(callerOf(this.ctx), provider)
+  }
+
+  @Remote
   authorize(request: ConnectionAuthorizeRequest): Promise<ConnectionAuthorization> {
     return this[ACCOUNTS].authorize(callerOf(this.ctx), request)
   }

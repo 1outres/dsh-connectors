@@ -23,13 +23,20 @@ function fakeRemote() {
       }),
     ),
   }
-  const remote = { connectorHubMcp: mcp, connectorHubInquiries: inquiries } as unknown as HubRemote
+  const accounts = {
+    forgetClient: vi.fn(() => ok({ id: "mcp-files" })),
+  }
+  const remote = {
+    connectorHubMcp: mcp,
+    connectorHubInquiries: inquiries,
+    connectorHubAccounts: accounts,
+  } as unknown as HubRemote
   const client = createHubClient({
     remote: Promise.resolve(remote),
     generation: constant(undefined),
     origin: () => "https://dsh.example",
   })
-  return { client, mcp, inquiries }
+  return { client, mcp, inquiries, accounts }
 }
 
 describe("the hub client", () => {
@@ -89,6 +96,14 @@ describe("the hub client", () => {
     expect(s.mcp.loadTools).toHaveBeenCalledWith("e1", { connectionId: "c1" })
     expect(s.mcp.pinTools).toHaveBeenCalledWith("e1", { read: "allow" })
     expect(s.mcp.discover).toHaveBeenCalledWith("e1")
+  })
+
+  it("forgets a registered OAuth client through the accounts Remote", async () => {
+    const s = fakeRemote()
+    await expect(s.client.accountActions.forgetClient("mcp-files")).resolves.toEqual({
+      id: "mcp-files",
+    })
+    expect(s.accounts.forgetClient).toHaveBeenCalledWith("mcp-files")
   })
 
   it("turns a refused answer into an error with the Host's message", async () => {

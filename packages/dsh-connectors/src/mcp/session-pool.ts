@@ -9,7 +9,13 @@ import type {
 } from "../contract"
 import type { McpHttpTransport, McpServerInput, McpStdioTransport } from "../shared/mcp-server"
 import { type McpPinnedTool, mcpToolSignature } from "../shared/mcp-tools"
-import { mcpHttpAccessOf, mcpOAuthAccessOf, mcpOAuthSender } from "./auth"
+import {
+  type McpSecretValues,
+  mcpHttpAccessOf,
+  mcpOAuthAccessOf,
+  mcpOAuthSender,
+  mcpSecretAccessOf,
+} from "./auth"
 import {
   MCP_CALL_TIMEOUT_MS,
   MCP_CHANGED_TOOLS_TEXT,
@@ -25,6 +31,14 @@ import {
 import { createMcpFetchSender, type McpFetch } from "./fetch"
 import { createHttpTransport, type McpHttpSender, McpSessionExpiredError } from "./http"
 import type { McpCallResult, McpTool } from "./protocol"
+import {
+  redactFailure,
+  redactionsOf,
+  redactMcpResult,
+  redactorOf,
+  type SecretRedactor,
+  wipeRedactions,
+} from "./redaction"
 import { type McpSession, openMcpSession } from "./session"
 import { createStdioTransport } from "./stdio"
 import { mcpToolsMatch } from "./tools"
@@ -68,6 +82,12 @@ export interface McpStdioPreparationOptions extends McpPoolDeps {
   readonly serverId: string
   readonly transport: McpStdioTransport
   readonly expected: readonly McpPinnedTool[]
+  readonly openAccount?: (context: ConnectorContext) => Promise<McpAccountValues>
+}
+
+export interface McpAccountValues {
+  readonly values: McpSecretValues
+  release(): Promise<void>
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -299,12 +319,43 @@ function createHttpPool(
   }
 }
 
-function processSpecOf(transport: McpStdioTransport): ProcessSpec {
+function processSpecOf(
+  transport: McpStdioTransport,
+  env: Readonly<Record<string, string>> = transport.env,
+): ProcessSpec {
   return {
     argv: [transport.command, ...transport.args],
     ...(transport.cwd === undefined ? {} : { cwd: transport.cwd }),
-    env: transport.env,
+    env: { ...env },
   }
+}
+
+const decoder = new TextDecoder()
+
+async function withAccountEnv<T>(
+  transport: McpStdioTransport,
+  values: McpSecretValues,
+  work: (spec: ProcessSpec) => Promise<T>,
+): Promise<T> {
+  const env: Record<string, string> = { ...transport.env }
+  const names = transport.accountEnv
+  const step = async (index: number): Promise<T> => {
+    const name = names[index]
+    if (name === undefined) {
+      try {
+        return await work(processSpecOf(transport, env))
+      } finally {
+        for (const key of names) delete env[key]
+      }
+    }
+    const value = values[name]
+    if (value === undefined) throw new Error(`the account has no value for "${name}"`)
+    return value.use(async (bytes) => {
+      env[name] = decoder.decode(bytes)
+      return step(index + 1)
+    })
+  }
+  return step(0)
 }
 
 interface StdioEntry {
@@ -312,6 +363,8 @@ interface StdioEntry {
   readonly handle: ProcessHandle
   readonly transport: ReturnType<typeof createStdioTransport>
   readonly session: McpSession
+  readonly redact: SecretRedactor
+  readonly wipe: () => void
   expected?: readonly McpPinnedTool[]
   signature?: string
   alive: boolean
@@ -352,6 +405,7 @@ function createStdioPool(
   const stopEntry = async (entry: StdioEntry): Promise<void> => {
     entry.alive = false
     entry.handle.terminate()
+    entry.wipe()
     try {
       await entry.transport.close()
     } catch (error) {
@@ -364,7 +418,9 @@ function createStdioPool(
     expected: readonly McpPinnedTool[],
     signal: AbortSignal,
   ): Promise<void> => {
-    const tools = await entry.session.listTools(signal)
+    const tools = await entry.session.listTools(signal).catch(async (error: unknown) => {
+      throw await redactFailure(error, entry.redact)
+    })
     if (!mcpToolsMatch(options.serverId, expected, tools)) {
       await reportChanged()
       throw new Error(MCP_CHANGED_TOOLS_TEXT)
@@ -375,19 +431,32 @@ function createStdioPool(
 
   const refresh = async (entry: StdioEntry): Promise<void> => {
     if (entry.expected === undefined) return
-    const tools = await entry.session.listTools(lifetime)
+    const tools = await entry.session.listTools(lifetime).catch(async (error: unknown) => {
+      throw await redactFailure(error, entry.redact)
+    })
     if (mcpToolsMatch(options.serverId, entry.expected, tools)) return
     await reportChanged()
     await stopEntry(entry)
     entries.delete(entry.key)
   }
 
-  const start = async (key: string): Promise<StdioEntry> => {
+  const start = async (key: string, access: unknown): Promise<StdioEntry> => {
     if (closed) throw new Error("the MCP server is no longer registered")
-    const spec = processSpecOf(options.transport)
-    const review = process.review(spec)
-    if (review.kind === "consent") throw new Error(review.reason.en)
-    const handle = await process.spawn(spec, lifetime)
+    const values = options.transport.accountEnv.length === 0 ? {} : mcpSecretAccessOf(access).values
+    const redactions = redactionsOf(options.transport.accountEnv, values)
+    const redact = redactorOf(redactions)
+    const wipe = () => wipeRedactions(redactions)
+    let handle: ProcessHandle
+    try {
+      handle = await withAccountEnv(options.transport, values, async (spec) => {
+        const review = process.review(spec)
+        if (review.kind === "consent") throw new Error(review.reason.en)
+        return process.spawn(spec, lifetime)
+      })
+    } catch (error) {
+      wipe()
+      throw await redactFailure(error, redact)
+    }
     const transport = createStdioTransport(handle, { maxLineBytes: MCP_MAX_LINE_BYTES })
     let session: McpSession
     try {
@@ -400,9 +469,11 @@ function createStdioPool(
       })
     } catch (error) {
       handle.terminate()
-      const stderr = tail(handle.stderr(), MCP_STDERR_TAIL_BYTES)
+      const stderr = await redact(tail(handle.stderr(), MCP_STDERR_TAIL_BYTES))
+      const reason = await redact(messageOf(error))
+      wipe()
       throw new Error(
-        `the MCP server did not start: ${messageOf(error)}${stderr === "" ? "" : ` (${stderr})`}`,
+        `the MCP server did not start: ${reason}${stderr === "" ? "" : ` (${stderr})`}`,
       )
     }
     const entry: StdioEntry = {
@@ -410,6 +481,8 @@ function createStdioPool(
       handle,
       transport,
       session,
+      redact,
+      wipe,
       alive: true,
       expected: undefined,
       signature: undefined,
@@ -453,7 +526,7 @@ function createStdioPool(
     if (entry === undefined) {
       let pending = opening.get(key)
       if (pending === undefined) {
-        pending = start(key)
+        pending = start(key, request.access)
         opening.set(key, pending)
       }
       try {
@@ -469,11 +542,15 @@ function createStdioPool(
     if (entry.signature !== mcpToolSignature(request.expected)) {
       await verify(entry, request.expected, request.signal)
     }
-    const result = await entry.session.callTool(request.mcpName, request.args, {
-      timeoutMs: MCP_CALL_TIMEOUT_MS,
-      signal: request.signal,
-    })
-    return { result, restarted }
+    try {
+      const result = await entry.session.callTool(request.mcpName, request.args, {
+        timeoutMs: MCP_CALL_TIMEOUT_MS,
+        signal: request.signal,
+      })
+      return { result: await redactMcpResult(result, entry.redact), restarted }
+    } catch (error) {
+      throw await redactFailure(error, entry.redact)
+    }
   }
 
   return {
@@ -523,6 +600,7 @@ async function runSetup(
 export interface McpStdioToolListOptions {
   readonly process: ProcessSpawn
   readonly transport: McpStdioTransport
+  readonly values: McpSecretValues
   readonly deadline: (ms: number) => AbortSignal
   readonly signal: AbortSignal
   readonly progress?: (step: string) => void
@@ -532,41 +610,53 @@ export interface McpStdioToolListOptions {
 export async function mcpStdioToolList(
   options: McpStdioToolListOptions,
 ): Promise<readonly McpTool[]> {
-  if (options.transport.setup !== undefined && options.process.location === "isolated") {
-    options.progress?.("running the setup")
-    await runSetup(options.process, options.transport, options.signal, options.deadline)
-  }
-  options.progress?.("starting the MCP server")
-  const spec = processSpecOf(options.transport)
-  const review = options.process.review(spec)
-  if (review.kind === "consent") throw new Error(review.reason.en)
-  const handle = await options.process.spawn(spec, options.signal)
-  const transport = createStdioTransport(handle, { maxLineBytes: MCP_MAX_LINE_BYTES })
-  let session: McpSession
+  const redactions = redactionsOf(options.transport.accountEnv, options.values)
+  const redact = redactorOf(redactions)
   try {
-    session = await openMcpSession({
-      transport,
-      deadline: options.deadline,
-      clientInfo: MCP_CLIENT_INFO,
-      timeouts: { start: MCP_START_TIMEOUT_MS, list: MCP_LIST_TIMEOUT_MS },
-      signal: options.signal,
-    })
-  } catch (error) {
-    handle.terminate()
-    const stderr = tail(handle.stderr(), MCP_STDERR_TAIL_BYTES)
-    throw new Error(
-      `the MCP server did not start: ${messageOf(error)}${stderr === "" ? "" : ` (${stderr})`}`,
-    )
-  }
-  try {
-    return await session.listTools(options.signal)
-  } finally {
-    try {
-      await session.close()
-    } catch (error) {
-      options.warn?.(`connector-hub: could not close an MCP server: ${messageOf(error)}`)
+    if (options.transport.setup !== undefined && options.process.location === "isolated") {
+      options.progress?.("running the setup")
+      await runSetup(options.process, options.transport, options.signal, options.deadline)
     }
-    handle.terminate()
+    options.progress?.("starting the MCP server")
+    const handle = await withAccountEnv(options.transport, options.values, async (spec) => {
+      const review = options.process.review(spec)
+      if (review.kind === "consent") throw new Error(review.reason.en)
+      return options.process.spawn(spec, options.signal)
+    })
+    const transport = createStdioTransport(handle, { maxLineBytes: MCP_MAX_LINE_BYTES })
+    let session: McpSession
+    try {
+      session = await openMcpSession({
+        transport,
+        deadline: options.deadline,
+        clientInfo: MCP_CLIENT_INFO,
+        timeouts: { start: MCP_START_TIMEOUT_MS, list: MCP_LIST_TIMEOUT_MS },
+        signal: options.signal,
+      })
+    } catch (error) {
+      handle.terminate()
+      const stderr = await redact(tail(handle.stderr(), MCP_STDERR_TAIL_BYTES))
+      const reason = await redact(messageOf(error))
+      throw new Error(
+        `the MCP server did not start: ${reason}${stderr === "" ? "" : ` (${stderr})`}`,
+      )
+    }
+    try {
+      return await session.listTools(options.signal).catch(async (error: unknown) => {
+        throw await redactFailure(error, redact)
+      })
+    } finally {
+      try {
+        await session.close()
+      } catch (error) {
+        options.warn?.(`connector-hub: could not close an MCP server: ${messageOf(error)}`)
+      }
+      handle.terminate()
+    }
+  } catch (error) {
+    throw await redactFailure(error, redact)
+  } finally {
+    wipeRedactions(redactions)
   }
 }
 
@@ -582,24 +672,43 @@ export function mcpStdioPreparation(options: McpStdioPreparationOptions): Connec
         }),
     async prepare(context: ConnectorContext, progress) {
       const process = context.capability("process")
-      const tools = await mcpStdioToolList({
-        process,
-        transport: options.transport,
-        deadline: options.deadline,
-        signal: context.signal,
-        progress,
-        warn: options.warn,
-      })
-      if (!mcpToolsMatch(options.serverId, options.expected, tools)) {
-        try {
-          await options.markChanged?.(context.entry.id)
-        } catch (error) {
-          options.warn(
-            `connector-hub: could not record that an MCP server changed: ${messageOf(error)}`,
-          )
+      const account: McpAccountValues =
+        options.transport.accountEnv.length === 0
+          ? { values: {}, release: async () => {} }
+          : await openAccountValues(options, context)
+      try {
+        const tools = await mcpStdioToolList({
+          process,
+          transport: options.transport,
+          values: account.values,
+          deadline: options.deadline,
+          signal: context.signal,
+          progress,
+          warn: options.warn,
+        })
+        if (!mcpToolsMatch(options.serverId, options.expected, tools)) {
+          try {
+            await options.markChanged?.(context.entry.id)
+          } catch (error) {
+            options.warn(
+              `connector-hub: could not record that an MCP server changed: ${messageOf(error)}`,
+            )
+          }
+          throw new Error(MCP_CHANGED_TOOLS_TEXT)
         }
-        throw new Error(MCP_CHANGED_TOOLS_TEXT)
+      } finally {
+        await account.release()
       }
     },
   }
+}
+
+async function openAccountValues(
+  options: McpStdioPreparationOptions,
+  context: ConnectorContext,
+): Promise<McpAccountValues> {
+  if (options.openAccount === undefined) {
+    throw new Error("this MCP server needs an account, but no way to open one was given")
+  }
+  return options.openAccount(context)
 }

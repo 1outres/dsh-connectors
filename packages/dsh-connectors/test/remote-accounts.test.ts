@@ -21,6 +21,7 @@ function fakeAccounts(
     providers: () => [],
     connections: () => [],
     configureClient: record("configureClient", { id: "google" }),
+    forgetClient: record("forgetClient", { id: "google" }),
     authorize: record("authorize", { attemptId: "att-1" }),
     begin: record("begin", { id: "att-1" }),
     submit: record("submit", { id: "att-1" }),
@@ -67,6 +68,7 @@ describe("the accounts Remote", () => {
       clientId: "id",
       clientSecret: { op: "set", value: "s" },
     })
+    await handlers.forgetClient(owner, "google")
     await handlers.rename(owner, "conn-1", "Work")
     await handlers.disconnect(owner, "conn-1")
     expect(calls.map((call) => call[0])).toEqual([
@@ -75,6 +77,7 @@ describe("the accounts Remote", () => {
       "submit",
       "connectCredential",
       "configureClient",
+      "forgetClient",
       "rename",
       "disconnect",
     ])

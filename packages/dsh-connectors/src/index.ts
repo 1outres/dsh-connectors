@@ -36,6 +36,7 @@ import { CONNECTOR_FEED_DOMAIN } from "./host/feed/domain"
 import type { HostToolMount } from "./host/host-tools"
 import { createConnectorHub } from "./host/hub"
 import { createImageCaller, type ImageServices } from "./host/images"
+import { createMcpAccountOpener } from "./host/mcp/account"
 import { createMcpOperations } from "./host/mcp/operations"
 import { createMcpSource } from "./host/mcp/source"
 import { createWriteQueue } from "./host/queue"
@@ -380,12 +381,18 @@ export async function apply(ctx: Context): Promise<void> {
     "connector-hub: catalog source",
   )
   const mcpFetch: McpFetch = (url, init) => fetch(url, init)
+  const mcpOpenAccount = createMcpAccountOpener({
+    entries: runtime.hub.entries,
+    repository,
+    gateway: runtime.connections.gateway,
+  })
   const mcpSource = createMcpSource({
     fetch: mcpFetch,
     deadline: (ms) => AbortSignal.timeout(ms),
     readState: (entryId) => repository.state(entryId),
     writeState: (entryId, state) => mcpSourceHandle.writeState(entryId, state),
     warn,
+    openAccount: mcpOpenAccount,
   })
   const mcpSourceHandle = runtime.hub.registerSource(mcpSource)
   host.effect(

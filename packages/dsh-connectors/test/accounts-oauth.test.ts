@@ -436,6 +436,34 @@ describe("OAuth clients", () => {
     await s.close()
   })
 
+  it("forgets a registered client and marks its active accounts as needing a new sign-in", async () => {
+    registrations.splice(0)
+    const s = await setup({ registered: true })
+    await s.connect()
+    await s.clients.forget("acme")
+    expect(s.store.client("acme")).toBeUndefined()
+    expect(await s.vault.clientSecret("acme")).toBeUndefined()
+    expect(s.clients.view("acme")).toEqual({
+      kind: "registered",
+      secretSet: false,
+      configured: false,
+    })
+    expect(s.store.get("conn-1")).toMatchObject({
+      status: "needs-reauth",
+      statusReason: {
+        en: "The OAuth client of Acme was forgotten. Sign in to this account again.",
+      },
+    })
+    await s.clients.forget("acme")
+    await s.close()
+  })
+
+  it("refuses to forget the client of a provider that sets it up by hand", async () => {
+    const s = await setup()
+    await expect(s.clients.forget("acme")).rejects.toThrow("sets up its OAuth client by hand")
+    await s.close()
+  })
+
   it("sets, keeps and clears a hand-made client and its secret", async () => {
     const s = await setup()
     expect(s.clients.view("acme")).toEqual({
