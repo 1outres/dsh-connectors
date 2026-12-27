@@ -37,3 +37,7 @@
       name: "@loutres/dsh-connectors-default/notion"
     - id: connector-cloudflare
       name: "@loutres/dsh-connectors-default/cloudflare"
+    - id: connector-linear
+      name: "@loutres/dsh-connectors-default/linear"
+    - id: connector-linear-provider
+      name: "@loutres/dsh-connectors-default/linear-provider"

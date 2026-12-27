@@ -1,6 +1,6 @@
 # @loutres/dsh-connectors-default
 
-The default connectors of the connector platform of DeepSeek Harness: Cloudflare, Gmail, Google Calendar, Google Drive, LettuceMeet, Notion, Outline, Redmine and Proton Mail.
+The default connectors of the connector platform of DeepSeek Harness: Cloudflare, Gmail, Google Calendar, Google Drive, LettuceMeet, Linear, Notion, Outline, Redmine and Proton Mail.
 
 The package lists `@loutres/dsh-connectors` in `dependencies`, and its `cordis.patch.yml` inserts the base bundle's `connector-hub` row first, so installing this bundle also loads the platform. After it, the patch inserts these rows:
 
@@ -15,6 +15,7 @@ The package lists `@loutres/dsh-connectors` in `dependencies`, and its `cordis.p
 | `connector-cloudflare-provider`  | `@loutres/dsh-connectors-default/cloudflare-provider`  | The Cloudflare account provider (API token).                                              |
 | `connector-proton-provider`      | `@loutres/dsh-connectors-default/proton-provider`      | The Proton account provider, through Proton Mail Bridge on the Host.                      |
 | `connector-notion-provider`      | `@loutres/dsh-connectors-default/notion-provider`      | The Notion account provider (API token).                                                  |
+| `connector-linear-provider`      | `@loutres/dsh-connectors-default/linear-provider`      | The Linear account provider (personal API key).                                           |
 | `connector-gmail`                | `@loutres/dsh-connectors-default/gmail`                | Gmail: read, label and draft mail; sending and other visible changes ask first.           |
 | `connector-gcal`                 | `@loutres/dsh-connectors-default/gcal`                 | Google Calendar: read calendars, check free time and keep personal events.                |
 | `connector-gdrive`               | `@loutres/dsh-connectors-default/gdrive`               | Google Drive: search, read and save files.                                                |
@@ -24,6 +25,7 @@ The package lists `@loutres/dsh-connectors` in `dependencies`, and its `cordis.p
 | `connector-cloudflare`           | `@loutres/dsh-connectors-default/cloudflare`           | Cloudflare: read accounts, zones, DNS, Workers, Pages, R2, KV and D1; changes ask first.  |
 | `connector-proton`               | `@loutres/dsh-connectors-default/proton`               | Proton Mail: read, file, label and draft mail.                                            |
 | `connector-notion`               | `@loutres/dsh-connectors-default/notion`               | Notion: search and read pages, data sources, comments and users; changes ask first.       |
+| `connector-linear`               | `@loutres/dsh-connectors-default/linear`               | Linear: read issues, projects, cycles and documents, write after approval.                |
 
 Each connector shows the icon of its row. The mail connectors (Gmail and Proton Mail) add a section to their detail page in the connector settings: for each account they use, choose how to treat unknown senders and keep a list of addresses and domains to allow or deny. Senders waiting for an answer appear at the top of the connector pages.
 

@@ -11,6 +11,12 @@
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./linear": "./lib/linear/index.js",
+    "./linear/icon": "./rows/linear/icon.svg",
+    "./linear/locale/*.json": "./rows/linear/locale/*.json",
+    "./linear-provider": "./lib/linear-provider/index.js",
+    "./linear-provider/icon": "./rows/linear-provider/icon.svg",
+    "./linear-provider/locale/*.json": "./rows/linear-provider/locale/*.json",
     "./mail-service": {
       "types": "./lib/mail-service.d.ts",
       "default": "./lib/mail-service.js"

@@ -15,6 +15,8 @@ import * as gmailRow from "../src/gmail/index"
 import * as googleRow from "../src/google/index"
 import * as lettucemeetRow from "../src/lettucemeet/index"
 import * as lettucemeetProviderRow from "../src/lettucemeet-provider/index"
+import * as linearRow from "../src/linear/index"
+import * as linearProviderRow from "../src/linear-provider/index"
 import * as mailRow from "../src/mail/index"
 import { MAIL_RUNTIME_SERVICE, type MailRuntime } from "../src/mail/service"
 import * as notionRow from "../src/notion/index"
@@ -163,6 +165,8 @@ describe("the default connector rows", () => {
       gmailRow,
       gcalRow,
       gdriveRow,
+      linearRow,
+      linearProviderRow,
       outlineRow,
       outlineProviderRow,
       lettucemeetRow,
@@ -203,6 +207,14 @@ describe("the default connector rows", () => {
     expect([...providers.keys()]).toEqual(["outline"])
     expect([...connectors.keys()]).toEqual(["outline"])
     expect(outlineRow.Config).toBeDefined()
+  })
+
+  it("register the Linear provider and connector", () => {
+    const { ctx, connectors, providers } = fakeContext()
+    linearProviderRow.apply(ctx as never)
+    linearRow.apply(ctx as never)
+    expect([...providers.keys()]).toEqual(["linear"])
+    expect([...connectors.keys()]).toEqual(["linear"])
   })
 
   it("register the Redmine provider and connector", () => {
@@ -309,6 +321,7 @@ describe("the default connector rows", () => {
       gcalRow,
       gdriveRow,
       lettucemeetRow,
+      linearRow,
       notionRow,
       outlineRow,
       redmineRow,
@@ -321,6 +334,7 @@ describe("the default connector rows", () => {
       gmail: "gmail",
       gcal: "gcal",
       gdrive: "gdrive",
+      linear: "linear",
       outline: "outline",
       notion: "notion",
       redmine: "redmine",
