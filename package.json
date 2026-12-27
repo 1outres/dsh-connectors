@@ -19,8 +19,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.5",
-    "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-storage-domain": "0.3.0-rc.4",
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-storage-domain": "0.4.0-rc.1",
     "@types/node": "^24.19.2",
     "@types/react": "~19.3.2",
     "@types/react-dom": "~19.3.0",

@@ -145,7 +145,7 @@ export function commonManifestProblems(
   if (
     JSON.stringify(manifest.engines) !==
     JSON.stringify({
-      dsh: ">=0.3.0-rc.1 <0.4.0-0",
+      dsh: ">=0.3.0-rc.1 <0.5.0-0",
       node: "^24.22.3",
     })
   ) {

@@ -31,6 +31,11 @@ import {
   type EntryStateRecord,
   type PendingCallRecord,
 } from "./host/domain"
+import {
+  type WorkspaceDirectory,
+  type WorkspacePlace,
+  workspacePlacesOf,
+} from "./host/dsh-workspaces"
 import type { EventStreamRecord } from "./host/events/domain"
 import { CONNECTOR_FEED_DOMAIN } from "./host/feed/domain"
 import type { HostToolMount } from "./host/host-tools"
@@ -144,15 +149,8 @@ interface AgentsService {
   get(id: string): AgentLike | undefined
 }
 
-interface WorkspaceRecord {
-  readonly id: string
-  readonly title: string
-  readonly path: string
-  readonly sessionIds: readonly string[]
-}
-
-interface WorkspaceRegistryService {
-  list(): readonly WorkspaceRecord[]
+interface WorkingDirectoryService {
+  host(session: unknown): { readonly id: string; readonly cwd: string } | undefined
 }
 
 interface SandboxService {
@@ -576,14 +574,16 @@ export async function apply(ctx: Context): Promise<void> {
     }, "connector-hub: image services")
   })
 
-  host.inject(["workspaceRegistry", "agents", "tools"], (scoped) => {
+  host.inject(["workspaceRegistry", "agents", "tools", "workingDirectory"], (scoped) => {
     const services = scoped as unknown as {
-      readonly workspaceRegistry: WorkspaceRegistryService
+      readonly workspaceRegistry: WorkspaceDirectory
       readonly agents: AgentsService
       readonly tools: ToolsService
+      readonly workingDirectory: WorkingDirectoryService
     }
     const workspaceRegistry = services.workspaceRegistry
     const agents = services.agents
+    const workingDirectory = services.workingDirectory
     const writing = createWorkspaceWriting({
       sandbox: () => sandbox,
       processes: () =>
@@ -611,12 +611,14 @@ export async function apply(ctx: Context): Promise<void> {
     })
     const workspaceOfSession = (sessionId: string): string | undefined =>
       workspaceRegistry.list().find((workspace) => workspace.sessionIds.includes(sessionId))?.id
+    const workspacePlaces = (): WorkspacePlace[] => workspacePlacesOf(workspaceRegistry)
+    const executionHostOf = (sessionId: string): string | undefined => {
+      const agent = agents.get(sessionId)
+      if (agent === undefined) return undefined
+      return workingDirectory.host(agent.session)?.id
+    }
     const targets = (): readonly WorkspaceTarget[] =>
-      workspaceRegistry.list().map((workspace) => ({
-        id: workspace.id,
-        title: workspace.title,
-        path: workspace.path,
-      }))
+      workspacePlaces().map(({ id, title, path }) => ({ id, title, path }))
     const kind = createWorkspaceKind({
       targets,
       workspace: (id) => targets().find((workspace) => workspace.id === id),
@@ -629,6 +631,7 @@ export async function apply(ctx: Context): Promise<void> {
           : { kind: "root" }
       },
       workspaceOfSession,
+      executionHostOf,
       readonlyFiles: () => fsService,
       writing,
       consents: runtime.consents,

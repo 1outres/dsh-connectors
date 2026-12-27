@@ -4,7 +4,7 @@ There are two npm packages under `packages/`: `@loutres/dsh-connectors` (the con
 
 ## Requirements
 
-- DeepSeek Harness `>=0.3.0-rc.1 <0.4.0-0` (every package's `engines.dsh`). The tree is checked against 0.3.0-rc.4: every `@deepseek-ai/dsh-*` dependency a manifest names is pinned to 0.3.0-rc.4 and must be inside that range.
+- DeepSeek Harness `>=0.3.0-rc.1 <0.5.0-0` (every package's `engines.dsh`). The tree is checked against 0.4.0-rc.1: every `@deepseek-ai/dsh-*` dependency a manifest names is pinned to 0.4.0-rc.1 and must be inside that range.
 - Node.js 24.22.3 or a newer 24.x, pnpm 12 (`nix develop` provides Node 24, pnpm, git and python3).
 
 ## Development

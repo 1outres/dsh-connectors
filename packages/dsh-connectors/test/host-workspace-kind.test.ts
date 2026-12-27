@@ -108,6 +108,7 @@ function workspaceSetup(
     >
     readonly subprocess?: HostSubprocess
     readonly consents?: ConsentStore
+    readonly hosts?: ReadonlyMap<string, string>
   } = {},
 ) {
   const targets = [
@@ -151,6 +152,7 @@ function workspaceSetup(
     readonlyFiles: () => filesReader(fileLog),
     writing: writing(fileLog, writingAvailable),
     consents,
+    executionHostOf: (sessionId) => options.hosts?.get(sessionId),
     hash: (text) => `D(${text})`,
     subprocess: () => options.subprocess ?? subprocess(spawnLog),
     maxDepth: 8,
@@ -225,6 +227,18 @@ describe("the Workspace target kind", () => {
       "process",
       "files.write",
     ])
+  })
+
+  it("refuses its capabilities for a session whose Agent runs its tools on an execution host", () => {
+    const s = workspaceSetup({ hosts: new Map([["s1", "build"]]) })
+    const capabilities = s.kind.capabilities({ kind: "workspace", id: "w1" })
+    for (const key of ["files.read", "files.write", "process"] as const) {
+      expect(() => capabilities.open(key, scope("e1", "s1"))).toThrow(
+        `the session "s1" runs its tools on the execution host "build", so it cannot use the Workspace capability "${key}" on this machine`,
+      )
+    }
+    expect(() => capabilities.open("files.read", scope("e1", "s2"))).not.toThrow()
+    expect(() => capabilities.open("files.read", scope("e1"))).not.toThrow()
   })
 
   it("reads files through DSH's file system from the workspace root", async () => {

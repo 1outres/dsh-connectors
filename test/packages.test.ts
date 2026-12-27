@@ -31,7 +31,7 @@ const defaultDirectory = join(root, "packages", DEFAULT_DIRECTORY)
 const base = readManifest(baseDirectory)
 const defaults = readManifest(defaultDirectory)
 const MIN_TILE_DISTANCE = 48
-const DSH_VERSION = "0.3.0-rc.4"
+const DSH_VERSION = "0.4.0-rc.1"
 
 describe("the packages", () => {
   it("are dsh-connectors and dsh-connectors-default only", () => {
@@ -157,11 +157,22 @@ describe("every package", () => {
     expect(unverified).toEqual([])
   })
 
-  it("uses one engines.dsh range that leaves out DSH 0.4.0 prereleases", () => {
+  it("uses one engines.dsh range from DSH 0.3.0-rc.1 up to, but not including, DSH 0.5.0 prereleases", () => {
     const range = base.engines?.dsh ?? ""
-    expect(range).toBe(">=0.3.0-rc.1 <0.4.0-0")
+    expect(range).toBe(">=0.3.0-rc.1 <0.5.0-0")
     expect(semver.validRange(range)).not.toBeNull()
-    for (const version of ["0.4.0-0", "0.4.0-alpha.1", "0.4.0-rc.1", "0.4.0"]) {
+    for (const version of [
+      "0.3.0-rc.1",
+      "0.3.0",
+      "0.3.9",
+      "0.4.0-alpha.1",
+      "0.4.0-rc.1",
+      "0.4.0",
+      "0.4.9",
+    ]) {
+      expect(semver.satisfies(version, range, { includePrerelease: true })).toBe(true)
+    }
+    for (const version of ["0.5.0-0", "0.5.0-alpha.1", "0.5.0-rc.1", "0.5.0"]) {
       expect(semver.satisfies(version, range, { includePrerelease: true })).toBe(false)
     }
   })

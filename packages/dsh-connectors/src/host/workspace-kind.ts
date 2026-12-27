@@ -34,6 +34,7 @@ export interface WorkspaceKindDeps {
     | { readonly kind: "subagent"; readonly parent?: string | undefined }
     | undefined
   readonly workspaceOfSession: (sessionId: string) => string | undefined
+  readonly executionHostOf: (sessionId: string) => string | undefined
   readonly readonlyFiles: () => WorkspaceFileReader | undefined
   readonly writing: WorkspaceWriting
   readonly consents: ConsentStore
@@ -89,6 +90,13 @@ export function createWorkspaceKind(deps: WorkspaceKindDeps): TargetKind {
         open<K extends CapabilityKey>(key: K, scope: CapabilityScope): Capabilities[K] {
           if (workspace === undefined)
             throw new Error(`the Workspace "${target.id}" no longer exists`)
+          const hostId =
+            scope.sessionId === undefined ? undefined : deps.executionHostOf(scope.sessionId)
+          if (hostId !== undefined) {
+            throw new Error(
+              `the session "${scope.sessionId}" runs its tools on the execution host "${hostId}", so it cannot use the Workspace capability "${key}" on this machine`,
+            )
+          }
           switch (key) {
             case "files.read":
               return workspaceFilesRead(workspace.path, access) as Capabilities[K]

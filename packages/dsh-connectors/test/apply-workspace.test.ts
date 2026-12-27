@@ -7,16 +7,24 @@ import { apply, inject, name } from "../src/index"
 import { emptyValues } from "./support/hub"
 import { memoryFacility } from "./support/storage-facility"
 
-interface WorkspaceRecord {
-  readonly id: string
-  readonly title: string
-  readonly path: string
-  readonly sessionIds: readonly string[]
-}
+type WorkspaceRecord =
+  | {
+      readonly id: string
+      readonly title: string
+      readonly path: string
+      readonly sessionIds: readonly string[]
+    }
+  | {
+      readonly id: string
+      readonly title: string
+      readonly defaultEnvironmentId: string
+      readonly sessionIds: readonly string[]
+    }
 
 function hostContext(options: {
   readonly workspaces: readonly WorkspaceRecord[]
   readonly agents: readonly unknown[]
+  readonly environments?: { mainDirectory(id: string): string }
 }) {
   const facility = memoryFacility()
   const provided = new Map<string, unknown>()
@@ -35,6 +43,16 @@ function hostContext(options: {
       "workspaceRegistry",
       {
         list: () => workspaces,
+        ...(options.environments === undefined ? {} : { environments: options.environments }),
+      },
+    ],
+    [
+      "workingDirectory",
+      {
+        host: (session: { readonly executionHost?: string }) =>
+          session.executionHost === undefined
+            ? undefined
+            : { id: session.executionHost, cwd: `/srv/${session.executionHost}` },
       },
     ],
     [
@@ -183,4 +201,91 @@ describe("the connector-hub row wiring", () => {
     expect(host.logs).toEqual([])
     for (const dispose of [...host.disposers].reverse()) await dispose()
   })
+
+  it("reads a Workspace's directory from its environment since DSH 0.4", async () => {
+    const workspace = {
+      id: "w1",
+      title: "Project",
+      defaultEnvironmentId: "e1",
+      sessionIds: ["s1"],
+    }
+    const agent = {
+      id: "s1",
+      session: { header: {} },
+      model: { current: () => ({ provider: "p", model: "m" }) },
+    }
+    const host = hostContext({
+      workspaces: [workspace],
+      environments: { mainDirectory: (id) => `/environments/${id}` },
+      agents: [agent],
+    })
+    await apply(host.ctx)
+    const hub = host.provided.get(HUB_SERVICE) as ConnectorHub | undefined
+    if (hub === undefined) throw new Error("the hub is missing")
+    expect(hub.targets()).toEqual([{ kind: "workspace", id: "w1", title: "Project" }])
+    expect(await callRootTool(host, hub, agent)).toEqual({ text: "/environments/e1" })
+    for (const dispose of [...host.disposers].reverse()) await dispose()
+  })
+
+  it("refuses a Workspace capability for a session whose Agent runs on an execution host", async () => {
+    const workspace = {
+      id: "w1",
+      title: "Project",
+      path: "/src/project",
+      sessionIds: ["s1"],
+    }
+    const agent = {
+      id: "s1",
+      session: { header: {}, executionHost: "build" },
+      model: { current: () => ({ provider: "p", model: "m" }) },
+    }
+    const host = hostContext({ workspaces: [workspace], agents: [agent] })
+    await apply(host.ctx)
+    const hub = host.provided.get(HUB_SERVICE) as ConnectorHub | undefined
+    if (hub === undefined) throw new Error("the hub is missing")
+    await expect(callRootTool(host, hub, agent)).rejects.toThrow(
+      'the session "s1" runs its tools on the execution host "build", so it cannot use the Workspace capability "files.read" on this machine',
+    )
+    for (const dispose of [...host.disposers].reverse()) await dispose()
+  })
 })
+
+async function callRootTool(
+  host: ReturnType<typeof hostContext>,
+  hub: ConnectorHub,
+  agent: { readonly id: string },
+): Promise<unknown> {
+  hub.registerConnector(
+    defineConnector({
+      id: "files",
+      name: { en: "Files" },
+      description: { en: "Files." },
+      icon: { kind: "builtin", name: "folder" },
+      tools: [
+        connectorTools<unknown, undefined>().tool({
+          name: "root",
+          description: "Read the workspace root.",
+          parameters: { query: { type: "string", required: true } },
+          permission: { default: "allow" },
+          requires: ["files.read"],
+          preview: () => ({ title: "Root", fields: [] }),
+          execute: async (_args, run) => ({ text: run.capability("files.read").root }),
+        }),
+      ],
+    }),
+  )
+  const added = await hub.entries.add({
+    source: { id: "catalog", input: { connector: "files" } },
+    scope: { kind: "global" },
+    base: emptyValues(),
+    initially: { workspace: true },
+  })
+  if (!added.ok) throw new Error("the entry was not added")
+  let tool: unknown
+  await vi.waitFor(() => {
+    tool = host.included[0]?.getAll().find((candidate) => candidate.name === "files_root")
+    expect(tool).toBeDefined()
+  })
+  const execute = (tool as { execute(args: unknown, exec: unknown): Promise<unknown> }).execute
+  return execute({ query: "x" }, { agent, callId: "c1", signal: new AbortController().signal })
+}
