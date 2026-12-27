@@ -11,6 +11,8 @@ import * as gcalRow from "../src/gcal/index"
 import * as gdriveRow from "../src/gdrive/index"
 import * as gmailRow from "../src/gmail/index"
 import * as googleRow from "../src/google/index"
+import * as lettucemeetRow from "../src/lettucemeet/index"
+import * as lettucemeetProviderRow from "../src/lettucemeet-provider/index"
 import * as mailRow from "../src/mail/index"
 import { MAIL_RUNTIME_SERVICE, type MailRuntime } from "../src/mail/service"
 import * as notionRow from "../src/notion/index"
@@ -160,6 +162,8 @@ describe("the default connector rows", () => {
       gdriveRow,
       outlineRow,
       outlineProviderRow,
+      lettucemeetRow,
+      lettucemeetProviderRow,
       redmineRow,
       redmineProviderRow,
       protonRow,
@@ -203,6 +207,14 @@ describe("the default connector rows", () => {
     expect([...providers.keys()]).toEqual(["redmine"])
     expect([...connectors.keys()]).toEqual(["redmine"])
     expect(redmineRow.Config).toBeDefined()
+  })
+
+  it("register the LettuceMeet provider and connector", () => {
+    const { ctx, connectors, providers } = fakeContext()
+    lettucemeetProviderRow.apply(ctx as never)
+    lettucemeetRow.apply(ctx as never)
+    expect([...providers.keys()]).toEqual(["lettucemeet"])
+    expect([...connectors.keys()]).toEqual(["lettucemeet"])
   })
 
   it("register the Proton connector and expose its provider row", () => {
@@ -271,7 +283,15 @@ describe("the default connector rows", () => {
 
   it("show each connector with the icon of its row", () => {
     const { ctx, connectors } = fakeContext()
-    for (const row of [gmailRow, gcalRow, gdriveRow, notionRow, outlineRow, redmineRow]) {
+    for (const row of [
+      gmailRow,
+      gcalRow,
+      gdriveRow,
+      lettucemeetRow,
+      notionRow,
+      outlineRow,
+      redmineRow,
+    ]) {
       row.apply(ctx as never, { ...CONFIG, ...OUTLINE_CONFIG })
     }
     protonRow.apply(ctx as never)
@@ -282,6 +302,7 @@ describe("the default connector rows", () => {
       outline: "outline",
       notion: "notion",
       redmine: "redmine",
+      lettucemeet: "lettucemeet",
       protonmail: "proton",
     }
     expect([...connectors.keys()].sort()).toEqual(Object.keys(rowOf).sort())

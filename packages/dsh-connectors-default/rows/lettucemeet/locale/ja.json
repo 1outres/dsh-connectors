@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LettuceMeet",
+    "description": "接続した LettuceMeet アカウントとして、日程調整の poll を読み、書き込みます。"
+  }
+}

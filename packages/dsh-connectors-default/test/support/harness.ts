@@ -1107,7 +1107,9 @@ export function connectionsSetup(options: {
         source: { id: "catalog", input: { connector: connector.id } },
         scope: { kind: "global" },
       } as never,
-      settings: {},
+      settings: (settings.get("b1")?.get(connector.id)?.values ?? {}) as Readonly<
+        Record<string, string | number | boolean>
+      >,
       signal,
       trigger,
       attachment: undefined,

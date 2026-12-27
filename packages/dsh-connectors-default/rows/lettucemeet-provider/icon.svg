@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="title">
+  <title id="title">LettuceMeet accounts</title>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#15803D"/>
+  <path d="M32 14c9 5 15 12 15 22 0 10-7 18-15 18s-15-8-15-18c0-10 6-17 15-22z" fill="#D9F99D"/>
+  <path d="M32 18v34M21 29c4 2 7 4 11 5M43 29c-4 2-7 4-11 5M23 39c3 1 6 2 9 3M41 39c-3 1-6 2-9 3" stroke="#15803D" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="46" cy="46" r="8" fill="#FDE68A"/>
+  <path d="M43 46h6M46 43v6" stroke="#15803D" stroke-width="2" stroke-linecap="round"/>
+</svg>
