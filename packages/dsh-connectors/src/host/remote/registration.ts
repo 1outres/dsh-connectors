@@ -30,11 +30,12 @@ const codec: TypertCodec = {
   create: () => ({ parse: (value: unknown) => value }),
 }
 
-const parameter = ({ name }: RemoteParameter): InvocationParameterDescriptor => ({
+const parameter = ({ name, optional }: RemoteParameter): InvocationParameterDescriptor => ({
   name,
   wire: name,
   source: "json",
   codec,
+  ...(optional ? { acceptsUndefined: true as const } : {}),
 })
 
 function invocation({ id, namespace, method, contract }: RemoteEndpoint): InvocationDescriptor {

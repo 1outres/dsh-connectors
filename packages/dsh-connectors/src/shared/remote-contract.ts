@@ -104,6 +104,7 @@ export const REMOTE_NAMESPACES = [
 
 export interface RemoteParameter {
   readonly name: string
+  readonly optional?: true
 }
 
 export interface RemoteMethodContract {
@@ -113,21 +114,28 @@ export interface RemoteMethodContract {
 
 type MethodContracts<Api> = { readonly [Method in keyof Api]: RemoteMethodContract }
 
-const watch = (...names: string[]): RemoteMethodContract => ({
-  parameters: names.map((name) => ({ name })),
+type ParameterSpec = string | RemoteParameter
+
+const parameterOf = (spec: ParameterSpec): RemoteParameter =>
+  typeof spec === "string" ? { name: spec } : spec
+
+const optional = (name: string): RemoteParameter => ({ name, optional: true })
+
+const watch = (...specs: ParameterSpec[]): RemoteMethodContract => ({
+  parameters: specs.map(parameterOf),
   stream: true,
 })
 
-const call = (...names: string[]): RemoteMethodContract => ({
-  parameters: names.map((name) => ({ name })),
+const call = (...specs: ParameterSpec[]): RemoteMethodContract => ({
+  parameters: specs.map(parameterOf),
 })
 
 export const REMOTE_METHODS: {
   readonly [Namespace in RemoteNamespace]: MethodContracts<ConnectorHubRemoteApi[Namespace]>
 } = {
   connectorHubEntries: {
-    watchOverview: watch("cursor"),
-    watchPage: watch("subject", "cursor"),
+    watchOverview: watch(optional("cursor")),
+    watchPage: watch("subject", optional("cursor")),
     addEntry: call("request"),
     removeEntry: call("entryId"),
     setInput: call("entryId", "input"),

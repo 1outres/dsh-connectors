@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { HUB_REMOTE } from "../src/client/remote"
 import { HOST_REMOTE_CONTRIBUTION } from "../src/host/remote/registration"
 import { watchStream } from "../src/host/remote/stream"
 import {
@@ -42,13 +43,25 @@ describe("the Remote contract", () => {
       cancellation: { parameter: "signal" },
       parameters: [
         { name: "subject", wire: "subject", source: "json" },
-        { name: "cursor", wire: "cursor", source: "json" },
+        { name: "cursor", wire: "cursor", source: "json", acceptsUndefined: true },
       ],
     })
     const edit = HOST_REMOTE_CONTRIBUTION.invocations.find(
       (invocation) => invocation.method === "editEntry",
     )
     expect(edit?.mode).toBeUndefined()
+    expect(watchPage?.parameters[0]).not.toHaveProperty("acceptsUndefined")
+    const overview = HOST_REMOTE_CONTRIBUTION.invocations.find(
+      (invocation) => invocation.method === "watchOverview",
+    )
+    expect(overview?.parameters).toMatchObject([{ name: "cursor", acceptsUndefined: true }])
+    const clientPage = HUB_REMOTE.descriptors.find(
+      (descriptor) => descriptor.method === "watchPage",
+    )
+    expect(clientPage?.parameters).toMatchObject([
+      { name: "subject" },
+      { name: "cursor", acceptsUndefined: true },
+    ])
     expect(HOST_REMOTE_CONTRIBUTION.invocations).toHaveLength(28)
   })
 })
