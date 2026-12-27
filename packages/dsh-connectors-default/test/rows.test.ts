@@ -13,6 +13,8 @@ import * as gmailRow from "../src/gmail/index"
 import * as googleRow from "../src/google/index"
 import * as mailRow from "../src/mail/index"
 import { MAIL_RUNTIME_SERVICE, type MailRuntime } from "../src/mail/service"
+import * as notionRow from "../src/notion/index"
+import * as notionProviderRow from "../src/notion-provider/index"
 import * as outlineRow from "../src/outline/index"
 import * as outlineProviderRow from "../src/outline-provider/index"
 import * as protonRow from "../src/proton/index"
@@ -162,6 +164,8 @@ describe("the default connector rows", () => {
       redmineProviderRow,
       protonRow,
       protonProviderRow,
+      notionRow,
+      notionProviderRow,
     ]) {
       expect(row.inject).toContain("connectorHub")
       expect(row.name).toMatch(/^connector-[a-z0-9-]+$/)
@@ -207,6 +211,14 @@ describe("the default connector rows", () => {
     expect([...connectors.keys()]).toEqual(["protonmail"])
     expect(protonProviderRow.name).toBe("connector-proton-provider")
     expect(protonProviderRow.inject).toEqual(["connectorHub"])
+  })
+
+  it("register the Notion provider and connector", () => {
+    const { ctx, connectors, providers } = fakeContext()
+    notionProviderRow.apply(ctx as never)
+    notionRow.apply(ctx as never)
+    expect([...providers.keys()]).toEqual(["notion"])
+    expect([...connectors.keys()]).toEqual(["notion"])
   })
 
   it("provide the sender policy service and give new accounts an ask policy", async () => {
@@ -259,7 +271,7 @@ describe("the default connector rows", () => {
 
   it("show each connector with the icon of its row", () => {
     const { ctx, connectors } = fakeContext()
-    for (const row of [gmailRow, gcalRow, gdriveRow, outlineRow, redmineRow]) {
+    for (const row of [gmailRow, gcalRow, gdriveRow, notionRow, outlineRow, redmineRow]) {
       row.apply(ctx as never, { ...CONFIG, ...OUTLINE_CONFIG })
     }
     protonRow.apply(ctx as never)
@@ -268,6 +280,7 @@ describe("the default connector rows", () => {
       gcal: "gcal",
       gdrive: "gdrive",
       outline: "outline",
+      notion: "notion",
       redmine: "redmine",
       protonmail: "proton",
     }

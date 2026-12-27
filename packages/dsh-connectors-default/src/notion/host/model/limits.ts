@@ -1,0 +1,9 @@
+export const LIST_RESULT_CHARS = 64_000
+export const DOCUMENT_RESULT_CHARS = 100_000
+export const PREVIEW_BODY_CHARS = 2_000
+export const PREVIEW_FIELD_CHARS = 200
+export const SUMMARY_CHARS = 300
+export const MAX_FILTER_PROPERTIES = 10
+export const MAX_BLOCK_TEXT_CHARS = 200_000
+export const RICH_TEXT_CHUNK_CHARS = 2_000
+export const RICH_TEXT_MAX_OBJECTS = 100
