@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Matrix accounts",
+    "description": "The Matrix access token account provider of the default connectors."
+  }
+}

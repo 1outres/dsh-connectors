@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Matrix",
+    "description": "Read and write Matrix rooms, threads and files as the connected Matrix accounts. Messages in end-to-end encrypted rooms are not read."
+  }
+}

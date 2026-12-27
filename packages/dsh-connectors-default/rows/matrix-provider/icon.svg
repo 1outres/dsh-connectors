@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="title">
+  <title id="title">Matrix accounts</title>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0DBD8B"/>
+  <path d="M18 46V18h7l7 13 7-13h7v28h-6V29l-8 14-8-14v17z" fill="#FFFFFF"/>
+</svg>

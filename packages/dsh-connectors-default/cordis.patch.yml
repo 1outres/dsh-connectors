@@ -23,6 +23,8 @@
       name: "@loutres/dsh-connectors-default/github-provider"
     - id: connector-scrapbox-provider
       name: "@loutres/dsh-connectors-default/scrapbox-provider"
+    - id: connector-matrix-provider
+      name: "@loutres/dsh-connectors-default/matrix-provider"
     - id: connector-gmail
       name: "@loutres/dsh-connectors-default/gmail"
     - id: connector-gcal
@@ -49,3 +51,5 @@
       name: "@loutres/dsh-connectors-default/github"
     - id: connector-scrapbox
       name: "@loutres/dsh-connectors-default/scrapbox"
+    - id: connector-matrix
+      name: "@loutres/dsh-connectors-default/matrix"

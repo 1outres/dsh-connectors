@@ -1,6 +1,6 @@
 # @loutres/dsh-connectors-default
 
-The default connectors of the connector platform of DeepSeek Harness: Cloudflare, Cosense (Scrapbox), GitHub, Gmail, Google Calendar, Google Drive, LettuceMeet, Linear, Notion, Outline, Redmine and Proton Mail.
+The default connectors of the connector platform of DeepSeek Harness: Cloudflare, Cosense (Scrapbox), GitHub, Gmail, Google Calendar, Google Drive, LettuceMeet, Linear, Matrix, Notion, Outline, Redmine and Proton Mail.
 
 The package lists `@loutres/dsh-connectors` in `dependencies`, and its `cordis.patch.yml` inserts the base bundle's `connector-hub` row first, so installing this bundle also loads the platform. After it, the patch inserts these rows:
 
@@ -18,6 +18,7 @@ The package lists `@loutres/dsh-connectors` in `dependencies`, and its `cordis.p
 | `connector-github-provider`      | `@loutres/dsh-connectors-default/github-provider`      | The GitHub account provider (personal access token).                                                       |
 | `connector-linear-provider`      | `@loutres/dsh-connectors-default/linear-provider`      | The Linear account provider (personal API key).                                                            |
 | `connector-scrapbox-provider`    | `@loutres/dsh-connectors-default/scrapbox-provider`    | The Cosense account provider (personal access token).                                                      |
+| `connector-matrix-provider`      | `@loutres/dsh-connectors-default/matrix-provider`      | The Matrix account provider (access token).                                                                |
 | `connector-gmail`                | `@loutres/dsh-connectors-default/gmail`                | Gmail: read, label and draft mail; sending and other visible changes ask first.                            |
 | `connector-gcal`                 | `@loutres/dsh-connectors-default/gcal`                 | Google Calendar: read calendars, check free time and keep personal events.                                 |
 | `connector-gdrive`               | `@loutres/dsh-connectors-default/gdrive`               | Google Drive: search, read and save files.                                                                 |
@@ -30,6 +31,7 @@ The package lists `@loutres/dsh-connectors` in `dependencies`, and its `cordis.p
 | `connector-github`               | `@loutres/dsh-connectors-default/github`               | GitHub: search and read repositories, issues, pull requests, Actions and notifications; changes ask first. |
 | `connector-linear`               | `@loutres/dsh-connectors-default/linear`               | Linear: read issues, projects, cycles and documents, write after approval.                                 |
 | `connector-scrapbox`             | `@loutres/dsh-connectors-default/scrapbox`             | Cosense: search and read pages, and change them with approval.                                             |
+| `connector-matrix`               | `@loutres/dsh-connectors-default/matrix`               | Matrix: read and write rooms, threads and files; encrypted rooms are not read.                             |
 
 GitHub accounts use a personal access token. Fine-grained tokens reach narrow repository access; notifications and events need a classic token with the `notifications` scope. See [GitHub connector setup](../../docs/github-connector-setup.md).
 

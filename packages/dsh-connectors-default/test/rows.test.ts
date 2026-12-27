@@ -21,6 +21,8 @@ import * as linearRow from "../src/linear/index"
 import * as linearProviderRow from "../src/linear-provider/index"
 import * as mailRow from "../src/mail/index"
 import { MAIL_RUNTIME_SERVICE, type MailRuntime } from "../src/mail/service"
+import * as matrixRow from "../src/matrix/index"
+import * as matrixProviderRow from "../src/matrix-provider/index"
 import * as notionRow from "../src/notion/index"
 import * as notionProviderRow from "../src/notion-provider/index"
 import * as outlineRow from "../src/outline/index"
@@ -39,6 +41,7 @@ const CONFIG = {
 const OUTLINE_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
 const REDMINE_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
 const CLOUDFLARE_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
+const MATRIX_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
 
 const senders = {
   senders: () => {
@@ -187,6 +190,8 @@ describe("the default connector rows", () => {
       cloudflareProviderRow,
       githubRow,
       githubProviderRow,
+      matrixRow,
+      matrixProviderRow,
     ]) {
       expect(row.inject).toContain("connectorHub")
       expect(row.name).toMatch(/^connector-[a-z0-9-]+$/)
@@ -290,6 +295,15 @@ describe("the default connector rows", () => {
     expect([...connectors.keys()]).toEqual(["github"])
   })
 
+  it("register the Matrix provider and connector", () => {
+    const { ctx, connectors, providers } = fakeContext()
+    matrixProviderRow.apply(ctx as never)
+    matrixRow.apply(ctx as never, MATRIX_CONFIG)
+    expect([...providers.keys()]).toEqual(["matrix"])
+    expect([...connectors.keys()]).toEqual(["matrix"])
+    expect(matrixRow.Config).toBeDefined()
+  })
+
   it("provide the sender policy service and give new accounts an ask policy", async () => {
     const { ctx, services, owners } = fakeContext()
     await mailRow.apply(ctx as never)
@@ -352,6 +366,7 @@ describe("the default connector rows", () => {
       redmineRow,
       cloudflareRow,
       scrapboxRow,
+      matrixRow,
     ]) {
       row.apply(ctx as never, { ...CONFIG, ...OUTLINE_CONFIG })
     }
@@ -364,6 +379,7 @@ describe("the default connector rows", () => {
       outline: "outline",
       notion: "notion",
       github: "github",
+      matrix: "matrix",
       redmine: "redmine",
       lettucemeet: "lettucemeet",
       scrapbox: "scrapbox",
@@ -392,6 +408,7 @@ describe("the default connector rows", () => {
       outlineRow,
       redmineRow,
       cloudflareRow,
+      matrixRow,
     ]) {
       expect(row.Config).toBeDefined()
     }
