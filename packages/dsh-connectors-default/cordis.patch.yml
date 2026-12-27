@@ -11,6 +11,8 @@
       name: "@loutres/dsh-connectors-default/outline-provider"
     - id: connector-redmine-provider
       name: "@loutres/dsh-connectors-default/redmine-provider"
+    - id: connector-mattermost-provider
+      name: "@loutres/dsh-connectors-default/mattermost-provider"
     - id: connector-lettucemeet-provider
       name: "@loutres/dsh-connectors-default/lettucemeet-provider"
     - id: connector-proton-provider
@@ -39,6 +41,8 @@
       name: "@loutres/dsh-connectors-default/lettucemeet"
     - id: connector-proton
       name: "@loutres/dsh-connectors-default/proton"
+    - id: connector-mattermost
+      name: "@loutres/dsh-connectors-default/mattermost"
     - id: connector-notion
       name: "@loutres/dsh-connectors-default/notion"
     - id: connector-cloudflare

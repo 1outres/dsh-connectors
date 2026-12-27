@@ -1,0 +1,7 @@
+{
+  "name": "dsh-fake-mattermost",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "description": "Verification only: a fake Mattermost REST API for the Mattermost connector's tests and verification DSHs. Never published or bundled."
+}

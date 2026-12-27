@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mattermost アカウント",
+    "description": "既定のコネクターの Mattermost アクセストークンアカウントプロバイダーです。"
+  }
+}

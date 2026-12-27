@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mattermost accounts",
+    "description": "The Mattermost access token account provider of the default connectors."
+  }
+}

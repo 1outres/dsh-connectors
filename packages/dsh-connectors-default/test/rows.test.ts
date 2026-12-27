@@ -23,6 +23,8 @@ import * as mailRow from "../src/mail/index"
 import { MAIL_RUNTIME_SERVICE, type MailRuntime } from "../src/mail/service"
 import * as matrixRow from "../src/matrix/index"
 import * as matrixProviderRow from "../src/matrix-provider/index"
+import * as mattermostRow from "../src/mattermost/index"
+import * as mattermostProviderRow from "../src/mattermost-provider/index"
 import * as notionRow from "../src/notion/index"
 import * as notionProviderRow from "../src/notion-provider/index"
 import * as outlineRow from "../src/outline/index"
@@ -42,6 +44,7 @@ const OUTLINE_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 100
 const REDMINE_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
 const CLOUDFLARE_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
 const MATRIX_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
+const MATTERMOST_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
 
 const senders = {
   senders: () => {
@@ -180,6 +183,8 @@ describe("the default connector rows", () => {
       lettucemeetProviderRow,
       redmineRow,
       redmineProviderRow,
+      mattermostRow,
+      mattermostProviderRow,
       scrapboxRow,
       scrapboxProviderRow,
       protonRow,
@@ -239,6 +244,15 @@ describe("the default connector rows", () => {
     expect(redmineRow.Config).toBeDefined()
   })
 
+  it("register the Mattermost provider and connector", () => {
+    const { ctx, connectors, providers } = fakeContext()
+    mattermostProviderRow.apply(ctx as never)
+    mattermostRow.apply(ctx as never, MATTERMOST_CONFIG)
+    expect([...providers.keys()]).toEqual(["mattermost"])
+    expect([...connectors.keys()]).toEqual(["mattermost"])
+    expect(mattermostRow.Config).toBeDefined()
+  })
+
   it("register the LettuceMeet provider and connector", () => {
     const { ctx, connectors, providers } = fakeContext()
     lettucemeetProviderRow.apply(ctx as never)
@@ -259,6 +273,13 @@ describe("the default connector rows", () => {
   it("defaults the Cloudflare upload and download limits to 20 MiB", () => {
     expect(cloudflareRow.Config({} as never)).toEqual({
       uploads: { maxBytes: 20 * 1024 * 1024 },
+      downloads: { maxBytes: 20 * 1024 * 1024 },
+    })
+  })
+
+  it("defaults the Mattermost upload and download limits to 10 MiB and 20 MiB", () => {
+    expect(mattermostRow.Config({} as never)).toEqual({
+      uploads: { maxBytes: 10 * 1024 * 1024 },
       downloads: { maxBytes: 20 * 1024 * 1024 },
     })
   })
@@ -364,6 +385,7 @@ describe("the default connector rows", () => {
       notionRow,
       outlineRow,
       redmineRow,
+      mattermostRow,
       cloudflareRow,
       scrapboxRow,
       matrixRow,
@@ -381,6 +403,7 @@ describe("the default connector rows", () => {
       github: "github",
       matrix: "matrix",
       redmine: "redmine",
+      mattermost: "mattermost",
       lettucemeet: "lettucemeet",
       scrapbox: "scrapbox",
       protonmail: "proton",
@@ -407,6 +430,7 @@ describe("the default connector rows", () => {
       gdriveRow,
       outlineRow,
       redmineRow,
+      mattermostRow,
       cloudflareRow,
       matrixRow,
     ]) {

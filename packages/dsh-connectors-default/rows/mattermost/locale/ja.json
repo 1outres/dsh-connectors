@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mattermost",
+    "description": "接続した Mattermost アカウントとして、チーム・チャンネル・スレッド・メッセージを読み、書き込みます。"
+  }
+}
