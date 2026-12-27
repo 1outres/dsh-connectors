@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cloudflare accounts",
+    "description": "The Cloudflare API token account provider of the default connectors."
+  }
+}

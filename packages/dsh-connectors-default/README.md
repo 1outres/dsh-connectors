@@ -1,6 +1,6 @@
 # @loutres/dsh-connectors-default
 
-The default connectors of the connector platform of DeepSeek Harness: Gmail, Google Calendar, Google Drive, LettuceMeet, Notion, Outline, Redmine and Proton Mail.
+The default connectors of the connector platform of DeepSeek Harness: Cloudflare, Gmail, Google Calendar, Google Drive, LettuceMeet, Notion, Outline, Redmine and Proton Mail.
 
 The package lists `@loutres/dsh-connectors` in `dependencies`, and its `cordis.patch.yml` inserts the base bundle's `connector-hub` row first, so installing this bundle also loads the platform. After it, the patch inserts these rows:
 
@@ -12,6 +12,7 @@ The package lists `@loutres/dsh-connectors` in `dependencies`, and its `cordis.p
 | `connector-outline-provider`     | `@loutres/dsh-connectors-default/outline-provider`     | The Outline account provider (API key).                                                   |
 | `connector-redmine-provider`     | `@loutres/dsh-connectors-default/redmine-provider`     | The Redmine account provider (API key).                                                   |
 | `connector-lettucemeet-provider` | `@loutres/dsh-connectors-default/lettucemeet-provider` | The LettuceMeet account provider (session token).                                         |
+| `connector-cloudflare-provider`  | `@loutres/dsh-connectors-default/cloudflare-provider`  | The Cloudflare account provider (API token).                                              |
 | `connector-proton-provider`      | `@loutres/dsh-connectors-default/proton-provider`      | The Proton account provider, through Proton Mail Bridge on the Host.                      |
 | `connector-notion-provider`      | `@loutres/dsh-connectors-default/notion-provider`      | The Notion account provider (API token).                                                  |
 | `connector-gmail`                | `@loutres/dsh-connectors-default/gmail`                | Gmail: read, label and draft mail; sending and other visible changes ask first.           |
@@ -20,6 +21,7 @@ The package lists `@loutres/dsh-connectors` in `dependencies`, and its `cordis.p
 | `connector-outline`              | `@loutres/dsh-connectors-default/outline`              | Outline: search and read the wiki, write private drafts.                                  |
 | `connector-redmine`              | `@loutres/dsh-connectors-default/redmine`              | Redmine: search and read issues, projects, time entries and wiki pages.                   |
 | `connector-lettucemeet`          | `@loutres/dsh-connectors-default/lettucemeet`          | LettuceMeet: read polls and answers, and manage polls and answers with approval.          |
+| `connector-cloudflare`           | `@loutres/dsh-connectors-default/cloudflare`           | Cloudflare: read accounts, zones, DNS, Workers, Pages, R2, KV and D1; changes ask first.  |
 | `connector-proton`               | `@loutres/dsh-connectors-default/proton`               | Proton Mail: read, file, label and draft mail.                                            |
 | `connector-notion`               | `@loutres/dsh-connectors-default/notion`               | Notion: search and read pages, data sources, comments and users; changes ask first.       |
 

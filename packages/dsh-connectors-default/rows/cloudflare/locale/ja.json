@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cloudflare",
+    "description": "Cloudflare のアカウント、ゾーン、DNS、Workers、Pages、R2、KV、D1、キャッシュを読み、変更します。"
+  }
+}

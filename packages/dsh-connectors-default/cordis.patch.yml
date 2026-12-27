@@ -17,6 +17,8 @@
       name: "@loutres/dsh-connectors-default/proton-provider"
     - id: connector-notion-provider
       name: "@loutres/dsh-connectors-default/notion-provider"
+    - id: connector-cloudflare-provider
+      name: "@loutres/dsh-connectors-default/cloudflare-provider"
     - id: connector-gmail
       name: "@loutres/dsh-connectors-default/gmail"
     - id: connector-gcal
@@ -33,3 +35,5 @@
       name: "@loutres/dsh-connectors-default/proton"
     - id: connector-notion
       name: "@loutres/dsh-connectors-default/notion"
+    - id: connector-cloudflare
+      name: "@loutres/dsh-connectors-default/cloudflare"

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cloudflare",
+    "description": "Read and change Cloudflare accounts, zones, DNS, Workers, Pages, R2, KV, D1 and cache."
+  }
+}

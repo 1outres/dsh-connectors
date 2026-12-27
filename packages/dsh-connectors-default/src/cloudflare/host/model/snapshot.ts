@@ -1,0 +1,22 @@
+import type { ConnectorJson } from "@loutres/dsh-connectors/contract"
+import type { z } from "zod"
+import type { CloudflareRun } from "../access"
+
+export function snapshotOf<S extends z.ZodType>(
+  schema: S,
+  snapshot: ConnectorJson | undefined,
+): z.infer<S> {
+  if (snapshot === undefined) throw new Error("the action has no snapshot of what it acts on")
+  const parsed = schema.safeParse(snapshot)
+  if (!parsed.success) throw new Error("the action's snapshot is not one this connector made")
+  return parsed.data
+}
+
+export function shownSnapshot<S extends z.ZodType>(schema: S, run: CloudflareRun): z.infer<S> {
+  switch (run.trigger.kind) {
+    case "call":
+      throw new Error("only an approved action has a snapshot to check")
+    case "approval":
+      return snapshotOf(schema, run.trigger.snapshot)
+  }
+}

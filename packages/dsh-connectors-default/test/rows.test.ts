@@ -7,6 +7,8 @@ import type {
   InquiryOwner,
 } from "@loutres/dsh-connectors/contract"
 import { describe, expect, it } from "vitest"
+import * as cloudflareRow from "../src/cloudflare/index"
+import * as cloudflareProviderRow from "../src/cloudflare-provider/index"
 import * as gcalRow from "../src/gcal/index"
 import * as gdriveRow from "../src/gdrive/index"
 import * as gmailRow from "../src/gmail/index"
@@ -30,6 +32,7 @@ const CONFIG = {
 }
 const OUTLINE_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
 const REDMINE_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
+const CLOUDFLARE_CONFIG = { uploads: { maxBytes: 1000 }, downloads: { maxBytes: 1000 } }
 
 const senders = {
   senders: () => {
@@ -170,6 +173,8 @@ describe("the default connector rows", () => {
       protonProviderRow,
       notionRow,
       notionProviderRow,
+      cloudflareRow,
+      cloudflareProviderRow,
     ]) {
       expect(row.inject).toContain("connectorHub")
       expect(row.name).toMatch(/^connector-[a-z0-9-]+$/)
@@ -215,6 +220,22 @@ describe("the default connector rows", () => {
     lettucemeetRow.apply(ctx as never)
     expect([...providers.keys()]).toEqual(["lettucemeet"])
     expect([...connectors.keys()]).toEqual(["lettucemeet"])
+  })
+
+  it("register the Cloudflare provider and connector", () => {
+    const { ctx, connectors, providers } = fakeContext()
+    cloudflareProviderRow.apply(ctx as never)
+    cloudflareRow.apply(ctx as never, CLOUDFLARE_CONFIG)
+    expect([...providers.keys()]).toEqual(["cloudflare"])
+    expect([...connectors.keys()]).toEqual(["cloudflare"])
+    expect(cloudflareRow.Config).toBeDefined()
+  })
+
+  it("defaults the Cloudflare upload and download limits to 20 MiB", () => {
+    expect(cloudflareRow.Config({} as never)).toEqual({
+      uploads: { maxBytes: 20 * 1024 * 1024 },
+      downloads: { maxBytes: 20 * 1024 * 1024 },
+    })
   })
 
   it("register the Proton connector and expose its provider row", () => {
@@ -291,6 +312,7 @@ describe("the default connector rows", () => {
       notionRow,
       outlineRow,
       redmineRow,
+      cloudflareRow,
     ]) {
       row.apply(ctx as never, { ...CONFIG, ...OUTLINE_CONFIG })
     }
@@ -304,6 +326,7 @@ describe("the default connector rows", () => {
       redmine: "redmine",
       lettucemeet: "lettucemeet",
       protonmail: "proton",
+      cloudflare: "cloudflare",
     }
     expect([...connectors.keys()].sort()).toEqual(Object.keys(rowOf).sort())
     for (const [id, definition] of connectors) {
@@ -319,7 +342,15 @@ describe("the default connector rows", () => {
   })
 
   it("export the config schemas of the rows that had one", () => {
-    for (const row of [googleRow, gmailRow, gcalRow, gdriveRow, outlineRow, redmineRow]) {
+    for (const row of [
+      googleRow,
+      gmailRow,
+      gcalRow,
+      gdriveRow,
+      outlineRow,
+      redmineRow,
+      cloudflareRow,
+    ]) {
       expect(row.Config).toBeDefined()
     }
     expect(protoConfigProbe()).toBeUndefined()

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cloudflare アカウント",
+    "description": "既定のコネクターの Cloudflare API トークンアカウントプロバイダーです。"
+  }
+}
