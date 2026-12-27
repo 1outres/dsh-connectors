@@ -83,11 +83,12 @@ function descriptor({
     method,
     ...(contract.stream ? { mode: "stream" as const } : {}),
     invocation: { kind: "direct" },
-    parameters: contract.parameters.map(({ name }) => ({
+    parameters: contract.parameters.map(({ name, optional }) => ({
       name,
       wire: name,
       source: "json",
       codec,
+      ...(optional ? { acceptsUndefined: true as const } : {}),
     })),
     ...(contract.stream ? { cancellation: { parameter: "signal" as const } } : {}),
     result: codec,
