@@ -82,6 +82,12 @@
     "./redmine-provider": "./lib/redmine-provider/index.js",
     "./redmine-provider/icon": "./rows/redmine-provider/icon.svg",
     "./redmine-provider/locale/*.json": "./rows/redmine-provider/locale/*.json",
+    "./scrapbox": "./lib/scrapbox/index.js",
+    "./scrapbox/icon": "./rows/scrapbox/icon.svg",
+    "./scrapbox/locale/*.json": "./rows/scrapbox/locale/*.json",
+    "./scrapbox-provider": "./lib/scrapbox-provider/index.js",
+    "./scrapbox-provider/icon": "./rows/scrapbox-provider/icon.svg",
+    "./scrapbox-provider/locale/*.json": "./rows/scrapbox-provider/locale/*.json",
     "./package.json": "./package.json"
   },
   "files": [

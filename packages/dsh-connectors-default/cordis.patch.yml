@@ -21,6 +21,8 @@
       name: "@loutres/dsh-connectors-default/cloudflare-provider"
     - id: connector-github-provider
       name: "@loutres/dsh-connectors-default/github-provider"
+    - id: connector-scrapbox-provider
+      name: "@loutres/dsh-connectors-default/scrapbox-provider"
     - id: connector-gmail
       name: "@loutres/dsh-connectors-default/gmail"
     - id: connector-gcal
@@ -45,3 +47,5 @@
       name: "@loutres/dsh-connectors-default/linear-provider"
     - id: connector-github
       name: "@loutres/dsh-connectors-default/github"
+    - id: connector-scrapbox
+      name: "@loutres/dsh-connectors-default/scrapbox"

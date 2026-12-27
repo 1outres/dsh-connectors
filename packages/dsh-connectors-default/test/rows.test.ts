@@ -29,6 +29,8 @@ import * as protonRow from "../src/proton/index"
 import * as protonProviderRow from "../src/proton-provider/index"
 import * as redmineRow from "../src/redmine/index"
 import * as redmineProviderRow from "../src/redmine-provider/index"
+import * as scrapboxRow from "../src/scrapbox/index"
+import * as scrapboxProviderRow from "../src/scrapbox-provider/index"
 
 const CONFIG = {
   development: { googleOrigin: "" },
@@ -175,6 +177,8 @@ describe("the default connector rows", () => {
       lettucemeetProviderRow,
       redmineRow,
       redmineProviderRow,
+      scrapboxRow,
+      scrapboxProviderRow,
       protonRow,
       protonProviderRow,
       notionRow,
@@ -252,6 +256,14 @@ describe("the default connector rows", () => {
       uploads: { maxBytes: 20 * 1024 * 1024 },
       downloads: { maxBytes: 20 * 1024 * 1024 },
     })
+  })
+
+  it("register the Cosense provider and connector", () => {
+    const { ctx, connectors, providers } = fakeContext()
+    scrapboxProviderRow.apply(ctx as never)
+    scrapboxRow.apply(ctx as never)
+    expect([...providers.keys()]).toEqual(["scrapbox"])
+    expect([...connectors.keys()]).toEqual(["scrapbox"])
   })
 
   it("register the Proton connector and expose its provider row", () => {
@@ -339,6 +351,7 @@ describe("the default connector rows", () => {
       outlineRow,
       redmineRow,
       cloudflareRow,
+      scrapboxRow,
     ]) {
       row.apply(ctx as never, { ...CONFIG, ...OUTLINE_CONFIG })
     }
@@ -353,6 +366,7 @@ describe("the default connector rows", () => {
       github: "github",
       redmine: "redmine",
       lettucemeet: "lettucemeet",
+      scrapbox: "scrapbox",
       protonmail: "proton",
       cloudflare: "cloudflare",
     }
