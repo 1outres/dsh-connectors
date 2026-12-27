@@ -132,6 +132,21 @@ describe("resolveTarget switch and visibility", () => {
     expect(result.entries[1]?.name).toBeUndefined()
     expect(result.entries[2]?.name).toBeUndefined()
   })
+
+  it("describes the events of each entry whose definition has them", () => {
+    const events = {
+      kinds: [{ kind: "mail", label: { en: "New mail" } }],
+      urgency: "batched",
+      intervalMs: 60_000,
+      poll: async () => ({ events: [], cursor: null }),
+    }
+    const result = resolve([item("g", { definition: def("g", { events }) }), item("q")])
+    expect(result.entries[0]?.events).toEqual({
+      urgency: "batched",
+      kinds: [{ kind: "mail", label: { en: "New mail" } }],
+    })
+    expect(result.entries[1]?.events).toBeUndefined()
+  })
 })
 
 describe("resolveTarget blocks", () => {

@@ -1,6 +1,11 @@
 import type { CapabilityKey } from "./capabilities"
 import type { ConnectionAccounts } from "./connections"
-import type { AnyConnectorDefinition, ConnectorIcon } from "./definition"
+import type {
+  AnyConnectorDefinition,
+  ConnectorEventKind,
+  ConnectorEventSource,
+  ConnectorIcon,
+} from "./definition"
 import type {
   ConnectorEntry,
   ConnectorEntryView,
@@ -44,9 +49,15 @@ export interface ResolvedSwitch {
   readonly overridden: boolean
 }
 
+export interface ResolvedEvents {
+  readonly urgency: ConnectorEventSource<unknown>["urgency"]
+  readonly kinds: readonly ConnectorEventKind[]
+}
+
 export interface ResolvedEntry {
   readonly entry: ConnectorEntryView
   readonly name?: ConnectorText
+  readonly events?: ResolvedEvents
   readonly switch: ResolvedSwitch
   readonly blocks: readonly EntryBlock[]
   readonly active: boolean
