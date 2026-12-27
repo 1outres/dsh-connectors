@@ -18,8 +18,10 @@ import type { ConnectorImports } from "./imports"
 import type { ConnectorInquiries } from "./inquiries"
 import type { ConnectorJson, ConnectorText, Disposer } from "./json"
 import type { ConnectorPanels } from "./panels"
+import type { Permission } from "./permissions"
 import type { ConnectionProvider } from "./providers"
 import type { ConnectorConsents, ConnectorReadinessView } from "./readiness"
+import type { ConnectorSettingField } from "./settings"
 import type { AnyConnectorSource, SourceHandle } from "./sources"
 import type { ApprovedRun, TargetSurfaceView } from "./surface"
 import type { ApprovalToken, TargetKind, TargetRef, TargetView } from "./targets"
@@ -49,6 +51,19 @@ export interface ResolvedSwitch {
   readonly overridden: boolean
 }
 
+export interface ResolvedTool {
+  readonly name: string
+  readonly description: string
+  readonly readOnly: boolean
+  readonly requires: readonly CapabilityKey[]
+  readonly permission: Permission
+}
+
+export interface ResolvedDetails {
+  readonly settings: readonly ConnectorSettingField[]
+  readonly tools: readonly ResolvedTool[]
+}
+
 export interface ResolvedEvents {
   readonly urgency: ConnectorEventSource<unknown>["urgency"]
   readonly kinds: readonly ConnectorEventKind[]
@@ -58,6 +73,7 @@ export interface ResolvedEntry {
   readonly entry: ConnectorEntryView
   readonly name?: ConnectorText
   readonly events?: ResolvedEvents
+  readonly details?: ResolvedDetails
   readonly switch: ResolvedSwitch
   readonly blocks: readonly EntryBlock[]
   readonly active: boolean

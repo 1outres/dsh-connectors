@@ -147,6 +147,59 @@ describe("resolveTarget switch and visibility", () => {
     })
     expect(result.entries[1]?.events).toBeUndefined()
   })
+
+  it("describes the setting fields and tools of each entry whose definition was built", () => {
+    const field = {
+      key: "folder",
+      kind: "text",
+      label: { en: "Folder" },
+      agent: { note: "Where to look.", change: "free" },
+      maxLength: 40,
+      default: "inbox",
+    }
+    const tool = (name: string, over: Record<string, unknown> = {}) => ({
+      name,
+      description: `${name}.`,
+      permission: { default: "ask", byTargetKind: { bot: "allow" } },
+      preview: () => ({ title: name, fields: [] }),
+      execute: async () => ({ text: "" }),
+      ...over,
+    })
+    const definition = def("g", {
+      settings: [field],
+      tools: [
+        tool("read", { readOnly: true }),
+        tool("send"),
+        tool("save", { requires: ["files.write"] }),
+      ],
+    })
+    const result = resolve(
+      [
+        item(
+          "g",
+          { definition },
+          { base: { accounts: [], settings: {}, permissions: { send: "ask" } } },
+        ),
+        missing("m"),
+      ],
+      { overrides: { g: { permissions: { save: { permission: "disallow" } } } } },
+    )
+    expect(result.entries[0]?.details).toEqual({
+      settings: [field],
+      tools: [
+        { name: "read", description: "read.", readOnly: true, requires: [], permission: "allow" },
+        { name: "send", description: "send.", readOnly: false, requires: [], permission: "ask" },
+        {
+          name: "save",
+          description: "save.",
+          readOnly: false,
+          requires: ["files.write"],
+          permission: "disallow",
+        },
+      ],
+    })
+    expect(result.entries[1]?.details).toBeUndefined()
+  })
 })
 
 describe("resolveTarget blocks", () => {

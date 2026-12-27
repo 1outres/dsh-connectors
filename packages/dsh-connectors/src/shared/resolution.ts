@@ -9,6 +9,7 @@ import type {
   EntryBlock,
   EscalationRequest,
   Permission,
+  ResolvedDetails,
   ResolvedEntry,
   ResolvedSwitch,
   ResolvedTarget,
@@ -17,6 +18,7 @@ import type {
   TargetView,
 } from "../contract"
 import { isVisible, resolveSwitch } from "./entries"
+import { effectivePermission } from "./permissions"
 import { effectiveValues } from "./values"
 
 export type ResolutionEntry =
@@ -306,9 +308,18 @@ export function resolveTarget(input: ResolveTargetInput): ResolvedTarget {
       target: input.target,
       ...(input.kind.escalate === undefined ? {} : { escalate: input.kind.escalate }),
     })
+    const details =
+      candidate.definition === undefined
+        ? undefined
+        : detailsOf(candidate.definition, {
+            targetKind: input.target.kind,
+            base: candidate.item.entry.base,
+            override: candidate.override,
+          })
     return {
       entry: candidate.view,
       ...(candidate.definition === undefined ? {} : { name: candidate.definition.name }),
+      ...(details === undefined ? {} : { details }),
       ...(candidate.definition?.events === undefined
         ? {}
         : {
@@ -324,4 +335,29 @@ export function resolveTarget(input: ResolveTargetInput): ResolvedTarget {
     }
   })
   return { target: input.target, entries }
+}
+
+function detailsOf(
+  definition: AnyConnectorDefinition,
+  scope: {
+    readonly targetKind: string
+    readonly base: ConnectorEntry["base"]
+    readonly override: TargetOverride | undefined
+  },
+): ResolvedDetails {
+  return {
+    settings: definition.settings ?? [],
+    tools: definition.tools.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      readOnly: tool.readOnly ?? false,
+      requires: tool.requires ?? [],
+      permission: effectivePermission({
+        tool,
+        targetKind: scope.targetKind,
+        base: scope.base,
+        ...(scope.override === undefined ? {} : { override: scope.override }),
+      }),
+    })),
+  }
 }
