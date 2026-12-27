@@ -20,7 +20,7 @@ import type { ApprovedRun, TargetSurfaceView } from "./surface"
 import type { ApprovalToken, TargetKind, TargetRef, TargetView } from "./targets"
 import type { ToolOutcome } from "./tools"
 
-export const CONTRACT_VERSION = "0.1.0"
+export const CONTRACT_VERSION = "0.2.0"
 
 export const HUB_SERVICE = "connectorHub"
 
