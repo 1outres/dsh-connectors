@@ -19,6 +19,7 @@ import type {
 import { chooseAccount } from "../shared/accounts"
 import { accountsDescription, approvalMissing, connectionName } from "../shared/approval"
 import { sameTarget } from "../shared/entries"
+import { approvedCallTime } from "../shared/pending-imports"
 import { effectivePermission } from "../shared/permissions"
 import { previewProblem } from "../shared/preview"
 import { sessionClassMatches, sessionClassOffered } from "../shared/session-classes"
@@ -820,7 +821,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
           record.args,
           {
             kind: "approval",
-            approvedAt: run.decision.at,
+            approvedAt: approvedCallTime(record.approvedAt, run.decision.at),
             ...(record.snapshot === undefined ? {} : { snapshot: record.snapshot }),
           },
           {

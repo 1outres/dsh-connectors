@@ -27,6 +27,7 @@ import { createInquiries } from "./inquiries/service"
 import { createTargetKindRegistry, type TargetKindOperations } from "./kinds"
 import { createPanels } from "./panels"
 import { createPendingCalls } from "./pending-calls"
+import { createPendingCallImport } from "./pending-imports"
 import { createPipeline, type Pipeline } from "./pipeline"
 import { createWriteQueue } from "./queue"
 import { createReadiness } from "./readiness"
@@ -155,6 +156,14 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     newId: deps.newId,
     onChange: notify,
   })
+  const pendingCallImports = createPendingCallImport({
+    repository: deps.repository,
+    queue,
+    kinds,
+    definitions,
+    pending,
+    now: deps.now,
+  })
   const readiness = createReadiness({
     repository: deps.repository,
     definitions,
@@ -254,6 +263,7 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     entries,
     imports: {
       entry: entryImports,
+      pendingCall: pendingCallImports,
       connection: connections.imports.connection,
       client: connections.imports.client,
     },

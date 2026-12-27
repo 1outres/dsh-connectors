@@ -15,7 +15,8 @@ import type {
 } from "./entries"
 import type { EntryRefusal } from "./hub"
 import type { ConnectorJson, ConnectorText } from "./json"
-import type { TargetRef } from "./targets"
+import type { ApprovalToken, TargetRef } from "./targets"
+import type { ConnectorPreview } from "./tools"
 
 export interface ImportedOverride {
   readonly target: TargetRef
@@ -142,6 +143,26 @@ export interface ConnectionImports {
   client(imported: ImportedClient): Promise<ClientImportResult>
 }
 
+export interface ImportedPendingCall {
+  readonly target: TargetRef
+  readonly entryId: string
+  readonly toolName: string
+  readonly args: ConnectorJson
+  readonly account?: string
+  readonly preview: ConnectorPreview
+  readonly snapshot?: ConnectorJson
+  readonly sessionId?: string
+  readonly sessionClass?: string
+  readonly createdAt: number
+  readonly ttlMs: number
+  readonly approvedAt?: number
+}
+
+export type PendingCallImportResult =
+  | { readonly ok: true; readonly token: ApprovalToken }
+  | { readonly ok: false; readonly reason: ConnectorText }
+
 export interface ConnectorImports extends ConnectionImports {
   entry(imported: ImportedEntry): Promise<EntryImportResult>
+  pendingCall(imported: ImportedPendingCall): Promise<PendingCallImportResult>
 }

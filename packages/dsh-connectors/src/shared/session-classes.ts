@@ -1,5 +1,12 @@
 import type { SessionClass } from "../contract"
 
+export function sessionClassKnown(
+  sessionClasses: readonly SessionClass[] | undefined,
+  id: string,
+): boolean {
+  return (sessionClasses ?? []).some((candidate) => candidate.id === id)
+}
+
 export function sessionClassMatches(
   sessionClasses: readonly SessionClass[],
   sessionClass: string | undefined,

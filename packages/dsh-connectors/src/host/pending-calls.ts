@@ -14,6 +14,8 @@ export interface NewPendingCall {
   readonly sessionClass?: string
   readonly waitMs: number
   readonly ttlMs: number
+  readonly createdAt?: number
+  readonly approvedAt?: number
 }
 
 export interface PendingCalls {
@@ -51,7 +53,8 @@ export function createPendingCalls(deps: PendingCallsDeps): PendingCalls {
         ...(input.sessionClass === undefined ? {} : { sessionClass: input.sessionClass }),
         waitMs: input.waitMs,
         ttlMs: input.ttlMs,
-        createdAt: deps.now(),
+        createdAt: input.createdAt ?? deps.now(),
+        ...(input.approvedAt === undefined ? {} : { approvedAt: input.approvedAt }),
       }
       await deps.repository.putPendingCall(record)
       return record

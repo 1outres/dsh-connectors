@@ -84,6 +84,7 @@ export interface PendingCallRecord {
   readonly waitMs: number
   readonly ttlMs: number
   readonly createdAt: number
+  readonly approvedAt?: number
   readonly usedAt?: number
 }
 
@@ -107,6 +108,7 @@ export const pendingCallRecordSchema: z.ZodType<PendingCallRecord> = z.strictObj
   waitMs: z.number().int().nonnegative(),
   ttlMs: z.number().int().positive(),
   createdAt: z.number().int().nonnegative(),
+  approvedAt: z.number().int().nonnegative().optional(),
   usedAt: z.number().int().nonnegative().optional(),
 })
 
@@ -124,8 +126,8 @@ export const consentRecordSchema: z.ZodType<ConsentRecord> = z.strictObject({
 
 export const CONNECTORS_DOMAIN = {
   name: "dsh_connectors",
-  version: 2,
-  compatibleVersions: [1],
+  version: 3,
+  compatibleVersions: [1, 2],
   tables: {
     entries: { valueSchema: entryRecordSchema },
     entry_states: { valueSchema: entryStateRecordSchema },

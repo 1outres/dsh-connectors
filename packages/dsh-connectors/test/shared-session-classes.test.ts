@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { SessionClass } from "../src/contract"
 import {
+  sessionClassKnown,
   sessionClassMatches,
   sessionClassOffered,
   sessionClassProblem,
@@ -13,6 +14,13 @@ const classes: readonly SessionClass[] = [
 ]
 
 describe("session classes", () => {
+  it("knows the class ids the target kind declares", () => {
+    expect(sessionClassKnown(classes, "main")).toBe(true)
+    expect(sessionClassKnown(classes, "working")).toBe(true)
+    expect(sessionClassKnown(classes, "other")).toBe(false)
+    expect(sessionClassKnown(undefined, "main")).toBe(false)
+  })
+
   it("matches the required class itself or a class within it", () => {
     expect(sessionClassMatches(classes, "main", "main")).toBe(true)
     expect(sessionClassMatches(classes, "main", "working")).toBe(true)

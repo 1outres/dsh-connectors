@@ -222,9 +222,16 @@ export interface EffectiveValuesArguments {
   readonly escalate?: (request: EscalationRequest) => Permission
 }
 
+export function effectiveAccounts(
+  base: EntryValues,
+  override: TargetOverride | undefined,
+): readonly string[] {
+  return override?.accounts ?? base.accounts
+}
+
 export function effectiveValues(args: EffectiveValuesArguments): EntryValues {
   const { definition, base, override, targetKind, entry, target, escalate } = args
-  const accounts = override?.accounts ?? base.accounts
+  const accounts = effectiveAccounts(base, override)
   const settings: Record<string, string | number | boolean> = {
     ...(definition?.settings === undefined ? {} : defaultSettingValues(definition.settings)),
     ...base.settings,

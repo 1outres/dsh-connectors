@@ -54,10 +54,10 @@ const openRepository = async () => {
 }
 
 describe("the connectors storage domain", () => {
-  it("is dsh_connectors version 2 with the entry, pending call and consent tables", () => {
+  it("is dsh_connectors version 3 with the entry, pending call and consent tables", () => {
     expect(CONNECTORS_DOMAIN.name).toBe("dsh_connectors")
-    expect(CONNECTORS_DOMAIN.version).toBe(2)
-    expect(CONNECTORS_DOMAIN.compatibleVersions).toEqual([1])
+    expect(CONNECTORS_DOMAIN.version).toBe(3)
+    expect(CONNECTORS_DOMAIN.compatibleVersions).toEqual([1, 2])
     expect(Object.keys(CONNECTORS_DOMAIN.tables).sort()).toEqual([
       "consents",
       "entries",
@@ -105,6 +105,34 @@ describe("the connectors storage domain", () => {
         createdAt: 10,
       }).success,
     ).toBe(true)
+    expect(
+      pendingCallRecordSchema.safeParse({
+        token: "t1",
+        target: bot,
+        entryId: "e1",
+        toolName: "wiki_search",
+        args: { query: "x" },
+        preview: { title: "Search", fields: [] },
+        waitMs: 1000,
+        ttlMs: 2000,
+        createdAt: 10,
+        approvedAt: 20,
+      }).success,
+    ).toBe(true)
+    expect(
+      pendingCallRecordSchema.safeParse({
+        token: "t1",
+        target: bot,
+        entryId: "e1",
+        toolName: "wiki_search",
+        args: { query: "x" },
+        preview: { title: "Search", fields: [] },
+        waitMs: 1000,
+        ttlMs: 2000,
+        createdAt: 10,
+        approvedAt: -1,
+      }).success,
+    ).toBe(false)
     expect(
       pendingCallRecordSchema.safeParse({
         token: "",
