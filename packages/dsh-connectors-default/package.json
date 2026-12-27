@@ -17,6 +17,12 @@
     "./linear-provider": "./lib/linear-provider/index.js",
     "./linear-provider/icon": "./rows/linear-provider/icon.svg",
     "./linear-provider/locale/*.json": "./rows/linear-provider/locale/*.json",
+    "./github": "./lib/github/index.js",
+    "./github/icon": "./rows/github/icon.svg",
+    "./github/locale/*.json": "./rows/github/locale/*.json",
+    "./github-provider": "./lib/github-provider/index.js",
+    "./github-provider/icon": "./rows/github-provider/icon.svg",
+    "./github-provider/locale/*.json": "./rows/github-provider/locale/*.json",
     "./mail-service": {
       "types": "./lib/mail-service.d.ts",
       "default": "./lib/mail-service.js"

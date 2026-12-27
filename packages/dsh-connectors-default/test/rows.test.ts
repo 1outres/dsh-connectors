@@ -11,6 +11,8 @@ import * as cloudflareRow from "../src/cloudflare/index"
 import * as cloudflareProviderRow from "../src/cloudflare-provider/index"
 import * as gcalRow from "../src/gcal/index"
 import * as gdriveRow from "../src/gdrive/index"
+import * as githubRow from "../src/github/index"
+import * as githubProviderRow from "../src/github-provider/index"
 import * as gmailRow from "../src/gmail/index"
 import * as googleRow from "../src/google/index"
 import * as lettucemeetRow from "../src/lettucemeet/index"
@@ -179,6 +181,8 @@ describe("the default connector rows", () => {
       notionProviderRow,
       cloudflareRow,
       cloudflareProviderRow,
+      githubRow,
+      githubProviderRow,
     ]) {
       expect(row.inject).toContain("connectorHub")
       expect(row.name).toMatch(/^connector-[a-z0-9-]+$/)
@@ -266,6 +270,14 @@ describe("the default connector rows", () => {
     expect([...connectors.keys()]).toEqual(["notion"])
   })
 
+  it("register the GitHub provider and connector", () => {
+    const { ctx, connectors, providers } = fakeContext()
+    githubProviderRow.apply(ctx as never)
+    githubRow.apply(ctx as never)
+    expect([...providers.keys()]).toEqual(["github"])
+    expect([...connectors.keys()]).toEqual(["github"])
+  })
+
   it("provide the sender policy service and give new accounts an ask policy", async () => {
     const { ctx, services, owners } = fakeContext()
     await mailRow.apply(ctx as never)
@@ -320,6 +332,7 @@ describe("the default connector rows", () => {
       gmailRow,
       gcalRow,
       gdriveRow,
+      githubRow,
       lettucemeetRow,
       linearRow,
       notionRow,
@@ -337,6 +350,7 @@ describe("the default connector rows", () => {
       linear: "linear",
       outline: "outline",
       notion: "notion",
+      github: "github",
       redmine: "redmine",
       lettucemeet: "lettucemeet",
       protonmail: "proton",

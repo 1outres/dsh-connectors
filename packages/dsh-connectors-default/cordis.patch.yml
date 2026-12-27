@@ -19,6 +19,8 @@
       name: "@loutres/dsh-connectors-default/notion-provider"
     - id: connector-cloudflare-provider
       name: "@loutres/dsh-connectors-default/cloudflare-provider"
+    - id: connector-github-provider
+      name: "@loutres/dsh-connectors-default/github-provider"
     - id: connector-gmail
       name: "@loutres/dsh-connectors-default/gmail"
     - id: connector-gcal
@@ -41,3 +43,5 @@
       name: "@loutres/dsh-connectors-default/linear"
     - id: connector-linear-provider
       name: "@loutres/dsh-connectors-default/linear-provider"
+    - id: connector-github
+      name: "@loutres/dsh-connectors-default/github"
