@@ -1,0 +1,105 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - name: Check the tag, the package versions and CONTRACT_VERSION
+        run: node scripts/release/check-versions.mjs "$GITHUB_REF_NAME"
+      - name: Check the tagged commit is on main or a release branch
+        run: node scripts/release/check-branch.mjs "$GITHUB_SHA"
+
+  check:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: [verify, check]
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Check what the tarballs name for workspace dependencies
+        run: node scripts/release/check-packed.mjs
+      - name: Publish to npm (versions already on npm are skipped)
+        run: >-
+          pnpm -r --filter './packages/*' publish
+          --access public --provenance --no-git-checks
+          --publish-wait-timeout 1800000 --report-summary
+      - name: Report what npm serves
+        if: failure()
+        run: node scripts/release/check-published.mjs
+      - name: Summarize
+        if: always()
+        run: |
+          if [ -f pnpm-publish-summary.json ]; then
+            {
+              echo "### Published to npm"
+              node -e 'for (const p of require("./pnpm-publish-summary.json").publishedPackages) console.log("- " + p.name + "@" + p.version)'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          existing=$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate \
+            --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | \"\(.id) \(.draft)\"")
+          if [ -n "$existing" ]; then
+            read -r id draft <<<"$existing"
+            if [ "$draft" = true ]; then
+              gh api --method PATCH "repos/$GH_REPO/releases/$id" -F draft=false -f make_latest=true >/dev/null
+              echo "Published the draft release $GITHUB_REF_NAME with its notes."
+            else
+              echo "The release $GITHUB_REF_NAME exists already."
+            fi
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "dsh-connectors $version" --generate-notes \
+            --notes "Installs @loutres/dsh-connectors@$version and @loutres/dsh-connectors-default@$version from npm for DeepSeek Harness."
