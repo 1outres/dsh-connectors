@@ -4,11 +4,11 @@ import { AgentToolRegistry } from "@deepseek-ai/dsh-tools/pipeline"
 export type HostToolAgent = Parameters<AgentToolRegistry["set"]>[0]
 type ToolAgent = HostToolAgent
 
-export type HostToolAvailability = (agent: HostToolAgent) => boolean
+export type HostToolAvailability = (agent: HostToolAgent) => ReadonlySet<string>
 
 interface Offer {
   readonly definition: ToolDefinition
-  readonly available: HostToolAvailability
+  readonly names: HostToolAvailability
 }
 
 export class HostAgentTools {
@@ -28,12 +28,12 @@ export class HostAgentTools {
     return (agent) => this.registry.getAll(agent)
   }
 
-  register(definition: ToolDefinition, available: HostToolAvailability): () => void {
+  register(definition: ToolDefinition, names: HostToolAvailability): () => void {
     if (this.offers.has(definition.name)) {
       throw new Error(`tool "${definition.name}" is already offered here`)
     }
     const dispose = this.registry.register(definition)
-    this.offers.set(definition.name, { definition, available })
+    this.offers.set(definition.name, { definition, names })
     this.refreshAgents()
     return () => {
       this.offers.delete(definition.name)
@@ -58,8 +58,14 @@ export class HostAgentTools {
   refresh(agent: ToolAgent): void {
     this.agents.add(agent)
     const names: string[] = []
+    const groups = new Map<HostToolAvailability, ReadonlySet<string>>()
     for (const offer of this.offers.values()) {
-      if (offer.available(agent)) names.push(offer.definition.name)
+      let offered = groups.get(offer.names)
+      if (offered === undefined) {
+        offered = offer.names(agent)
+        groups.set(offer.names, offered)
+      }
+      if (offered.has(offer.definition.name)) names.push(offer.definition.name)
     }
     const key = names.join("\u0000")
     if (this.shown.get(agent) === key) return

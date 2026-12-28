@@ -143,7 +143,7 @@ export function createConnectorEntries(deps: ConnectorEntriesDeps): ConnectorEnt
     if (kind === undefined) {
       throw new Error(`connector-hub: target kind "${target.kind}" is not registered`)
     }
-    const view = kind.list().find((candidate) => sameTarget(candidate, target))
+    const view = deps.kinds.view(target)
     if (view === undefined) {
       throw new Error(`connector-hub: target "${target.kind}/${target.id}" is not listed`)
     }

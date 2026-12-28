@@ -128,6 +128,7 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     pending,
     attachments,
     operations,
+    memo,
     warn: deps.warn,
   })
   const definitions = createDefinitionResolver({

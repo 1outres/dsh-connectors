@@ -7,13 +7,18 @@ import {
   type TargetKind,
   type TargetView,
 } from "../src/contract"
-import { HostAgentTools, type HostToolAgent } from "../src/host/agent-tools"
+import {
+  HostAgentTools,
+  type HostToolAgent,
+  type HostToolAvailability,
+} from "../src/host/agent-tools"
 import { catalogSource } from "../src/host/catalog-source"
 import type { HostToolMount } from "../src/host/host-tools"
 import { addCatalogEntry, emptyValues, hubFixture, target, targetKind } from "./support/hub"
 
 interface Mounted {
   readonly definition: ToolDefinition
+  readonly offered: HostToolAvailability
   readonly available: (agent: HostToolAgent) => boolean
   disposed: boolean
 }
@@ -22,13 +27,21 @@ function fakeMount() {
   const mounted = new Map<string, Mounted>()
   let refreshes = 0
   const mount: HostToolMount = {
-    register(definition, available) {
-      const entry: Mounted = { definition, available, disposed: false }
+    register(definition, offered) {
+      const entry: Mounted = {
+        definition,
+        offered,
+        available: (agent) => offered(agent).has(definition.name),
+        disposed: false,
+      }
       mounted.set(definition.name, entry)
       return () => {
         entry.disposed = true
         if (mounted.get(definition.name) === entry) mounted.delete(definition.name)
       }
+    },
+    batch(work) {
+      work()
     },
     refreshAll() {
       refreshes += 1
@@ -217,7 +230,8 @@ describe("Host target surfaces", () => {
     await s.add()
     const hostTools = new HostAgentTools()
     const unmount = s.fixture.runtime.mountHostSurface("room", {
-      register: (definition, available) => hostTools.register(definition, available),
+      register: (definition, offered) => hostTools.register(definition, offered),
+      batch: (work) => hostTools.batch(work),
       refreshAll: () => {
         hostTools.refreshAll()
       },

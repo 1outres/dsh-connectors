@@ -10,7 +10,7 @@ import type {
   ToolOutcome,
   ToolResult,
 } from "../contract"
-import type { HostToolAgent } from "./agent-tools"
+import type { HostToolAgent, HostToolAvailability } from "./agent-tools"
 import type { TargetKindRegistry } from "./kinds"
 import type { Offer, Pipeline } from "./pipeline"
 import { hostOffers, surfaceToolOf } from "./surfaces"
@@ -18,7 +18,8 @@ import { hostOffers, surfaceToolOf } from "./surfaces"
 type ContentBlocks = ReturnType<ToolDefinition["output"]["render"]>
 
 export interface HostToolMount {
-  register(definition: ToolDefinition, available: (agent: HostToolAgent) => boolean): () => void
+  register(definition: ToolDefinition, offered: HostToolAvailability): () => void
+  batch(work: () => void): void
   refreshAll(): void
 }
 
@@ -130,27 +131,30 @@ export function mountHostSurface(deps: HostToolsDeps): () => void {
   const registered = new Map<string, { readonly offer: Offer; readonly dispose: () => void }>()
   const signatureOf = (offer: Offer) =>
     JSON.stringify([offer.description, offer.inputSchema, offer.readOnly, offer.mayAsk])
-  const available =
-    (name: string) =>
-    (agent: HostToolAgent): boolean => {
-      const mapped = targetOf(surface, agent.id)
-      if (!mapped.ok) return false
-      return deps.pipeline.offers(mapped.target).some((offer) => offer.name === name)
-    }
+  const offered = (agent: HostToolAgent): ReadonlySet<string> => {
+    const mapped = targetOf(surface, agent.id)
+    if (!mapped.ok) return new Set()
+    return new Set(deps.pipeline.offers(mapped.target).map((offer) => offer.name))
+  }
   const sync = () => {
     const wanted = new Map(hostOffers(deps, id).map((offer) => [offer.name, offer]))
-    for (const [name, entry] of [...registered]) {
-      const next = wanted.get(name)
-      if (next !== undefined && signatureOf(next) === signatureOf(entry.offer)) continue
-      entry.dispose()
-      registered.delete(name)
-    }
-    for (const [name, offer] of wanted) {
-      if (registered.has(name)) continue
-      const dispose = deps.tools.register(definitionOf(offer, deps), available(name))
-      registered.set(name, { offer, dispose })
-    }
-    deps.tools.refreshAll()
+    let changed = false
+    deps.tools.batch(() => {
+      for (const [name, entry] of [...registered]) {
+        const next = wanted.get(name)
+        if (next !== undefined && signatureOf(next) === signatureOf(entry.offer)) continue
+        entry.dispose()
+        registered.delete(name)
+        changed = true
+      }
+      for (const [name, offer] of wanted) {
+        if (registered.has(name)) continue
+        const dispose = deps.tools.register(definitionOf(offer, deps), offered)
+        registered.set(name, { offer, dispose })
+        changed = true
+      }
+    })
+    if (!changed) deps.tools.refreshAll()
   }
   sync()
   const off = deps.subscribe(sync)

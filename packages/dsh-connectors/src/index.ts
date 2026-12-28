@@ -665,7 +665,8 @@ export async function apply(ctx: Context): Promise<void> {
       for (const agent of agents.list())
         hostTools.refresh(agent as unknown as Parameters<HostAgentTools["refresh"]>[0])
       const mount: HostToolMount = {
-        register: (definition, available) => hostTools.register(definition, available),
+        register: (definition, offered) => hostTools.register(definition, offered),
+        batch: (work) => hostTools.batch(work),
         refreshAll: () => {
           hostTools.refreshAll()
         },

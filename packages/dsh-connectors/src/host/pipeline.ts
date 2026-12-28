@@ -118,7 +118,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
   const targetViewOf = (target: TargetRef): { view: TargetView; kind: TargetKind } | undefined => {
     const kind = deps.kinds.get(target.kind)
     if (kind === undefined) return undefined
-    const view = kind.list().find((candidate) => sameTarget(candidate, target))
+    const view = deps.kinds.view(target)
     return view === undefined ? undefined : { view, kind }
   }
 

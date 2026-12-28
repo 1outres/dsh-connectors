@@ -109,6 +109,7 @@ function workspaceSetup(
     readonly subprocess?: HostSubprocess
     readonly consents?: ConsentStore
     readonly hosts?: ReadonlyMap<string, string>
+    readonly workspace?: (id: string) => WorkspaceTarget | undefined
   } = {},
 ) {
   const targets = [
@@ -140,7 +141,7 @@ function workspaceSetup(
   const consents = options.consents ?? hubFixture().runtime.consents
   const deps: WorkspaceKindDeps = {
     targets: () => targets,
-    workspace: (id) => targets.find((workspace) => workspace.id === id),
+    workspace: options.workspace ?? ((id) => targets.find((workspace) => workspace.id === id)),
     subscribe(listener) {
       listeners.add(listener)
       return () => {
@@ -227,6 +228,32 @@ describe("the Workspace target kind", () => {
       "process",
       "files.write",
     ])
+  })
+
+  it("answers capability keys without looking up the workspace", () => {
+    let lookups = 0
+    const workspaceTargets = [
+      { id: "w1", title: "Project", path: "/src/project" },
+      { id: "w2", title: "Other", path: "/src/other" },
+    ]
+    const s = workspaceSetup({
+      targets: workspaceTargets,
+      workspace: (id) => {
+        lookups += 1
+        return workspaceTargets.find((workspace) => workspace.id === id)
+      },
+    })
+    expect(s.kind.capabilities({ kind: "workspace", id: "w1" }).keys).toEqual([
+      "files.read",
+      "process",
+      "files.write",
+    ])
+    expect(lookups).toBe(0)
+    const missing = s.kind.capabilities({ kind: "workspace", id: "missing" })
+    expect(() => missing.open("files.read", scope())).toThrow(
+      'the Workspace "missing" no longer exists',
+    )
+    expect(lookups).toBe(1)
   })
 
   it("refuses its capabilities for a session whose Agent runs its tools on an execution host", () => {

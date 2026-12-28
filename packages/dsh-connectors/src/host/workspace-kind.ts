@@ -82,12 +82,12 @@ export function createWorkspaceKind(deps: WorkspaceKindDeps): TargetKind {
       return deps.subscribe(listener)
     },
     capabilities(target: TargetRef): TargetCapabilities {
-      const workspace = deps.workspace(target.id)
       const keys: CapabilityKey[] = ["files.read", "process"]
       if (deps.writing.available()) keys.push("files.write")
       return {
         keys,
         open<K extends CapabilityKey>(key: K, scope: CapabilityScope): Capabilities[K] {
+          const workspace = deps.workspace(target.id)
           if (workspace === undefined)
             throw new Error(`the Workspace "${target.id}" no longer exists`)
           const hostId =

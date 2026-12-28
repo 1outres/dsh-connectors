@@ -14,6 +14,7 @@ import { sameTarget } from "../shared/entries"
 import { sessionClassProblem } from "../shared/session-classes"
 import type { ConnectorAttachments } from "./attachments"
 import type { ConsentStore } from "./consents"
+import type { Memo } from "./memo"
 import type { PendingCalls } from "./pending-calls"
 import type { WriteQueue } from "./queue"
 import type { ConnectorRepository } from "./repository"
@@ -26,6 +27,8 @@ export interface TargetKindOperations {
 export interface TargetKindRegistry {
   register(kind: TargetKind): TargetKindHandle
   get(kindId: string): TargetKind | undefined
+  view(target: TargetRef): TargetView | undefined
+  views(kindId: string): readonly TargetView[]
   list(): readonly TargetKind[]
   targets(): readonly TargetView[]
   disposeAll(): void
@@ -39,6 +42,7 @@ export interface TargetKindRegistryDeps {
   readonly pending: PendingCalls
   readonly attachments: ConnectorAttachments
   readonly operations: TargetKindOperations
+  readonly memo: Memo
   readonly warn: (message: string) => void
 }
 
@@ -52,6 +56,18 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 
 export function createTargetKindRegistry(deps: TargetKindRegistryDeps): TargetKindRegistry {
   const records = new Map<string, KindRecord>()
+
+  const keptViewsOf = (record: KindRecord): Map<string, TargetView> =>
+    deps.memo.get(`views:${record.kind.id}`, () => {
+      const views = new Map<string, TargetView>()
+      for (const view of record.kind.list()) views.set(view.id, view)
+      return views
+    })
+
+  const liveViewOf = (record: KindRecord, target: TargetRef): TargetView | undefined =>
+    record.kind
+      .list()
+      .find((candidate) => candidate.kind === target.kind && candidate.id === target.id)
 
   const cleanupTarget = (target: TargetRef): Promise<void> =>
     deps.queue.run(async () => {
@@ -145,11 +161,27 @@ export function createTargetKindRegistry(deps: TargetKindRegistryDeps): TargetKi
     get(kindId) {
       return records.get(kindId)?.kind
     },
+    view(target) {
+      const record = records.get(target.kind)
+      if (record === undefined) return undefined
+      const kept = keptViewsOf(record)
+      const found = kept.get(target.id)
+      if (found !== undefined) return found
+      const fresh = liveViewOf(record, target)
+      if (fresh === undefined) return undefined
+      kept.set(fresh.id, fresh)
+      return fresh
+    },
+    views(kindId) {
+      const record = records.get(kindId)
+      if (record === undefined) return []
+      return [...keptViewsOf(record).values()]
+    },
     list() {
       return [...records.values()].map((record) => record.kind)
     },
     targets() {
-      return [...records.values()].flatMap((record) => [...record.kind.list()])
+      return [...records.values()].flatMap((record) => [...keptViewsOf(record).values()])
     },
     disposeAll() {
       for (const record of records.values()) record.unsubscribe?.()

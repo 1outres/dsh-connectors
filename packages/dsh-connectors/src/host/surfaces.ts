@@ -95,7 +95,7 @@ export function hostOffers(
     throw new Error(`connector-hub: target kind "${kindId}" has no host surface`)
   }
   const merged = new Map<string, Offer>()
-  for (const target of kind.list()) {
+  for (const target of deps.kinds.views(kindId)) {
     for (const offer of deps.pipeline.offers({ kind: target.kind, id: target.id })) {
       const previous = merged.get(offer.name)
       if (previous === undefined) {
