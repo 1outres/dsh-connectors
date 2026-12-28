@@ -5,6 +5,7 @@ import { connectionLabel } from "./rows"
 export interface ToolRow {
   readonly tool: ToolView
   readonly effective: Permission
+  readonly stored: Permission | undefined
   readonly changed: boolean
 }
 
@@ -15,6 +16,11 @@ export interface AccountPermissionRow {
   readonly changed: boolean
 }
 
+export interface ToolPermissionRows {
+  readonly row: ToolRow
+  readonly accounts: readonly AccountPermissionRow[]
+}
+
 function ownsValues(subject: PageSubject, entry: EntryView): boolean {
   return subject.kind === "global" || entry.scope.kind === "target"
 }
@@ -22,13 +28,17 @@ function ownsValues(subject: PageSubject, entry: EntryView): boolean {
 export function toolRows(subject: PageSubject, entry: EntryView): ToolRow[] {
   if (entry.state.kind !== "built") return []
   const owns = ownsValues(subject, entry)
-  return entry.state.definition.tools.map((tool) => ({
-    tool,
-    effective: entry.values.permissions[tool.name] ?? tool.permission,
-    changed: owns
-      ? entry.base.permissions[tool.name] !== undefined
-      : entry.override?.permissions?.[tool.name]?.permission !== undefined,
-  }))
+  return entry.state.definition.tools.map((tool) => {
+    const stored = owns
+      ? entry.base.permissions[tool.name]
+      : entry.override?.permissions?.[tool.name]?.permission
+    return {
+      tool,
+      effective: entry.values.permissions[tool.name] ?? tool.permission,
+      stored,
+      changed: stored !== undefined,
+    }
+  })
 }
 
 export function accountRows(
@@ -52,6 +62,17 @@ export function accountRows(
       },
     ]
   })
+}
+
+export function permissionRows(
+  subject: PageSubject,
+  entry: EntryView,
+  connections: readonly ConnectionView[],
+): ToolPermissionRows[] {
+  return toolRows(subject, entry).map((row) => ({
+    row,
+    accounts: accountRows(subject, entry, row, connections),
+  }))
 }
 
 export function settingChanged(subject: PageSubject, entry: EntryView, key: string): boolean {

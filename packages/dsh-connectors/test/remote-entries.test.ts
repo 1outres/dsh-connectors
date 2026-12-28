@@ -5,8 +5,8 @@ import { addCatalogEntry, emptyValues, entrySetup } from "./support/hub"
 const owner = { kind: "owner" }
 const guest = { kind: "guest" }
 
-function setup() {
-  const s = entrySetup()
+function setup(options: Parameters<typeof entrySetup>[0] = {}) {
+  const s = entrySetup(options)
   const handlers = createEntriesHandlers({ hub: s.hub, insight: s.fixture.runtime.insight })
   return { ...s, handlers }
 }
@@ -155,5 +155,87 @@ describe("the entries Remote", () => {
     const seen = changes
     await s.hub.entries.remove("entry-1")
     expect(changes).toBe(seen)
+  })
+
+  it("keeps two quick permission edits that start from the same old override", async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let reached: () => void = () => {}
+    const reachedPromise = new Promise<void>((resolve) => {
+      reached = resolve
+    })
+    let firstPut = true
+    const s = setup({
+      wrapRepository: (repository) => ({
+        ...repository,
+        async putOverride(target, entryId, override) {
+          if (firstPut) {
+            firstPut = false
+            reached()
+            await gate
+          }
+          await repository.putOverride(target, entryId, override)
+        },
+      }),
+    })
+    const wiki = await addCatalogEntry(s, "wiki")
+    const subject = { kind: "target", target: { kind: "bot", id: "b1" } }
+    const first = s.handlers.editEntry(owner, subject, wiki.id, {
+      kind: "permission",
+      tool: "search",
+      permission: "ask",
+    })
+    await reachedPromise
+    const second = s.handlers.editEntry(owner, subject, wiki.id, {
+      kind: "permission",
+      tool: "edit",
+      permission: "allow",
+    })
+    release()
+    expect(await Promise.all([first, second])).toEqual([
+      { ok: true, entryId: wiki.id },
+      { ok: true, entryId: wiki.id },
+    ])
+    expect(s.hub.entries.override(s.bot1, wiki.id)?.permissions).toEqual({
+      search: { permission: "ask" },
+      edit: { permission: "allow" },
+    })
+  })
+
+  it("runs the next edit after a failed one", async () => {
+    let fail = true
+    const s = setup({
+      wrapRepository: (repository) => ({
+        ...repository,
+        async putOverride(target, entryId, override) {
+          if (fail) {
+            fail = false
+            throw new Error("the store is busy")
+          }
+          await repository.putOverride(target, entryId, override)
+        },
+      }),
+    })
+    const wiki = await addCatalogEntry(s, "wiki")
+    const subject = { kind: "target", target: { kind: "bot", id: "b1" } }
+    await expect(
+      s.handlers.editEntry(owner, subject, wiki.id, {
+        kind: "permission",
+        tool: "search",
+        permission: "ask",
+      }),
+    ).rejects.toThrow(/the store is busy/)
+    await expect(
+      s.handlers.editEntry(owner, subject, wiki.id, {
+        kind: "permission",
+        tool: "edit",
+        permission: "allow",
+      }),
+    ).resolves.toEqual({ ok: true, entryId: wiki.id })
+    expect(s.hub.entries.override(s.bot1, wiki.id)?.permissions).toEqual({
+      edit: { permission: "allow" },
+    })
   })
 })

@@ -10,6 +10,7 @@ import { planEdit } from "../../shared/edits"
 import { sameTarget } from "../../shared/entries"
 import { entryRefusalText, switchRefusalText, type TextLabels } from "../../shared/hub-texts"
 import type { HubOverview, HubPage, HubResult } from "../../shared/hub-views"
+import { createWriteQueue } from "../queue"
 import { type RemoteCaller, requireOwner } from "./caller"
 import { overviewOf, type PageDeps, pageOf } from "./pages"
 import {
@@ -60,6 +61,7 @@ const REMOVED: ConnectorText = {
 
 export function createEntriesHandlers(deps: EntriesHandlerDeps): EntriesHandlers {
   const { hub, insight } = deps
+  const edits = createWriteQueue()
   const labels: TextLabels = {
     kind: (kindId) => insight.kinds().find((kind) => kind.id === kindId)?.name ?? { en: kindId },
     connector: (connectorId) =>
@@ -126,21 +128,23 @@ export function createEntriesHandlers(deps: EntriesHandlerDeps): EntriesHandlers
       const subject = parsed(pageSubject, rawSubject, "the page")
       const id = parsed(entryId, rawEntry, "the entry")
       const edit = parsed(entryEdit, rawEdit, "the change")
-      const entry = hub.entries.get(id)
-      if (entry === undefined) return problem(REMOVED)
-      const override =
-        subject.kind === "target" ? hub.entries.override(subject.target, id) : undefined
-      const plan = planEdit({ subject, entry, override, edit })
-      switch (plan.kind) {
-        case "refused":
-          return problem(plan.problem)
-        case "base":
-          return entryResult(await hub.entries.setBase(id, plan.base))
-        case "initially":
-          return entryResult(await hub.entries.setInitially(id, plan.initially))
-        case "override":
-          return overrideResult(id, await hub.entries.setOverride(plan.target, id, plan.override))
-      }
+      return edits.run(async () => {
+        const entry = hub.entries.get(id)
+        if (entry === undefined) return problem(REMOVED)
+        const override =
+          subject.kind === "target" ? hub.entries.override(subject.target, id) : undefined
+        const plan = planEdit({ subject, entry, override, edit })
+        switch (plan.kind) {
+          case "refused":
+            return problem(plan.problem)
+          case "base":
+            return entryResult(await hub.entries.setBase(id, plan.base))
+          case "initially":
+            return entryResult(await hub.entries.setInitially(id, plan.initially))
+          case "override":
+            return overrideResult(id, await hub.entries.setOverride(plan.target, id, plan.override))
+        }
+      })
     },
     async retry(caller, rawTarget, rawEntry) {
       requireOwner(caller, MANAGES)
