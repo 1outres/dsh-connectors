@@ -53,7 +53,7 @@ API の応答は Zod で読む。知らない形は失敗にする。状態と�
 
 ## API の前提
 
-ベース URL はプロバイダーで聞く。クラウドの例は `https://scrapbox.io`。オンプレ版もある。
+ベース URL はプロバイダーで聞く。既定は `https://scrapbox.io`。オンプレ版もある。
 
 認証はすべて `x-personal-access-token` ヘッダーで行う。PAT は通常 `pat_` で始まる 68 文字（`pat_` と 64 文字の 16 進数）だが、コネクターは形を検査しない。PAT は `<ベース URL>/settings/personal-access-tokens` で作る。
 
@@ -99,20 +99,22 @@ API の応答は Zod で読む。知らない形は失敗にする。状態と�
 
 ## アカウント
 
-プロバイダーは `credential`。サーバーは入力式で、PAT は秘密の入力欄。
+プロバイダーは `credential`。サーバーは入力式で、フォームは `https://scrapbox.io` から始まる。PAT は秘密の入力欄。
 
-| 項目   | 値                                                                                                       |
-| ------ | -------------------------------------------------------------------------------------------------------- |
-| id     | `scrapbox`                                                                                               |
-| 名前   | Cosense                                                                                                  |
-| guide  | `https://scrapbox.io/help/Personal_Access_Token`                                                         |
-| server | 入力式。ラベルは「Cosense URL」。例は `https://scrapbox.io`。`/api` とプロジェクト名は付けない。         |
-| fields | `pat`（secret）                                                                                          |
-| http   | `secret: "pat"`、`authorization: { kind: "header", name: "x-personal-access-token" }`、`rejected: [401]` |
+| 項目   | 値                                                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| id     | `scrapbox`                                                                                                                     |
+| 名前   | Cosense                                                                                                                        |
+| guide  | `https://scrapbox.io/help/Personal_Access_Token`                                                                               |
+| server | 入力式。ラベルは「Cosense URL」。既定は `https://scrapbox.io`。例は `https://scrapbox.io`。`/api` とプロジェクト名は付けない。 |
+| fields | `pat`（secret）                                                                                                                |
+| http   | `secret: "pat"`、`authorization: { kind: "header", name: "x-personal-access-token" }`、`rejected: [401]`                       |
 
 | key   | 種類   | ラベル                | 説明                                                                          | 制約                                                           |
 | ----- | ------ | --------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `pat` | secret | Personal Access Token | Cosense の「設定 → Personal access tokens」で作る。`connect.sid` は使わない。 | 空でないこと、最大 512 文字。形は `/api/users/me` で判定する。 |
+
+サーバーの `default` は `https://scrapbox.io` にする。フォームはこの値から始まり、オンプレ版では owner が変える。基盤は空の入力を補わない。`help` に、`/api` とプロジェクト名を付けないことを書く。
 
 PAT の形は入力欄で検査せず、`GET /api/users/me` で判定する。200 で `isGuest` が真でなく、`id` が空でなければ成功にする。`isGuest: true` は PAT が受け付けられなかったものとして失敗にする。
 

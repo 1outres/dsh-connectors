@@ -6,6 +6,7 @@ import {
   type CredentialHttpScheme,
   type CredentialRequest,
   type CredentialResponse,
+  MAX_CREDENTIAL_QUERY_VALUES,
   MAX_CREDENTIAL_RESPONSE_BYTES,
   MAX_CREDENTIAL_TIMEOUT_MS,
 } from "../../contract/providers"
@@ -56,6 +57,9 @@ const RELEASED = "this connection was released"
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
+const isTextList = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string")
+
 function pathOf(path: unknown): string {
   if (typeof path !== "string") throw new Error("the path must be text")
   if (path === "") return ""
@@ -76,6 +80,42 @@ function pathOf(path: unknown): string {
     throw new Error(`the path ${JSON.stringify(path)} is not a plain path below the server`)
   }
   return path
+}
+
+function withQuery(url: URL, query: unknown): URL {
+  if (query === undefined) return url
+  if (!isRecord(query)) throw new Error("the query must be an object")
+  for (const [key, value] of Object.entries(query)) {
+    const values = typeof value === "string" ? [value] : isTextList(value) ? value : undefined
+    if (values === undefined) {
+      throw new Error(`the query value of "${key}" must be text or a list of text`)
+    }
+    if (values.length === 0) {
+      throw new Error(`the query value of "${key}" must not be an empty list`)
+    }
+    if (values.length > MAX_CREDENTIAL_QUERY_VALUES) {
+      throw new Error(
+        `the query value of "${key}" must have at most ${MAX_CREDENTIAL_QUERY_VALUES} values`,
+      )
+    }
+    for (const item of values) url.searchParams.append(key, item)
+  }
+  return url
+}
+
+function segmentsOf(segments: unknown, base: URL): string {
+  if (!isTextList(segments)) throw new Error("the segments must be a list of text")
+  if (segments.length === 0) throw new Error("the segments must not be empty")
+  const root = base.pathname === "/"
+  const encoded = segments.map((segment) => {
+    if (segment === "") throw new Error("a segment must not be empty")
+    if (segment === "." || segment === "..") throw new Error("a segment must not be . or ..")
+    if (segment.includes("\\") && !root) {
+      throw new Error("a segment with a backslash is only allowed below the server root")
+    }
+    return encodeURIComponent(segment)
+  })
+  return `/${encoded.join("/")}`
 }
 
 function limitOf(value: unknown, what: string, max: number): number {
@@ -184,19 +224,26 @@ function senderOf(options: CredentialHttpOptions): CredentialSender {
     return headers
   }
 
-  const urlOf = (path: string, query: unknown): URL => {
+  const urlOf = (input: CredentialRequest): URL => {
+    if (input.segments !== undefined) {
+      if (input.path !== undefined) {
+        throw new Error("the request must give exactly one of path and segments")
+      }
+      const url = new URL(options.server)
+      const path = segmentsOf(input.segments, base)
+      url.pathname = `${base.pathname.replace(/\/$/, "")}${path}`
+      return withQuery(url, input.query)
+    }
+    if (input.path === undefined) {
+      throw new Error("the request must give exactly one of path and segments")
+    }
+    const path = pathOf(input.path)
     const url = new URL(path === "" ? options.server : `${options.server}${path}`)
     const belowBase = path === "" ? url.pathname === base.pathname : url.pathname.startsWith(below)
     if (url.origin !== base.origin || !belowBase) {
       throw new Error(`the path ${JSON.stringify(path)} is not a plain path below the server`)
     }
-    if (query === undefined) return url
-    if (!isRecord(query)) throw new Error("the query must be an object")
-    for (const [key, value] of Object.entries(query)) {
-      if (typeof value !== "string") throw new Error(`the query value of "${key}" must be text`)
-      url.searchParams.append(key, value)
-    }
-    return url
+    return withQuery(url, input.query)
   }
 
   const authorization = async (): Promise<string> => {
@@ -232,7 +279,6 @@ function senderOf(options: CredentialHttpOptions): CredentialSender {
     if (!CREDENTIAL_METHODS.includes(input.method)) {
       throw new Error(`the method is not one of ${CREDENTIAL_METHODS.join(", ")}`)
     }
-    const path = pathOf(input.path)
     const maxBytes = limitOf(
       input.maxResponseBytes,
       "maxResponseBytes",
@@ -245,7 +291,7 @@ function senderOf(options: CredentialHttpOptions): CredentialSender {
     }
     const body = input.body === undefined ? undefined : bodyOf(input.body)
     const headers = headersOf(input.headers, body !== undefined)
-    const url = urlOf(path, input.query)
+    const url = urlOf(input)
     if (body !== undefined) headers["content-type"] = body.type
     headers[keyHeader.toLowerCase()] = await authorization()
     const timeout = options.deadline(timeoutMs)

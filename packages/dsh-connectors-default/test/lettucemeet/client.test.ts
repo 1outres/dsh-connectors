@@ -39,9 +39,18 @@ function httpFor(url: string, token: string): CredentialHttp {
           headers["content-type"] = input.body.type
         }
       }
-      const target = new URL(input.path === "" ? url : `${url}${input.path}`)
+      const target =
+        input.segments === undefined
+          ? new URL(input.path === "" ? url : `${url}${input.path}`)
+          : (() => {
+              const resolved = new URL(url)
+              const path = input.segments.map((segment) => encodeURIComponent(segment)).join("/")
+              resolved.pathname = `${resolved.pathname.replace(/\/$/, "")}/${path}`
+              return resolved
+            })()
       for (const [key, value] of Object.entries(input.query ?? {})) {
-        target.searchParams.set(key, value)
+        const values = typeof value === "string" ? [value] : value
+        for (const item of values) target.searchParams.append(key, item)
       }
       const response = await fetch(target, {
         method: input.method,

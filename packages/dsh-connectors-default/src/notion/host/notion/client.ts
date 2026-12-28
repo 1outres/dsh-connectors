@@ -1,7 +1,6 @@
 import type { ConnectorJson } from "@loutres/dsh-connectors/contract"
 import type { z } from "zod"
 import { json } from "../../../mail/library"
-import { MAX_FILTER_PROPERTIES } from "../model/limits"
 import {
   BlockListSchema,
   BlockSchema,
@@ -27,7 +26,7 @@ import {
   UserListSchema,
   UserSchema,
 } from "./answers"
-import type { NotionApi, NotionHttpMethod } from "./api"
+import type { NotionApi, NotionHttpMethod, NotionTarget } from "./api"
 import { NotionError } from "./failure"
 
 export interface PageList {
@@ -162,6 +161,14 @@ export interface NotionClient {
 
 const encoded = (id: string) => encodeURIComponent(id)
 
+function decodePropertyId(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    throw new Error("property_id is not a URL-encoded id")
+  }
+}
+
 const optional = (key: string, value: string | undefined) =>
   value === undefined ? {} : { [key]: value }
 
@@ -179,36 +186,17 @@ function parse<S extends z.ZodType>(schema: S, value: unknown, method: string): 
 export function createNotionClient(api: NotionApi): NotionClient {
   const call = (
     method: NotionHttpMethod,
-    path: string,
-    query: Readonly<Record<string, string>> | undefined,
+    target: NotionTarget,
+    query: Readonly<Record<string, string | readonly string[]>> | undefined,
     body: ConnectorJson | undefined,
     signal: AbortSignal,
   ) =>
     api.request(
       method,
-      path,
+      target,
       { ...(query === undefined ? {} : { query }), ...(body === undefined ? {} : { body }) },
       signal,
     )
-
-  const queryOnce = async (
-    id: string,
-    request: NotionQueryRequest,
-    filterProperties: readonly string[],
-    signal: AbortSignal,
-  ) => {
-    const query =
-      filterProperties.length === 0 ? undefined : { filter_properties: filterProperties[0] ?? "" }
-    const body = json({
-      ...(request.filter === undefined ? {} : { filter: request.filter }),
-      ...(request.sorts === undefined ? {} : { sorts: request.sorts }),
-      page_size: request.pageSize,
-      ...optional("start_cursor", request.startCursor),
-      ...(request.resultType === undefined ? {} : { result_type: request.resultType }),
-    })
-    const answer = await call("POST", `/v1/data_sources/${encoded(id)}/query`, query, body, signal)
-    return parse(DataSourceQueryListSchema, answer, "POST /v1/data_sources/query")
-  }
 
   return {
     async me(signal) {
@@ -277,11 +265,12 @@ export function createNotionClient(api: NotionApi): NotionClient {
       )
     },
     async pageProperty(pageId, propertyId, pageSize, startCursor, signal) {
+      const decoded = decodePropertyId(propertyId)
       return parse(
         PropertyItemSchema,
         await call(
           "GET",
-          `/v1/pages/${encoded(pageId)}/properties/${encoded(propertyId)}`,
+          ["v1", "pages", pageId, "properties", decoded],
           { page_size: String(pageSize), ...optional("start_cursor", startCursor) },
           undefined,
           signal,
@@ -323,50 +312,22 @@ export function createNotionClient(api: NotionApi): NotionClient {
     async queryDataSource(id, request, signal) {
       const wanted = request.filterProperties ?? []
       const filterProperties = wanted.includes("title") ? wanted : ["title", ...wanted]
-      if (filterProperties.length > MAX_FILTER_PROPERTIES) {
-        throw new Error(
-          `filter_properties can name at most ${MAX_FILTER_PROPERTIES} properties; use notion_get_page_properties for more`,
-        )
-      }
-      const lists =
-        filterProperties.length <= 1
-          ? [await queryOnce(id, request, filterProperties, signal)]
-          : await (async () => {
-              const answers = []
-              for (const property of filterProperties) {
-                answers.push(await queryOnce(id, request, [property], signal))
-              }
-              return answers
-            })()
-      const first = lists[0]
-      if (first === undefined) {
-        throw new Error("Notion returned no query result")
-      }
-      const merged = new Map<string, NotionSearchResult>()
-      const order: string[] = []
-      for (const list of lists) {
-        for (const result of list.results) {
-          const key = `${result.object}:${result.id}`
-          const previous = merged.get(key)
-          if (previous === undefined) {
-            merged.set(key, result)
-            order.push(key)
-            continue
-          }
-          if (previous.object === "page" && result.object === "page") {
-            merged.set(key, {
-              ...previous,
-              properties: { ...previous.properties, ...result.properties },
-            })
-          }
-        }
-      }
-      return {
-        results: order.map((key) => merged.get(key) as NotionSearchResult),
-        next_cursor: first.next_cursor,
-        has_more: first.has_more,
-        ...(first.request_status === undefined ? {} : { request_status: first.request_status }),
-      }
+      const query = { filter_properties: filterProperties }
+      const body = json({
+        ...(request.filter === undefined ? {} : { filter: request.filter }),
+        ...(request.sorts === undefined ? {} : { sorts: request.sorts }),
+        page_size: request.pageSize,
+        ...optional("start_cursor", request.startCursor),
+        ...(request.resultType === undefined ? {} : { result_type: request.resultType }),
+      })
+      const answer = await call(
+        "POST",
+        `/v1/data_sources/${encoded(id)}/query`,
+        query,
+        body,
+        signal,
+      )
+      return parse(DataSourceQueryListSchema, answer, "POST /v1/data_sources/query")
     },
     async comments(blockId, pageSize, startCursor, signal) {
       const answer = await call(

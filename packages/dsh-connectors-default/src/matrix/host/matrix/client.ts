@@ -69,8 +69,10 @@ function parsed<T>(path: string, schema: z.ZodType<T>, value: unknown): T {
   return result.data
 }
 
-function queryOf(entries: Readonly<Record<string, string | undefined>>): Record<string, string> {
-  const query: Record<string, string> = {}
+function queryOf(
+  entries: Readonly<Record<string, string | readonly string[] | undefined>>,
+): Record<string, string | readonly string[]> {
+  const query: Record<string, string | readonly string[]> = {}
   for (const [key, value] of Object.entries(entries)) {
     if (value !== undefined) query[key] = value
   }
@@ -135,7 +137,11 @@ export interface MatrixClient {
     request: CreateRoomRequest,
     signal: AbortSignal,
   ): Promise<z.infer<typeof CreateRoomSchema>>
-  join(roomIdOrAlias: string, via: string | undefined, signal: AbortSignal): Promise<string>
+  join(
+    roomIdOrAlias: string,
+    via: readonly string[] | undefined,
+    signal: AbortSignal,
+  ): Promise<string>
   leave(roomId: string, signal: AbortSignal): Promise<void>
   accountData(
     userId: string,
@@ -338,10 +344,11 @@ export function createMatrixClient(api: MatrixApi): MatrixClient {
     },
     async join(roomIdOrAlias, via, signal) {
       const path = `/_matrix/client/v3/join/${encodeURIComponent(roomIdOrAlias)}`
+      const servers = via === undefined || via.length === 0 ? undefined : [...via]
       const value = await api.call({
         method: "POST",
         path,
-        query: queryOf({ via }),
+        query: queryOf({ via: servers }),
         body: { kind: "json", value: {} },
         signal,
       })

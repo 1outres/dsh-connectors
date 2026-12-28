@@ -122,7 +122,8 @@ export function redirectOf(method: OutlineRedirectMethod, response: CredentialRe
 function requestOf(
   method: OutlineRequestMethod,
   body: OutlineBody,
-): Omit<CredentialRequest, "signal"> {
+  signal: AbortSignal,
+): CredentialRequest {
   return {
     method: "POST",
     path: `/api/${method}`,
@@ -130,12 +131,13 @@ function requestOf(
     body: { kind: "json", value: body },
     maxResponseBytes: MAX_ANSWER_BYTES,
     timeoutMs: CALL_TIMEOUT_MS,
+    signal,
   }
 }
 
 export function createOutlineApi(http: CredentialHttp): OutlineApi {
   const send = (method: OutlineRequestMethod, body: OutlineBody, signal: AbortSignal) =>
-    http.request({ ...requestOf(method, body), signal })
+    http.request(requestOf(method, body, signal))
   return {
     async call(method, body, signal) {
       return replyOf(method, await send(method, body, signal))

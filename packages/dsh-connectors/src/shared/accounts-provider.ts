@@ -219,11 +219,14 @@ function askedServerProblem(server: unknown, what: string): string | undefined {
   if ((server as { readonly kind?: unknown }).kind !== "asked") {
     return `${what}: server is neither asked nor fixed`
   }
-  const { label, help, example } = server as Record<string, unknown>
+  const { label, help, example, default: defaultValue } = server as Record<string, unknown>
   if (!hasEnglish(label)) return `${what} has no server label`
   if (help !== undefined && !hasEnglish(help)) return `${what} has a server help without English`
   if (typeof example !== "string" || example.trim() === "") {
     return `${what} has no server example`
+  }
+  if (defaultValue !== undefined && !checkServer(defaultValue).ok) {
+    return `${what}: server.default is not an http or https URL`
   }
   return undefined
 }

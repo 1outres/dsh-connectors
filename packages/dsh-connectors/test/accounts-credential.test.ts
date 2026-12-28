@@ -503,6 +503,25 @@ describe("connecting a credential account", () => {
     await s.close()
   })
 
+  it("does not fill in a default server when the sign-in sends none", async () => {
+    const s = await credentialSetup({
+      provider: {
+        server: {
+          kind: "asked",
+          label: { en: "Notes URL", ja: "Notes の URL" },
+          example: "https://notes.example.com",
+          default: "https://notes.example.com",
+        },
+      },
+    })
+    await expect(s.connect({ server: undefined })).rejects.toThrow(
+      '"server" is required to connect a new account',
+    )
+    expect(s.server.seen).toEqual([])
+    expect(s.store.list()).toEqual([])
+    await s.close()
+  })
+
   it("refuses an http server without consent and accepts it with consent", async () => {
     const s = await credentialSetup()
     await expect(s.connect({ server: "http://notes.test" })).rejects.toThrow("agree to it")

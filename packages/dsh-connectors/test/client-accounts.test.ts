@@ -9,6 +9,7 @@ import {
   CONNECTION_PROVIDER_FAILURE_CODES,
   type ConnectionProviderReadiness,
   type ConnectionProviderView,
+  type CredentialServerRule,
 } from "../src/contract"
 import { fakeFace, t, translateWith } from "./support/client"
 
@@ -33,6 +34,18 @@ const registered = (configured: boolean): ConnectionProviderView => ({
       configured,
     },
     callbackPath: "/connector-hub/oauth/callback",
+  },
+  development: false,
+})
+
+const credential = (server: CredentialServerRule): ConnectionProviderView => ({
+  id: "notes",
+  name: "Notes",
+  services: [],
+  method: {
+    kind: "credential",
+    server,
+    fields: [{ key: "api-key", kind: "secret", label: { en: "API key" }, maxLength: 40 }],
   },
   development: false,
 })
@@ -97,5 +110,34 @@ describe("a client that the provider registers itself", () => {
     )
     expect(html).toContain("Forget the registered client")
     expect(html).toContain('data-dshc-account-forget-client=""')
+  })
+})
+
+describe("the server input of a credential provider", () => {
+  it("starts with the default server when the provider gives one", () => {
+    const html = render(
+      credential({
+        kind: "asked",
+        label: { en: "Notes URL" },
+        help: { en: "Enter the address of your notes." },
+        example: "https://notes.example.com",
+        default: "https://notes.example.com",
+      }),
+    )
+    expect(html).toContain('value="https://notes.example.com"')
+    expect(html).toContain('placeholder="https://notes.example.com"')
+    expect(html).toContain("Enter the address of your notes.")
+  })
+
+  it("starts empty when the provider gives no default", () => {
+    const html = render(
+      credential({
+        kind: "asked",
+        label: { en: "Notes URL" },
+        example: "https://notes.example.com",
+      }),
+    )
+    expect(html).toContain('value=""')
+    expect(html).toContain('placeholder="https://notes.example.com"')
   })
 })

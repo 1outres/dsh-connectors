@@ -70,6 +70,7 @@ function credentialServerRuleOf(rule: CredentialServerRule): CredentialServerRul
         label: textCopy(rule.label),
         ...(rule.help === undefined ? {} : { help: textCopy(rule.help) }),
         example: rule.example,
+        ...(rule.default === undefined ? {} : { default: rule.default }),
       }
     case "fixed":
       return { kind: "fixed", url: rule.url }

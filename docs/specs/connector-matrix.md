@@ -164,14 +164,14 @@ Matrix のクライアント SDK は使わず、Client-Server API を直接呼�
 | `matrix_redact_message` | イベントを redaction で消す。元に戻せない。                                                          | `room_id`、`event_id`、`reason`（任意）                                                                                                                   | `ask`      | false    | `send`    |
 | `matrix_react`          | イベントに絵文字のリアクションを付ける。                                                             | `room_id`、`event_id`、`key`（絵文字や短い文字列）                                                                                                        | `ask`      | false    | `send`    |
 | `matrix_send_media`     | ファイルをアップロードし、画像・動画・音声・ファイルとして送る。返信とスレッド返信を指定できる。     | `room_id`、`path`、`name`（任意）、`content_type`（任意）、`kind`（任意）、`caption`（任意）、`reply_to_event_id`（任意）、`thread_root_event_id`（任意） | `ask`      | false    | `send`    |
-| `matrix_join_room`      | 招待を受けて入る、またはルーム ID・別名で参加する。                                                  | `room_id_or_alias`、`via`（任意、1 つのサーバー名）                                                                                                       | `ask`      | false    | なし      |
+| `matrix_join_room`      | 招待を受けて入る、またはルーム ID・別名で参加する。                                                  | `room_id_or_alias`、`via`（任意、サーバー名の配列、最大 10 個）                                                                                           | `ask`      | false    | なし      |
 | `matrix_leave_room`     | ルームから退出する。                                                                                 | `room_id`                                                                                                                                                 | `ask`      | false    | なし      |
 | `matrix_create_room`    | ルームを作る。作成時に人を招待できる。                                                               | `name`、`topic`（任意）、`public`（任意、既定 false）、`invite`（任意、ユーザー ID の配列）                                                               | `ask`      | false    | なし      |
 | `matrix_create_dm`      | 1 人との DM ルームを作る。                                                                           | `user_id`                                                                                                                                                 | `ask`      | false    | なし      |
 
 - `matrix_send_message` の `mentions` は、渡されたときだけ `m.mentions` に付ける。`matrix_edit_message` の `mentions` は、渡されたら最終的な `m.mentions` を新しい内容に入れ、元のメンションにない ID だけを外側の `m.mentions` に入れる。渡さなければ元の `m.mentions` を保つ。本文に書いた `@name` は自動でメンションにしない。
 - 返信先とスレッドの根は、指定したルームにあるイベントで、redacted でないこと。スレッドの根は `m.room.message` で、`rel_type` がないこと。見つからないイベントは承認の前に断る。
-- `matrix_join_room` の `via` は 1 つだけにする。platform の HTTP の query は同じ名前の値を 2 つ以上送れないため。`via` を複数使いたい場合は platform の契約を広げる必要がある。
+- `matrix_join_room` の `via` は、サーバー名の配列にする。最大 10 個にする。空の配列は via なしとして扱う。値は、クエリの `via` に順に並べて送る。
 - `matrix_join_room` は、room ID のときだけ、ルームを絞った `since` なしの `/sync` で招待の状態を読む。別名のときはしない。招待の状態からルーム名、別名、招待した人、`is_direct`、暗号化を取る。すでに参加していると分かったら、承認を出さずに断る。
 - `matrix_join_room` は、招待が `is_direct` なら、参加したあとに `m.direct` へルームを足す。`matrix_create_dm` も作ったルームを `m.direct` に足す。`matrix_leave_room` は退出したあとに `m.direct` からルームを消す。`m.direct` は `GET /user/{userId}/account_data/m.direct` と `PUT /user/{userId}/account_data/m.direct` で読み書きする。
 - `matrix_create_room` は `public` が true なら `preset: "public_chat"` と `visibility: "public"`、false なら `preset: "private_chat"` と `visibility: "private"` で作る。`matrix_create_dm` は `preset: "trusted_private_chat"`、`visibility: "private"`、`is_direct: true`、`invite: [user_id]` で作る。
@@ -312,7 +312,7 @@ Matrix のクライアント SDK は使わず、Client-Server API を直接呼�
 
 ### 未確定
 
-- なし。2026-12-28 の決定に従う。アクセストークンだけを使い、MAS の短命トークンは利用者がつなぎ直す。スレッド返信のイベントは、自分のアカウントが投稿したかメンションされたスレッドだけにする。メンションは `m.mentions` だけを使う。暗号化ルームのメッセージはイベントにしない。Markdown は自前の変換器を使い、依存を足さない。対象は Matrix v1.12 以降で、`via` は 1 つにする。preview には元の本文と編集時刻を出す。イベントは 30 秒ごとの `batched` で、ルームの一覧は `/sync` で取る。
+- なし。2026-12-28 の決定に従う。アクセストークンだけを使い、MAS の短命トークンは利用者がつなぎ直す。スレッド返信のイベントは、自分のアカウントが投稿したかメンションされたスレッドだけにする。メンションは `m.mentions` だけを使う。暗号化ルームのメッセージはイベントにしない。Markdown は自前の変換器を使い、依存を足さない。対象は Matrix v1.12 以降で、`via` はサーバー名の配列にして最大 10 個にする。preview には元の本文と編集時刻を出す。イベントは 30 秒ごとの `batched` で、ルームの一覧は `/sync` で取る。
 
 ### リスク
 
@@ -345,7 +345,7 @@ Matrix のクライアント SDK は使わず、Client-Server API を直接呼�
 - イベントの poll は 30 秒ごと、`batched`。最初の poll は状態だけを取り、イベントを返さない。
 - ルームの一覧と名前は `/sync` の状態から取る。room ID のときの参加では、ルームを絞った `/sync` で招待の状態を読む。
 - メディアは認証付きの v1 のエンドポイントを使い、転送先にはトークンを送らない。ダウンロードの上限は 32 MiB。
-- 対象は Matrix v1.12 以降。`matrix_join_room` の `via` は 1 つだけにする。
+- 対象は Matrix v1.12 以降。`matrix_join_room` の `via` はサーバー名の配列にし、最大 10 個にする。
 - Markdown から HTML への変換は自前の小さな変換器で行い、依存を足さない。
 - 承認の preview には対象イベントの元の本文を出し、編集済みなら最新の編集時刻も出す。
 - ルームの一覧は、初期の `/sync` から作る。

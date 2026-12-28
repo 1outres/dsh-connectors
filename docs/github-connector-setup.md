@@ -19,9 +19,7 @@ If you need notifications and events, make a classic token with the `notificatio
 2. For narrow access, choose **Fine-grained tokens** and give the token only the repositories it needs.
 3. For notifications and events, choose **Tokens (classic)** and add the `notifications` scope (and the other scopes the connector needs).
 4. Set an expiration date. When the token expires, connect the account again with a new token.
-5. In the connector settings, enter the GitHub API URL and paste the token.
-
-For GitHub Enterprise Server, the URL is `https://HOSTNAME/api/v3`. For github.com, it is `https://api.github.com`.
+5. In the connector settings, the GitHub API URL starts with `https://api.github.com` for github.com. Paste the token. For GitHub Enterprise Server, change the URL to `https://HOSTNAME/api/v3`.
 
 ## Repository permissions for fine-grained tokens
 

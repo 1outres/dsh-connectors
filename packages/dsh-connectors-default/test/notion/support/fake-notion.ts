@@ -84,9 +84,20 @@ export interface FakeFailure {
 export interface FakeCall {
   readonly method: string
   readonly path: string
-  readonly query: Readonly<Record<string, string>>
+  readonly query: Readonly<Record<string, string | readonly string[]>>
   readonly headers: Readonly<Record<string, string | string[] | undefined>>
   readonly body: unknown
+}
+
+function queryOf(search: URLSearchParams): Record<string, string | readonly string[]> {
+  const values: Record<string, string | string[]> = {}
+  for (const [key, value] of search) {
+    const current = values[key]
+    if (current === undefined) values[key] = value
+    else if (Array.isArray(current)) current.push(value)
+    else values[key] = [current, value]
+  }
+  return values
 }
 
 const textOfRichText = (value: unknown): string => {
@@ -580,7 +591,7 @@ export function createFakeNotion() {
     calls.push({
       method,
       path,
-      query,
+      query: queryOf(url.searchParams),
       headers: { ...request.headers },
       body,
     })

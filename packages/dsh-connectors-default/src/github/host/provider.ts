@@ -101,10 +101,11 @@ export function githubProvider(
       kind: "asked",
       label: { en: "GitHub API URL", ja: "GitHub の API の URL" },
       help: {
-        en: "Use https://api.github.com for github.com. For GitHub Enterprise Server use https://HOSTNAME/api/v3.",
-        ja: "github.com では https://api.github.com を使います。GitHub Enterprise Server では https://HOSTNAME/api/v3 を使います。",
+        en: "The form starts with https://api.github.com for github.com. For GitHub Enterprise Server, change it to https://HOSTNAME/api/v3.",
+        ja: "github.com では最初に https://api.github.com が入っています。GitHub Enterprise Server では https://HOSTNAME/api/v3 に変えます。",
       },
       example: "https://api.github.com",
+      default: "https://api.github.com",
     },
     fields: [
       {

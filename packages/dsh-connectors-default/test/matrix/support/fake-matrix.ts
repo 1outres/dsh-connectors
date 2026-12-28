@@ -35,9 +35,20 @@ export interface FakeRoom {
 export interface SeenCall {
   readonly method: string
   readonly path: string
-  readonly query: Readonly<Record<string, string>>
+  readonly query: Readonly<Record<string, string | readonly string[]>>
   readonly headers: Readonly<Record<string, string | string[] | undefined>>
   readonly body: Buffer
+}
+
+function queryOf(search: URLSearchParams): Record<string, string | readonly string[]> {
+  const values: Record<string, string | string[]> = {}
+  for (const [key, value] of search) {
+    const current = values[key]
+    if (current === undefined) values[key] = value
+    else if (Array.isArray(current)) current.push(value)
+    else values[key] = [current, value]
+  }
+  return values
 }
 
 export interface FakeFailure {
@@ -1037,7 +1048,7 @@ export function createFakeMatrix(options: FakeMatrixOptions = {}) {
     seen.push({
       method,
       path,
-      query: Object.fromEntries(target.searchParams),
+      query: queryOf(target.searchParams),
       headers: request.headers,
       body,
     })
@@ -1100,7 +1111,7 @@ export function createFakeMatrix(options: FakeMatrixOptions = {}) {
     cdnSeen.push({
       method: request.method ?? "GET",
       path,
-      query: Object.fromEntries(target.searchParams),
+      query: queryOf(target.searchParams),
       headers: request.headers,
       body: Buffer.alloc(0),
     })

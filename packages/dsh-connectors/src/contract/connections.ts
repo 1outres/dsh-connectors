@@ -123,6 +123,7 @@ export type CredentialServerRule =
       readonly label: ConnectorText
       readonly help?: ConnectorText
       readonly example: string
+      readonly default?: string
     }
   | { readonly kind: "fixed"; readonly url: string }
 

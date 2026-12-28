@@ -160,6 +160,79 @@ describe("reading Notion", () => {
     expect(setup.fake.calls("/v1/pages/page-1/properties/st")[0]?.method).toBe("GET")
   })
 
+  it("reads property items by decoded URL-encoded ids as segments", async () => {
+    const setup = await notionSetup()
+    await setup.ready()
+    setup.fake.addDataSource({
+      id: "ds-odd",
+      title: "Odd",
+      parent: { type: "database_id", database_id: "db-odd" },
+      properties: {
+        Name: { id: "title", type: "title" },
+        Weird: { id: "\\?a", type: "rich_text" },
+        Slash: { id: "a/b", type: "rich_text" },
+      },
+    })
+    const page = setup.fake.addPage({
+      title: "Odd page",
+      parent: { type: "data_source_id", data_source_id: "ds-odd" },
+      properties: {
+        Name: title("Odd page"),
+        Weird: { rich_text: [{ text: { content: "backslash value" } }] },
+        Slash: { rich_text: [{ text: { content: "slash value" } }] },
+      },
+      markdown: "",
+    })
+    const cases: [string, string, string][] = [
+      ["%5C%3Fa", "\\?a", "backslash value"],
+      ["a%2Fb", "a/b", "slash value"],
+      ["title", "title", "Odd page"],
+    ]
+    for (const [propertyId, decoded, expected] of cases) {
+      const reply = await setup.broker.call(
+        {
+          botId: "b1",
+          sessionId: "main-1",
+          caller: "main",
+          connectorId: "notion",
+          tool: "get_page_properties",
+          args: {
+            account: setup.connectionStore.list()[0]?.label,
+            page_id: page.id,
+            property_id: propertyId,
+          } as never,
+        },
+        new AbortController().signal,
+      )
+      expect(reply.text).toContain(expected)
+      const path = `/v1/pages/${page.id}/properties/${encodeURIComponent(decoded)}`
+      expect(setup.fake.calls(path)).toHaveLength(1)
+    }
+  })
+
+  it("refuses a property id with a broken URL encoding before it sends a request", async () => {
+    const setup = await notionSetup()
+    await setup.ready()
+    await expect(
+      setup.broker.call(
+        {
+          botId: "b1",
+          sessionId: "main-1",
+          caller: "main",
+          connectorId: "notion",
+          tool: "get_page_properties",
+          args: {
+            account: setup.connectionStore.list()[0]?.label,
+            page_id: "page-1",
+            property_id: "%zz",
+          } as never,
+        },
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow("property_id")
+    expect(setup.fake.calls("/v1/pages/page-1/properties/%25zz")).toEqual([])
+  })
+
   it("lists direct blocks and reads database and data source schema", async () => {
     const setup = await notionSetup()
     await setup.ready()
@@ -249,12 +322,39 @@ describe("reading Notion", () => {
     expect(reply.text).not.toContain("First")
     expect(reply.text).toContain("Done")
     const calls = setup.fake.calls("/v1/data_sources/ds-1/query")
-    expect(calls.map((call) => call.query.filter_properties)).toEqual(["title", "Done"])
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.query.filter_properties).toEqual(["title", "Done"])
     expect(calls[0]?.body).toMatchObject({
       filter: { property: "Done", checkbox: { equals: true } },
       sorts: [{ property: "Name", direction: "ascending" }],
     })
     expect(reply.data.result).toMatchObject({ results: [{ id: "page-2", title: "Second" }] })
+  })
+
+  it("queries more filter properties than the old cap in one request", async () => {
+    const setup = await notionSetup()
+    await setup.ready()
+    addTasks(setup)
+    const names = ["Name", "Status", "Done", "Tags", "P1", "P2", "P3", "P4", "P5", "P6"]
+    const reply = await setup.broker.call(
+      {
+        botId: "b1",
+        sessionId: "main-1",
+        caller: "main",
+        connectorId: "notion",
+        tool: "query_data_source",
+        args: {
+          account: setup.connectionStore.list()[0]?.label,
+          data_source_id: "ds-1",
+          filter_properties: names,
+        } as never,
+      },
+      new AbortController().signal,
+    )
+    expect(reply.text).toContain("Second")
+    const calls = setup.fake.calls("/v1/data_sources/ds-1/query")
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.query.filter_properties).toEqual(["title", ...names])
   })
 
   it("lists comments and users", async () => {

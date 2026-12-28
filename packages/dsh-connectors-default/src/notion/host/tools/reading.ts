@@ -3,7 +3,7 @@ import { z } from "zod"
 import { json, oneLine, untrusted } from "../../../mail/library"
 import type { NotionAccess } from "../access"
 import { accessOf } from "../access"
-import { DOCUMENT_RESULT_CHARS, LIST_RESULT_CHARS, MAX_FILTER_PROPERTIES } from "../model/limits"
+import { DOCUMENT_RESULT_CHARS, LIST_RESULT_CHARS } from "../model/limits"
 import {
   blockData,
   blockSummary,
@@ -57,10 +57,7 @@ const QUERY_ARGS = z.object({
   data_source_id: z.string().min(1),
   filter: z.record(z.string(), z.unknown()).optional(),
   sorts: z.array(SORT_SCHEMA).max(10).optional(),
-  filter_properties: z
-    .array(z.string().min(1))
-    .max(MAX_FILTER_PROPERTIES - 1)
-    .optional(),
+  filter_properties: z.array(z.string().min(1)).optional(),
   page_size: z.number().int().min(1).max(100).optional(),
   start_cursor: z.string().min(1).optional(),
   result_type: z.enum(["page", "data_source"]).optional(),

@@ -182,16 +182,19 @@ export type CredentialBody =
   | { readonly kind: "json"; readonly value: ConnectorJson }
   | { readonly kind: "bytes"; readonly type: string; readonly data: Uint8Array }
 
-export interface CredentialRequest {
+export interface CredentialRequestBase {
   readonly method: CredentialMethod
-  readonly path: string
-  readonly query?: Readonly<Record<string, string>>
+  readonly query?: Readonly<Record<string, string | readonly string[]>>
   readonly headers?: Readonly<Record<string, string>>
   readonly body?: CredentialBody
   readonly maxResponseBytes: number
   readonly timeoutMs: number
   readonly signal: AbortSignal
 }
+
+export type CredentialRequest =
+  | (CredentialRequestBase & { readonly path: string; readonly segments?: never })
+  | (CredentialRequestBase & { readonly path?: never; readonly segments: readonly string[] })
 
 export interface CredentialResponse {
   readonly status: number
@@ -211,3 +214,5 @@ export const CREDENTIAL_METHODS: readonly CredentialMethod[] = [
 export const MAX_CREDENTIAL_RESPONSE_BYTES = 32 * 1024 * 1024
 
 export const MAX_CREDENTIAL_TIMEOUT_MS = 120_000
+
+export const MAX_CREDENTIAL_QUERY_VALUES = 100

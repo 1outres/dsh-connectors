@@ -20,10 +20,11 @@ describe("connecting a Cosense account with a Personal Access Token", () => {
         kind: "asked",
         label: { en: "Cosense URL", ja: "Cosense の URL" },
         help: {
-          en: "The address you open Cosense at, without /api or a project name. Use https://scrapbox.io for the cloud service.",
-          ja: "Cosense を開くときのアドレスです。/api とプロジェクト名は付けません。クラウドでは https://scrapbox.io を入れます。",
+          en: "The address you open Cosense at, without /api or a project name. The form starts with https://scrapbox.io for the cloud service.",
+          ja: "Cosense を開くときのアドレスです。/api とプロジェクト名は付けません。クラウドでは最初に https://scrapbox.io が入っています。",
         },
         example: "https://scrapbox.io",
+        default: "https://scrapbox.io",
       },
       http: {
         secret: "pat",

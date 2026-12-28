@@ -15,14 +15,16 @@ export const CALL_TIMEOUT_MS = 60_000
 export type NotionHttpMethod = "GET" | "POST" | "PATCH" | "DELETE"
 
 export interface NotionRequest {
-  readonly query?: Readonly<Record<string, string>>
+  readonly query?: Readonly<Record<string, string | readonly string[]>>
   readonly body?: ConnectorJson
 }
+
+export type NotionTarget = string | readonly string[]
 
 export interface NotionApi {
   request(
     method: NotionHttpMethod,
-    path: string,
+    target: NotionTarget,
     request: NotionRequest,
     signal: AbortSignal,
   ): Promise<unknown>
@@ -122,10 +124,10 @@ export function replyOf(method: NotionHttpMethod, response: CredentialResponse):
 
 export function createNotionApi(http: CredentialHttp): NotionApi {
   return {
-    async request(method, path, request, signal) {
+    async request(method, target, request, signal) {
       const credential: CredentialRequest = {
         method,
-        path,
+        ...(typeof target === "string" ? { path: target } : { segments: target }),
         headers: { accept: "application/json", "Notion-Version": NOTION_VERSION },
         ...(request.query === undefined ? {} : { query: request.query }),
         ...(request.body === undefined ? {} : { body: { kind: "json", value: request.body } }),

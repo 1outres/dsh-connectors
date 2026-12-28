@@ -215,6 +215,33 @@ describe("the accounts API", () => {
     await s.fixture.close()
   })
 
+  it("passes the default server of an asked provider to the sign-in screen", async () => {
+    const s = await apiSetup()
+    s.fixture.runtime.providers.register(
+      fakeCredentialProvider({
+        id: "notes-default",
+        name: "Notes Default",
+        server: {
+          kind: "asked",
+          label: { en: "Notes URL", ja: "Notes の URL" },
+          example: "https://notes.example.com",
+          default: "https://notes.example.com",
+        },
+      }),
+    )
+    const provider = s.api.providers().find((each) => each.id === "notes-default")
+    expect(provider?.method).toMatchObject({
+      kind: "credential",
+      server: {
+        kind: "asked",
+        label: { en: "Notes URL", ja: "Notes の URL" },
+        example: "https://notes.example.com",
+        default: "https://notes.example.com",
+      },
+    })
+    await s.fixture.close()
+  })
+
   it("keeps the failure code of a managed provider", async () => {
     const readiness: ConnectionProviderReadiness = {
       state: "failed",

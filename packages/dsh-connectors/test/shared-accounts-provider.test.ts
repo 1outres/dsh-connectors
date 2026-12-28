@@ -162,6 +162,28 @@ describe("connection providers at registration", () => {
       [{ open: undefined }, 'provider "notes" has no open'],
       [{ server: { example: "https://x.example" } }, "server is neither asked nor fixed"],
       [{ server: { kind: "asked", label: { en: "URL" } } }, "has no server example"],
+      [
+        {
+          server: {
+            kind: "asked",
+            label: { en: "URL" },
+            example: "https://x.example",
+            default: "x.example",
+          },
+        },
+        "server.default is not an http or https URL",
+      ],
+      [
+        {
+          server: {
+            kind: "asked",
+            label: { en: "URL" },
+            example: "https://x.example",
+            default: "ftp://x.example",
+          },
+        },
+        "server.default is not an http or https URL",
+      ],
       [{ fields: [] }, "1 to 8 fields"],
       [{ fields: [{ ...secret, key: "Api" }] }, "a field key that is not"],
       [{ fields: [secret, secret] }, 'has the field "api-key" twice'],
@@ -211,6 +233,18 @@ describe("connection providers at registration", () => {
         withChange(base, {
           server: { kind: "fixed", url: "https://notes.example.com" },
           fields: [secret, text],
+        }),
+      ),
+    ).toBeUndefined()
+    expect(
+      providerProblem(
+        withChange(base, {
+          server: {
+            kind: "asked",
+            label: { en: "URL" },
+            example: "https://x.example",
+            default: "https://notes.example.com",
+          },
         }),
       ),
     ).toBeUndefined()

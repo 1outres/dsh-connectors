@@ -1,19 +1,46 @@
 import { describe, expect, it } from "vitest"
-import type { CredentialHttpScheme, CredentialRequest } from "../src/contract"
+import {
+  type CredentialHttpScheme,
+  type CredentialRequest,
+  type CredentialRequestBase,
+  MAX_CREDENTIAL_QUERY_VALUES,
+} from "../src/contract"
 import { type CredentialFetch, createCredentialHttp } from "../src/host/accounts/credential-http"
 import { SecretBytes } from "../src/shared/secret-bytes"
 
 const encoder = new TextEncoder()
 
-function requestOf(over: Partial<CredentialRequest> = {}): CredentialRequest {
-  return {
-    method: "GET",
-    path: "/api/documents",
+type RequestOver = Partial<Omit<CredentialRequestBase, "signal">> & {
+  readonly signal?: AbortSignal
+  readonly path?: string | null
+  readonly segments?: readonly string[]
+}
+
+function requestOf(over: RequestOver = {}): CredentialRequest {
+  const { path = "/api/documents", segments, ...rest } = over
+  const base = {
+    method: "GET" as const,
     maxResponseBytes: 1000,
     timeoutMs: 1000,
     signal: new AbortController().signal,
-    ...over,
+    ...rest,
   }
+  if (segments !== undefined) return { ...base, segments }
+  if (path === null) return base as CredentialRequest
+  return { ...base, path }
+}
+
+function requestWithBoth() {
+  return { ...requestOf(), path: "/api/documents", segments: ["api", "documents"] }
+}
+
+function requestWithoutPathOrSegments(): CredentialRequest {
+  return {
+    method: "GET",
+    maxResponseBytes: 1000,
+    timeoutMs: 1000,
+    signal: new AbortController().signal,
+  } as CredentialRequest
 }
 
 function senderFixture(
@@ -105,6 +132,115 @@ describe("the credential HTTP sender", () => {
         "not a plain path below the server",
       )
     }
+    expect(s.seen).toEqual([])
+  })
+
+  it("keeps refusing an unsafe path at the server root", async () => {
+    const s = senderFixture({ server: "https://notes.test" })
+    const paths = ["relative", "/../other", "/a/../b", "/a//b", "/a\\b", "/a%5cb"]
+    for (const path of paths) {
+      await expect(s.sender.http.request(requestOf({ path })), path).rejects.toThrow(
+        "not a plain path below the server",
+      )
+    }
+    expect(s.seen).toEqual([])
+  })
+
+  it("sends repeated query values in order", async () => {
+    const s = senderFixture()
+    await s.sender.http.request(
+      requestOf({
+        query: { filter_properties: ["title", "Done"], team: "t1" },
+      }),
+    )
+    expect(s.seen[0]?.url).toBe(
+      "https://notes.test/wiki/api/documents?filter_properties=title&filter_properties=Done&team=t1",
+    )
+  })
+
+  it("accepts a query list at its limit and refuses a longer or empty list", async () => {
+    const s = senderFixture()
+    const values = Array.from({ length: MAX_CREDENTIAL_QUERY_VALUES }, (_, index) => `v${index}`)
+    await expect(
+      s.sender.http.request(requestOf({ query: { filter_properties: values } })),
+    ).resolves.toMatchObject({ status: 200 })
+    await expect(
+      s.sender.http.request(requestOf({ query: { filter_properties: [...values, "extra"] } })),
+    ).rejects.toThrow(`at most ${MAX_CREDENTIAL_QUERY_VALUES}`)
+    await expect(
+      s.sender.http.request(requestOf({ query: { filter_properties: [] } })),
+    ).rejects.toThrow("must not be an empty list")
+  })
+
+  it("refuses a query value that is not text or a list of text", async () => {
+    const s = senderFixture()
+    const cases: [unknown, string][] = [
+      [1, "must be text or a list of text"],
+      [[1, "title"], "must be text or a list of text"],
+      [[true], "must be text or a list of text"],
+      [{ title: "x" }, "must be text or a list of text"],
+    ]
+    for (const [value, problem] of cases) {
+      await expect(
+        s.sender.http.request(requestOf({ query: { filter_properties: value as never } })),
+      ).rejects.toThrow(problem)
+    }
+    expect(s.seen).toEqual([])
+  })
+
+  it("builds a path from encoded segments below the server", async () => {
+    const root = senderFixture({ server: "https://notes.test" })
+    await root.sender.http.request(
+      requestOf({
+        segments: ["v1", "pages", "a/b", "properties", "\\?a"],
+        query: { page_size: "10" },
+      }),
+    )
+    expect(root.seen[0]?.url).toBe(
+      "https://notes.test/v1/pages/a%2Fb/properties/%5C%3Fa?page_size=10",
+    )
+    const below = senderFixture()
+    await below.sender.http.request(requestOf({ segments: ["api", "a/b"] }))
+    expect(below.seen[0]?.url).toBe("https://notes.test/wiki/api/a%2Fb")
+  })
+
+  it("refuses segments that are not a list of safe text", async () => {
+    const s = senderFixture({ server: "https://notes.test" })
+    const cases: [unknown, string][] = [
+      ["api/documents", "must be a list of text"],
+      [["api", 7], "must be a list of text"],
+      [[], "must not be empty"],
+      [["api", ""], "must not be empty"],
+      [[".", "api"], "must not be . or .."],
+      [["api", ".."], "must not be . or .."],
+    ]
+    for (const [segments, problem] of cases) {
+      await expect(
+        s.sender.http.request(requestOf({ segments: segments as never })),
+      ).rejects.toThrow(problem)
+    }
+    expect(s.seen).toEqual([])
+  })
+
+  it("accepts a backslash segment only below the server root", async () => {
+    const root = senderFixture({ server: "https://notes.test" })
+    await root.sender.http.request(requestOf({ segments: ["api", "a\\b"] }))
+    expect(root.seen[0]?.url).toBe("https://notes.test/api/a%5Cb")
+    const below = senderFixture({ server: "https://notes.test/wiki" })
+    await expect(
+      below.sender.http.request(requestOf({ segments: ["api", "a\\b"] })),
+    ).rejects.toThrow("backslash")
+    expect(below.seen).toEqual([])
+  })
+
+  it("requires exactly one of path and segments", async () => {
+    const s = senderFixture()
+    await expect(s.sender.http.request(requestWithBoth() as never)).rejects.toThrow(
+      "exactly one of path and segments",
+    )
+    await expect(s.sender.http.request(requestWithoutPathOrSegments())).rejects.toThrow(
+      "exactly one of path and segments",
+    )
     expect(s.seen).toEqual([])
   })
 

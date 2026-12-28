@@ -207,7 +207,7 @@ function KeyForm(props: SignInPanelProps) {
   const { provider } = props
   const fields = fieldsOf(provider)
   const rule = provider.method.kind === "credential" ? provider.method.server : undefined
-  const [server, setServer] = useState("")
+  const [server, setServer] = useState(rule?.kind === "asked" ? (rule.default ?? "") : "")
   const [values, setValues] = useState<Readonly<Record<string, string>>>({})
   const [label, setLabel] = useState("")
   const [plain, setPlain] = useState(false)

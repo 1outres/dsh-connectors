@@ -355,9 +355,19 @@ function makeCredentialHttp(
           headers["content-type"] = input.body.type
         }
       }
-      const target = new URL(input.path === "" ? server : `${server}${input.path}`)
-      for (const [key, value] of Object.entries(input.query ?? {}))
-        target.searchParams.set(key, value)
+      const target =
+        input.segments === undefined
+          ? new URL(input.path === "" ? server : `${server}${input.path}`)
+          : (() => {
+              const url = new URL(server)
+              const path = input.segments.map((segment) => encodeURIComponent(segment)).join("/")
+              url.pathname = `${url.pathname.replace(/\/$/, "")}/${path}`
+              return url
+            })()
+      for (const [key, value] of Object.entries(input.query ?? {})) {
+        const values = typeof value === "string" ? [value] : value
+        for (const item of values) target.searchParams.append(key, item)
+      }
       const response = await fetch(target, {
         method: input.method,
         headers,

@@ -36,21 +36,21 @@ GitHub のリポジトリ、Issue、プルリクエスト、コミット、フ�
 
 provider id は `github`、種類は `credential` にする。
 
-| 項目                  | 内容                                                                                                   |
-| --------------------- | ------------------------------------------------------------------------------------------------------ |
-| provider の id と名前 | `github`、`GitHub`                                                                                     |
-| サーバーの入力        | `asked`。github.com は `https://api.github.com`、GitHub Enterprise Server は `https://HOSTNAME/api/v3` |
-| 入力する秘密          | `token`。Personal access token。最大 512 文字。形式の検査はしない                                      |
-| 検証                  | `GET /user` を呼び、`id` と `login` を読む                                                             |
-| 表示する ID           | `login`（例 `octocat`）。label とアカウントの `name` に `login` を入れる                               |
-| アカウントの subject  | `String(user.id)`。数値の id は login を変えても変わらない                                             |
-| email                 | `/user` の `email` があれば入れる。null なら入れない                                                   |
-| 使えないときの表示    | 401 を `rejected` にする。トークンが間違っているか、期限が切れているか、取り消されていると伝える       |
-| 案内                  | GitHub のトークン作成ページを `guide` に入れる                                                         |
+| 項目                  | 内容                                                                                                       |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| provider の id と名前 | `github`、`GitHub`                                                                                         |
+| サーバーの入力        | `asked`。既定は `https://api.github.com`。GitHub Enterprise Server では `https://HOSTNAME/api/v3` に変える |
+| 入力する秘密          | `token`。Personal access token。最大 512 文字。形式の検査はしない                                          |
+| 検証                  | `GET /user` を呼び、`id` と `login` を読む                                                                 |
+| 表示する ID           | `login`（例 `octocat`）。label とアカウントの `name` に `login` を入れる                                   |
+| アカウントの subject  | `String(user.id)`。数値の id は login を変えても変わらない                                                 |
+| email                 | `/user` の `email` があれば入れる。null なら入れない                                                       |
+| 使えないときの表示    | 401 を `rejected` にする。トークンが間違っているか、期限が切れているか、取り消されていると伝える           |
+| 案内                  | GitHub のトークン作成ページを `guide` に入れる                                                             |
 
 `http` は `secret: "token"`、`authorization: { kind: "bearer" }`、`rejected: [401]` にする。リクエストの `Authorization` は `Bearer <token>` になる。
 
-サーバーの入力に既定値はない。基盤の `CredentialServerRule` は `asked` か `fixed` だけで、`asked` の画面は空の入力を要求する。そのため、owner は `https://api.github.com` も入力する。`example` と `help` に書く。既定値を持たせるかは 10.2 で確認する。
+サーバーは `asked` で、`default` に `https://api.github.com` を入れる。サインインの画面はこの値から始まり、owner は GitHub Enterprise Server の URL に変えられる。基盤は空の入力を補わない。`example` と `help` に `https://api.github.com` と GitHub Enterprise Server の URL を書く。
 
 リクエストには `Accept: application/vnd.github+json` と `X-GitHub-Api-Version: 2022-11-28` を付ける。GitHub Enterprise Server の古いバージョンでは、API バージョンのヘッダーが無視されることがある。
 
@@ -431,7 +431,7 @@ README と `docs/github-connector-setup.md` に、狭いリポジトリ権限だ
 
 ### 10.2 サーバーの既定値
 
-サーバーは `asked` のままにする。`example` と `help` に `https://api.github.com` を示し、github.com でも owner がその URL を入力する。基盤が既定値を持てるようになるのは別の変更にする。このコネクターでは、その変更を待たない。
+サーバーは `asked` のままにし、`default` に `https://api.github.com` を入れる。画面の入力はこの値から始まる。owner は GitHub Enterprise Server の URL に変えられる。`example` と `help` は、github.com と GitHub Enterprise Server の URL を示す。基盤は空の入力を補わない。
 
 ### 10.3 Discussions と GraphQL
 

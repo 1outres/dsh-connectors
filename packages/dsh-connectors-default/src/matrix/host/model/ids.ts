@@ -51,6 +51,18 @@ export function requireVia(value: string): string {
   return value
 }
 
+export const MAX_VIA_SERVERS = 10
+
+export function requireViaList(value: unknown): string[] {
+  if (!Array.isArray(value) || value.some((server) => typeof server !== "string")) {
+    throw new Error("via must be a list of server names")
+  }
+  if (value.length > MAX_VIA_SERVERS) {
+    throw new Error(`via can name at most ${MAX_VIA_SERVERS} servers`)
+  }
+  return value.map((server) => requireVia(server))
+}
+
 export interface Mxc {
   readonly serverName: string
   readonly mediaId: string

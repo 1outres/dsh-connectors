@@ -57,7 +57,7 @@ describe("joining and leaving Matrix rooms", () => {
     })
     const action = await ask(setup, "join_room", {
       room_id_or_alias: "#public:fake.test",
-      via: "fake.test",
+      via: ["fake.test"],
     })
     expect(setup.fake.calls("/_matrix/client/v3/sync")).toEqual([])
     expect(fieldsOf(action)).toMatchObject({
@@ -71,6 +71,48 @@ describe("joining and leaving Matrix rooms", () => {
     const join = setup.fake.calls().find((call) => call.path.startsWith("/_matrix/client/v3/join/"))
     expect(join?.query.via).toBe("fake.test")
     expect(actionResult(done).data).toMatchObject({ room_id: room.id })
+  })
+
+  it("joins by alias with several via servers in order", async () => {
+    const setup = await matrixSetup()
+    await setup.ready()
+    const room = setup.fake.addRoom({
+      name: "Public",
+      alias: "#multi:fake.test",
+      public: true,
+      creator: ANN.id,
+    })
+    const action = await ask(setup, "join_room", {
+      room_id_or_alias: "#multi:fake.test",
+      via: ["fake.test", "other.test"],
+    })
+    expect(fieldsOf(action)).toMatchObject({ Via: "fake.test, other.test" })
+    const done = await approve(setup, action.id)
+    expect(done.status.state).toBe("succeeded")
+    const join = setup.fake.calls().find((call) => call.path.startsWith("/_matrix/client/v3/join/"))
+    expect(join?.query.via).toEqual(["fake.test", "other.test"])
+    expect(actionResult(done).data).toMatchObject({ room_id: room.id })
+  })
+
+  it("refuses too many or invalid via servers", async () => {
+    const setup = await matrixSetup()
+    await setup.ready()
+    setup.fake.addRoom({
+      name: "Public",
+      alias: "#public:fake.test",
+      public: true,
+      creator: ANN.id,
+    })
+    const many = Array.from({ length: 11 }, (_, index) => `server${index}.test`)
+    await expect(
+      ask(setup, "join_room", { room_id_or_alias: "#public:fake.test", via: many }),
+    ).rejects.toThrow("via")
+    await expect(
+      ask(setup, "join_room", { room_id_or_alias: "#public:fake.test", via: ["bad/name"] }),
+    ).rejects.toThrow("via must be a server name")
+    expect(
+      setup.fake.calls().filter((call) => call.path.startsWith("/_matrix/client/v3/join/")),
+    ).toEqual([])
   })
 
   it("refuses to join a room the account is already in", async () => {

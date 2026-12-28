@@ -13,7 +13,7 @@ export const MEDIA_TIMEOUT_MS = 120_000
 export interface MatrixRequest {
   readonly method: "GET" | "POST" | "PUT" | "DELETE"
   readonly path: string
-  readonly query?: Readonly<Record<string, string>>
+  readonly query?: Readonly<Record<string, string | readonly string[]>>
   readonly headers?: Readonly<Record<string, string>>
   readonly body?: CredentialBody
   readonly maxResponseBytes?: number

@@ -8,7 +8,7 @@ import {
   requireRoomId,
   requireRoomIdOrAlias,
   requireUserId,
-  requireVia,
+  requireViaList,
 } from "../model/ids"
 import { type MatrixInvite, parseInvite } from "../model/invite"
 import {
@@ -33,7 +33,7 @@ const inviteSchema = z.object({
 
 const joinSnapshotSchema = z.object({
   target: z.string(),
-  via: z.string().nullable(),
+  via: z.array(z.string()),
   invite: inviteSchema.nullable(),
 })
 
@@ -214,15 +214,16 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
           description: "A room id or a room alias.",
         },
         via: {
-          type: "string",
-          description: "One server name to ask when joining by alias.",
+          type: "array",
+          items: { type: "string" },
+          description: "Server names to ask for the room, in order.",
         },
       },
       permission: { default: "ask" },
       snapshot: async (args, run) => {
         const access = accessOf(run)
         const target = requireRoomIdOrAlias(args.room_id_or_alias)
-        const via = args.via === undefined ? null : requireVia(args.via)
+        const via = args.via === undefined ? [] : requireViaList(args.via)
         let invite: InviteFact | null = null
         if (isRoomId(target)) {
           const synced = await access.client.sync({ filter: joinInspectFilter(target) }, run.signal)
@@ -241,7 +242,7 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
         const shown = snapshotOf(joinSnapshotSchema, snapshot)
         const fields = [
           { label: "Target", value: shown.target },
-          ...(shown.via === null ? [] : [{ label: "Via", value: shown.via }]),
+          ...(shown.via.length === 0 ? [] : [{ label: "Via", value: shown.via.join(", ") }]),
           ...(shown.invite === null ? [] : inviteFields(shown.invite)),
           ...(shown.invite === null && isRoomId(shown.target)
             ? [{ label: "Invite", value: "none found" }]
@@ -256,7 +257,8 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
       async execute(_args, run) {
         const shown = approvedSnapshotOf(joinSnapshotSchema, run)
         const access = accessOf(run)
-        const roomId = await access.client.join(shown.target, shown.via ?? undefined, run.signal)
+        const via = shown.via.length === 0 ? undefined : shown.via
+        const roomId = await access.client.join(shown.target, via, run.signal)
         const notes: string[] = []
         const encryption = await encryptionStateOf(access, roomId, run.signal)
         if (encryption.note !== null) notes.push(encryption.note)
