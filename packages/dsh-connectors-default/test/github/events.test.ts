@@ -21,6 +21,7 @@ async function open(setup: Awaited<ReturnType<typeof githubSetup>>) {
   const source = {
     connection: opened.connection as ConnectorConnection<GitHubAccess>,
     signal: new AbortController().signal,
+    settings: {},
   }
   return { source, release: opened.release }
 }

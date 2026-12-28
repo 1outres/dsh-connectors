@@ -8,6 +8,7 @@ import type {
   ConnectorInquiries,
   ConnectorJson,
   ConnectorRun,
+  ConnectorSettingValues,
   ConnectorTool,
   CredentialHttp,
   CredentialRequest,
@@ -1389,6 +1390,12 @@ export function connectionsSetup(options: {
       for (const record of connections) {
         if (record.provider !== rule.provider || record.status !== "active") continue
         const key = `${record.id}\u0000${connector.id}`
+        const configuredSettings = {
+          ...(connector.settings === undefined
+            ? {}
+            : Object.fromEntries(connector.settings.map((field) => [field.key, field.default]))),
+          ...((settings.get("b1")?.get(connector.id)?.values ?? {}) as ConnectorSettingValues),
+        }
         let connection: ConnectorConnection<unknown>
         let release = async () => {}
         try {
@@ -1400,7 +1407,7 @@ export function connectionsSetup(options: {
         }
         try {
           const result = await connector.events.poll(
-            { connection, signal: new AbortController().signal },
+            { connection, signal: new AbortController().signal, settings: configuredSettings },
             eventCursors.get(key),
           )
           eventCursors.set(key, result.cursor)

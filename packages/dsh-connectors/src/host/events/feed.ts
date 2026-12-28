@@ -3,6 +3,7 @@ import type {
   ConnectorEntries,
   ConnectorEventFeed,
   ConnectorEventSource,
+  ConnectorSettingValues,
   Disposer,
   EventBatch,
   EventRecord,
@@ -14,6 +15,7 @@ import type {
   TargetRef,
 } from "../../contract"
 import { EVENT_PRUNE_INTERVAL_MS } from "../../shared/events"
+import { entrySettingValues } from "../../shared/values"
 import type { ConnectionGateway } from "../connection-gateway"
 import type { DefinitionResolver } from "../definitions"
 import { createWriteQueue } from "../queue"
@@ -75,6 +77,7 @@ export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
         readonly connector: string
         readonly rule: ConnectorAccountRule
         readonly source: ConnectorEventSource<unknown>
+        readonly settings: ConnectorSettingValues
       }
     | undefined => {
     let resolved: ReturnType<ConnectorEntries["resolve"]>
@@ -92,7 +95,9 @@ export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
     const source = built.definition.events
     const rule = built.definition.accounts
     if (source === undefined || rule === undefined) return undefined
-    return { item, connector: built.definition.id, rule, source }
+    const settings = entrySettingValues(built.definition, stored.base)
+    if (!settings.ok) return undefined
+    return { item, connector: built.definition.id, rule, source, settings: settings.values }
   }
 
   const specFor = (
@@ -113,6 +118,7 @@ export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
       connector: context.connector,
       rule: context.rule,
       source: context.source,
+      settings: context.settings,
     }
   }
 
@@ -218,6 +224,7 @@ export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
             connector: context.connector,
             rule: context.rule,
             source: context.source,
+            settings: context.settings,
           })
         }
       }

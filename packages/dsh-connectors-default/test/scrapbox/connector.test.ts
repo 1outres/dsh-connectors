@@ -85,7 +85,7 @@ describe("the Cosense connector", () => {
     expect(PROJECTS_SETTING.pattern).toBeTypeOf("string")
   })
 
-  it("polls the joined projects every five minutes", () => {
+  it("polls the configured projects every five minutes", () => {
     expect(connector.events).toMatchObject({
       urgency: "batched",
       intervalMs: 300_000,

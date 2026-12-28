@@ -3,6 +3,7 @@ import type {
   ConnectorEvent,
   ConnectorEventSource,
   ConnectorJson,
+  ConnectorSettingValues,
   ConnectorText,
 } from "@loutres/dsh-connectors/contract"
 import type { ConnectorSender } from "./senders"
@@ -45,7 +46,11 @@ export interface MailEventSource<H = unknown> {
   readonly urgency: ConnectorEventSource<H>["urgency"]
   readonly intervalMs: number
   poll(
-    source: { readonly connection: ConnectorConnection<H>; readonly signal: AbortSignal },
+    source: {
+      readonly connection: ConnectorConnection<H>
+      readonly signal: AbortSignal
+      readonly settings: ConnectorSettingValues
+    },
     cursor: ConnectorJson | undefined,
   ): Promise<MailPoll>
 }

@@ -4,6 +4,7 @@ import { svgIcon } from "../../kit/icons"
 import type { NotionAccess } from "./access"
 import { notionEvents } from "./events"
 import { NOTION_PROVIDER } from "./provider"
+import { PAGES_SETTING } from "./settings"
 import { commentTools } from "./tools/comments"
 import { contentTools } from "./tools/content"
 import { pageTools } from "./tools/pages"
@@ -22,6 +23,7 @@ export function notionConnector(): ConnectorDefinition<NotionAccess, undefined> 
     icon: svgIcon(notionSvg),
     sessions: { bot: "main" },
     accounts: { kind: "credential", provider: NOTION_PROVIDER },
+    settings: [PAGES_SETTING],
     tools: [...readingTools(), ...pageTools(), ...contentTools(), ...commentTools()],
     events: notionEvents(),
   }

@@ -235,7 +235,11 @@ describe("the Proton connector against a fake Bridge", () => {
       const opened = await setup.open(record, new AbortController().signal)
       try {
         return await events.poll(
-          { connection: opened.connection as never, signal: new AbortController().signal },
+          {
+            connection: opened.connection as never,
+            signal: new AbortController().signal,
+            settings: {},
+          },
           cursor,
         )
       } finally {

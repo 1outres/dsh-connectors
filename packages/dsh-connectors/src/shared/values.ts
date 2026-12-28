@@ -1,6 +1,7 @@
 import type {
   AnyConnectorDefinition,
   ConnectorEntryView,
+  ConnectorSettingField,
   ConnectorSettingValues,
   EntryValues,
   EscalationRequest,
@@ -10,7 +11,7 @@ import type {
   ToolPermissionOverride,
 } from "../contract"
 import { effectivePermission, permissionProblem } from "./permissions"
-import { checkSettingValues, defaultSettingValues } from "./settings"
+import { checkSettingValues, defaultSettingValues, type SettingValuesCheck } from "./settings"
 
 export type ValuesCheck =
   | { readonly ok: true; readonly values: EntryValues }
@@ -229,12 +230,29 @@ export function effectiveAccounts(
   return override?.accounts ?? base.accounts
 }
 
+export function defaultedSettingValues(
+  fields: readonly ConnectorSettingField[] | undefined,
+  values: ConnectorSettingValues,
+): ConnectorSettingValues {
+  return {
+    ...(fields === undefined ? {} : defaultSettingValues(fields)),
+    ...values,
+  }
+}
+
+export function entrySettingValues(
+  definition: AnyConnectorDefinition,
+  base: EntryValues,
+): SettingValuesCheck {
+  const fields = definition.settings ?? []
+  return checkSettingValues(fields, defaultedSettingValues(fields, base.settings))
+}
+
 export function effectiveValues(args: EffectiveValuesArguments): EntryValues {
   const { definition, base, override, targetKind, entry, target, escalate } = args
   const accounts = effectiveAccounts(base, override)
-  const settings: Record<string, string | number | boolean> = {
-    ...(definition?.settings === undefined ? {} : defaultSettingValues(definition.settings)),
-    ...base.settings,
+  const settings = {
+    ...defaultedSettingValues(definition?.settings, base.settings),
     ...(override?.settings ?? {}),
   }
   const permissions: Record<string, Permission> = {}

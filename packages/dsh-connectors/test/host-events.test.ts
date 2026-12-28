@@ -4,6 +4,8 @@ import type {
   ConnectorEvent,
   ConnectorJson,
   ConnectorPoll,
+  ConnectorSettingField,
+  ConnectorSettingValues,
   EventBatch,
   EventInterest,
   EventStreamRef,
@@ -58,6 +60,8 @@ interface FeedOptions {
   readonly script?: Script
   readonly intervalMs?: number
   readonly accounts?: readonly string[]
+  readonly fields?: readonly ConnectorSettingField[]
+  readonly settings?: ConnectorSettingValues
   readonly targets?: readonly TargetView[]
   readonly clock?: FakeClock
   readonly connections?: ReturnType<typeof fakeConnections>
@@ -98,19 +102,28 @@ async function feedSetup(options: FeedOptions = {}) {
         },
       ],
     })
-  const polls: { readonly connectionId: string; readonly cursor: ConnectorJson | undefined }[] = []
+  const polls: {
+    readonly connectionId: string
+    readonly cursor: ConnectorJson | undefined
+    readonly settings: ConnectorSettingValues
+  }[] = []
   const script: Script =
     options.script ??
     ((_connection, cursor) =>
       cursor === undefined ? poll([], 1) : poll([event(1), event(2)], Number(cursor) + 1))
   const definition = connector("feed", {
     accounts: accountsRule,
+    ...(options.fields === undefined ? {} : { settings: options.fields }),
     events: {
       kinds: [{ kind: "feed.item", label: { en: "New item" } }],
       urgency: "immediate",
       intervalMs: options.intervalMs ?? 60_000,
       async poll(source, cursor) {
-        polls.push({ connectionId: source.connection.info.id, cursor })
+        polls.push({
+          connectionId: source.connection.info.id,
+          cursor,
+          settings: source.settings,
+        })
         const result = await script(source.connection, cursor)
         if (result instanceof Error) throw result
         return result
@@ -128,6 +141,7 @@ async function feedSetup(options: FeedOptions = {}) {
   fixture.hub.registerSource(catalogSource)
   const targets = options.targets ?? [bot]
   fixture.hub.registerTargetKind(targetKind({ id: "bot", targets }))
+  fixture.hub.registerConnector(definition)
   const scope =
     options.scope === "target"
       ? ({ kind: "target", target: targets[0] as TargetRef } as const)
@@ -135,12 +149,14 @@ async function feedSetup(options: FeedOptions = {}) {
   const added = await fixture.hub.entries.add({
     source: { id: "catalog", input: { connector: "feed" } },
     scope,
-    base: emptyValues({ accounts: options.accounts ?? ["c1"] }),
+    base: emptyValues({
+      accounts: options.accounts ?? ["c1"],
+      ...(options.settings === undefined ? {} : { settings: options.settings }),
+    }),
     initially: options.initially ?? { bot: true },
   })
   if (!added.ok) throw new Error(JSON.stringify(added.refusal))
   const entry = added.entry
-  fixture.hub.registerConnector(definition)
   const interests: EventInterest[] = targets.map((item) => ({
     target: { kind: item.kind, id: item.id },
     entryId: entry.id,
@@ -180,6 +196,23 @@ const storedStreams = (feed: ReturnType<typeof hubFixture>["feed"]) =>
 const storedRecords = (feed: ReturnType<typeof hubFixture>["feed"]) =>
   [...feed.records.entries()].map(([, record]) => record)
 
+const projectField: ConnectorSettingField = {
+  key: "projects",
+  kind: "text",
+  label: { en: "Projects" },
+  agent: { note: "Picked by the owner.", change: "never" },
+  maxLength: 100,
+  default: "",
+}
+
+const watchField: ConnectorSettingField = {
+  key: "watch",
+  kind: "toggle",
+  label: { en: "Watch" },
+  agent: { note: "Turns watching on.", change: "free" },
+  default: true,
+}
+
 describe("the connector event feed", () => {
   it("records a baseline first, then stores new records before the cursor and delivers them", async () => {
     const s = await feedSetup({
@@ -191,7 +224,7 @@ describe("the connector event feed", () => {
               Number(cursor) + 1,
             ),
     })
-    expect(s.polls).toEqual([{ connectionId: "c1", cursor: undefined }])
+    expect(s.polls).toEqual([{ connectionId: "c1", cursor: undefined, settings: {} }])
     expect(s.batches).toEqual([])
     expect(s.hub.events.read(s.stream, 0, 10)).toEqual({ records: [], next: 0, gap: false })
     expect(s.connections.openings.map((opening) => opening.id)).toEqual(["c1"])
@@ -230,6 +263,63 @@ describe("the connector event feed", () => {
     for (const batch of s.batches) {
       expect(batch.records.map((record) => record.seq)).toEqual([1, 2])
     }
+    await s.close()
+  })
+
+  it("passes the entry's own settings with defaults to every poll", async () => {
+    const s = await feedSetup({
+      fields: [projectField, watchField],
+      settings: { projects: "help-jp" },
+    })
+    expect(s.polls[0]?.settings).toEqual({ projects: "help-jp", watch: true })
+    await s.clock.advance(60_000)
+    expect(s.polls[1]?.settings).toEqual({ projects: "help-jp", watch: true })
+    await s.close()
+  })
+
+  it("restarts the loop with new entry settings and keeps the stored cursor", async () => {
+    const s = await feedSetup({
+      fields: [projectField],
+      settings: { projects: "help-jp" },
+      script: (_connection, cursor) => poll([], cursor === undefined ? 1 : Number(cursor) + 1),
+    })
+    expect(s.polls).toEqual([
+      { connectionId: "c1", cursor: undefined, settings: { projects: "help-jp" } },
+    ])
+    await s.clock.advance(60_000)
+    expect(s.polls.at(-1)?.cursor).toBe(1)
+    const changed = await s.hub.entries.setBase(
+      s.entry.id,
+      emptyValues({ accounts: ["c1"], settings: { projects: "other" } }),
+    )
+    expect(changed.ok).toBe(true)
+    await s.clock.flush()
+    expect(s.polls).toHaveLength(3)
+    expect(s.polls.at(-1)).toEqual({
+      connectionId: "c1",
+      cursor: 2,
+      settings: { projects: "other" },
+    })
+    await s.clock.advance(60_000)
+    expect(s.polls.at(-1)?.settings).toEqual({ projects: "other" })
+    await s.close()
+  })
+
+  it("ignores a target settings override and does not restart the loop for it", async () => {
+    const s = await feedSetup({
+      fields: [projectField, watchField],
+      settings: { projects: "help-jp" },
+    })
+    expect(s.polls).toHaveLength(1)
+    const changed = await s.hub.entries.setOverride(bot, s.entry.id, {
+      settings: { projects: "other" },
+    })
+    expect(changed.ok).toBe(true)
+    await s.clock.flush()
+    expect(s.polls).toHaveLength(1)
+    await s.clock.advance(60_000)
+    expect(s.polls).toHaveLength(2)
+    expect(s.polls.at(-1)?.settings).toEqual({ projects: "help-jp", watch: true })
     await s.close()
   })
 

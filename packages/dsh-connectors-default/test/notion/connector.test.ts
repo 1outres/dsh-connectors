@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { notionConnector } from "../../src/notion/host/connector"
+import { PAGES_SETTING } from "../../src/notion/host/settings"
 
 const READ = [
   "search",
@@ -47,9 +48,18 @@ describe("the Notion connector", () => {
       name: { en: "Notion" },
       sessions: { bot: "main" },
       accounts: { kind: "credential", provider: "notion" },
+      settings: [PAGES_SETTING],
       icon: { kind: "image", url: expect.stringMatching(/^data:image\/svg\+xml,/) },
     })
     expect(connector.tools).toHaveLength(READ.length + WRITE.length)
+    expect(PAGES_SETTING).toMatchObject({
+      key: "pages",
+      kind: "text",
+      maxLength: 4096,
+      default: "",
+      agent: { change: "never" },
+    })
+    expect(PAGES_SETTING.pattern).toBeTypeOf("string")
   })
 
   it("reads the target of every Ask tool and marks it exclusive", () => {
@@ -78,10 +88,11 @@ describe("the Notion connector", () => {
     expect(toolOf("update_content").inputSchema).toBeUndefined()
   })
 
-  it("polls pages in batches and exposes no comment or trash events", () => {
+  it("polls pages in batches and exposes page and comment events", () => {
     expect(connector.events?.kinds.map((kind) => kind.kind)).toEqual([
       "notion.page.created",
       "notion.page.edited",
+      "notion.comment.created",
     ])
     expect(connector.events?.urgency).toBe("batched")
     expect(connector.events?.intervalMs).toBe(300_000)

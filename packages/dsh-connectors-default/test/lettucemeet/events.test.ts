@@ -21,6 +21,7 @@ async function pollOnce(setup: LettuceMeetSetup, cursor: ConnectorJson | undefin
       {
         connection: opened.connection as ConnectorConnection<LettuceMeetAccess>,
         signal: new AbortController().signal,
+        settings: {},
       },
       cursor,
     )

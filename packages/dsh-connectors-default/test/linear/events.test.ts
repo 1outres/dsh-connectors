@@ -20,7 +20,11 @@ async function world() {
   if (events === undefined) throw new Error("no events")
   const poll = (cursor?: ConnectorJson) =>
     events.poll(
-      { connection: opened.connection as never, signal: new AbortController().signal },
+      {
+        connection: opened.connection as never,
+        signal: new AbortController().signal,
+        settings: {},
+      },
       cursor,
     )
   return { setup, events, poll }

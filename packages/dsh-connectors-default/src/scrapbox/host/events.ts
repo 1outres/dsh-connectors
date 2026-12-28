@@ -7,7 +7,7 @@ import type {
 import { z } from "zod"
 import { oneLine } from "../../mail/library"
 import type { ScrapboxAccess } from "./access"
-import { pageUrl } from "./model/titles"
+import { pageUrl, projectsOf } from "./model/titles"
 import type { ScrapboxPageSummary } from "./scrapbox/answers"
 import { ScrapboxError } from "./scrapbox/failure"
 
@@ -18,10 +18,10 @@ const INTERVAL_MS = 300_000
 const PAGE_LIMIT = 100
 const MAX_PAGES = 10
 const MAX_CHANGED = PAGE_LIMIT * MAX_PAGES
+const EMPTY_CURSOR: ConnectorJson = { projects: {} }
 
 const ProjectCursorSchema = z.object({
   pageUpdated: z.number(),
-  projectUpdated: z.number(),
 })
 
 const CursorSchema = z.object({
@@ -62,16 +62,7 @@ function eventOf(
   }
 }
 
-const initialCursor = (
-  projects: readonly { readonly name: string; readonly updated: number }[],
-) => ({
-  projects: Object.fromEntries(
-    projects.map((project): [string, ProjectCursor] => [
-      project.name,
-      { pageUpdated: project.updated, projectUpdated: project.updated },
-    ]),
-  ),
-})
+const unreadable = (project: string) => `The Cosense project "${project}" is no longer readable.`
 
 export function scrapboxEvents(): ConnectorEventSource<ScrapboxAccess> {
   return {
@@ -89,38 +80,37 @@ export function scrapboxEvents(): ConnectorEventSource<ScrapboxAccess> {
     intervalMs: INTERVAL_MS,
     async poll(source, value): Promise<ConnectorPoll> {
       const access = source.connection.access
-      const previous = cursorOf(value)
-      const projects = await access.client.projects(source.signal)
-      if (previous === undefined) {
-        return { events: [], cursor: initialCursor(projects) }
+      const configured = [...new Set(projectsOf(source.settings.projects))]
+      if (configured.length === 0) {
+        return { events: [], cursor: EMPTY_CURSOR }
       }
-      const nextProjects: Record<string, ProjectCursor> = { ...previous.projects }
+      const previous = cursorOf(value)
+      const nextProjects: Record<string, ProjectCursor> = {}
       const events: ConnectorEvent[] = []
       const gaps: string[] = []
-      const current = new Set(projects.map((project) => project.name))
-      for (const name of Object.keys(previous.projects)) {
-        if (!current.has(name)) {
-          delete nextProjects[name]
-          gaps.push(`The Cosense project "${name}" is no longer readable.`)
-        }
-      }
-      for (const project of projects) {
-        const cursor = previous.projects[project.name]
-        if (cursor === undefined) {
-          nextProjects[project.name] = {
-            pageUpdated: project.updated,
-            projectUpdated: project.updated,
-          }
-          continue
-        }
-        if (project.updated <= cursor.projectUpdated) continue
-        let latest = cursor.pageUpdated
-        let processed = 0
-        let truncated = false
+      for (const name of configured) {
+        const cursor = previous?.projects[name]
         try {
+          const newest = await access.client.pages(
+            name,
+            { sort: "updated", limit: 1, skip: 0 },
+            source.signal,
+          )
+          if (cursor === undefined) {
+            nextProjects[name] = { pageUpdated: newest.pages[0]?.updated ?? 0 }
+            continue
+          }
+          const head = newest.pages[0]
+          if (head === undefined || head.updated <= cursor.pageUpdated) {
+            nextProjects[name] = cursor
+            continue
+          }
+          let latest = cursor.pageUpdated
+          let processed = 0
+          let truncated = false
           for (let page = 0; page < MAX_PAGES; page += 1) {
             const result = await access.client.pages(
-              project.name,
+              name,
               { sort: "updated", limit: PAGE_LIMIT, skip: page * PAGE_LIMIT },
               source.signal,
             )
@@ -134,7 +124,7 @@ export function scrapboxEvents(): ConnectorEventSource<ScrapboxAccess> {
                 truncated = true
                 break
               }
-              events.push(eventOf(access, project.name, summary, cursor.pageUpdated))
+              events.push(eventOf(access, name, summary, cursor.pageUpdated))
               processed += 1
               latest = Math.max(latest, summary.updated)
             }
@@ -145,25 +135,21 @@ export function scrapboxEvents(): ConnectorEventSource<ScrapboxAccess> {
               break
             }
           }
+          if (truncated) {
+            gaps.push(
+              `The Cosense project "${name}" had more than ${MAX_CHANGED} changed pages. Some changes were not reported.`,
+            )
+          }
+          nextProjects[name] = { pageUpdated: latest }
         } catch (error) {
           if (
             error instanceof ScrapboxError &&
             (error.failure.kind === "forbidden" || error.failure.kind === "not-found")
           ) {
-            delete nextProjects[project.name]
-            gaps.push(`The Cosense project "${project.name}" is no longer readable.`)
+            gaps.push(unreadable(name))
             continue
           }
           throw error
-        }
-        if (truncated) {
-          gaps.push(
-            `The Cosense project "${project.name}" had more than ${MAX_CHANGED} changed pages. Some changes were not reported.`,
-          )
-        }
-        nextProjects[project.name] = {
-          pageUpdated: latest,
-          projectUpdated: project.updated,
         }
       }
       return {

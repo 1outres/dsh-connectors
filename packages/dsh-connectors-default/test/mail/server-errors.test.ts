@@ -33,7 +33,10 @@ describe("server errors", () => {
     const { setup, connection } = await world("none")
     await expect(run(setup, "list_folders")).rejects.toThrow("the test service failed (tls)")
     await expect(
-      setup.connector.events?.poll({ connection, signal: new AbortController().signal }, undefined),
+      setup.connector.events?.poll(
+        { connection, signal: new AbortController().signal, settings: {} },
+        undefined,
+      ),
     ).rejects.toThrow("the test service failed (tls)")
     await expect(
       setup.senderSource.recipients({

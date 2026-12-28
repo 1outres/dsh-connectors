@@ -1,7 +1,7 @@
 import type { CapabilityKey } from "./capabilities"
 import type { ConnectorAccountRule, ConnectorConnection } from "./connections"
 import type { ConnectorJson, ConnectorText, Disposer } from "./json"
-import type { ConnectorSettingField } from "./settings"
+import type { ConnectorSettingField, ConnectorSettingValues } from "./settings"
 import type { TargetRef } from "./targets"
 import type { ConnectorContext, ConnectorTool } from "./tools"
 
@@ -58,7 +58,11 @@ export interface ConnectorEventSource<Access> {
   readonly urgency: "immediate" | "batched"
   readonly intervalMs: number
   poll(
-    source: { readonly connection: ConnectorConnection<Access>; readonly signal: AbortSignal },
+    source: {
+      readonly connection: ConnectorConnection<Access>
+      readonly signal: AbortSignal
+      readonly settings: ConnectorSettingValues
+    },
     cursor: ConnectorJson | undefined,
   ): Promise<ConnectorPoll>
 }

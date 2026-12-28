@@ -3,6 +3,7 @@ import { blockSummary, pageTitle, parentOf } from "../../src/notion/host/model/p
 import { renderPropertyValue, titleOfProperties } from "../../src/notion/host/model/properties"
 import { richTextMarkdown, richTextPlain } from "../../src/notion/host/model/rich-text"
 import { truncate } from "../../src/notion/host/model/text"
+import { WATCHED_PAGES_PATTERN, watchedPagesOf } from "../../src/notion/host/model/watch"
 import type { NotionBlock, NotionPage } from "../../src/notion/host/notion/answers"
 
 describe("Notion model text", () => {
@@ -67,5 +68,51 @@ describe("Notion model text", () => {
       id: null,
     })
     expect(truncate("abcdef", 4)).toBe("abc…")
+  })
+})
+
+describe("Notion watched pages", () => {
+  const compact = "0123456789abcdef0123456789abcdef"
+  const normalizedCompact = "01234567-89ab-cdef-0123-456789abcdef"
+  const hyphenated = "11111111-2222-3333-4444-555555555555"
+
+  it("reads page IDs and page URLs, normalizes them and keeps the order", () => {
+    expect(
+      watchedPagesOf(
+        [
+          compact,
+          `https://www.notion.so/workspace/Page-title-${compact}`,
+          `https://acme.notion.site/Another-${hyphenated}`,
+          compact,
+          `https://notion.so/${hyphenated}?pvs=4`,
+        ].join("\n"),
+      ),
+    ).toEqual([normalizedCompact, hyphenated])
+  })
+
+  it("refuses entries that are not page IDs or Notion page URLs", () => {
+    expect(() => watchedPagesOf("not-a-page")).toThrow("is not a Notion page ID or page URL")
+    expect(() => watchedPagesOf("https://example.com/page")).toThrow(
+      "is not a Notion page ID or page URL",
+    )
+    expect(() => watchedPagesOf(`http://www.notion.so/${compact}`)).toThrow(
+      "is not a Notion page ID or page URL",
+    )
+    expect(() => watchedPagesOf("https://www.notion.so/workspace/no-id")).toThrow(
+      "is not a Notion page ID or page URL",
+    )
+    expect(watchedPagesOf("")).toEqual([])
+    expect(watchedPagesOf(3)).toEqual([])
+  })
+
+  it("validates the whole setting with the same formats", () => {
+    const pattern = new RegExp(WATCHED_PAGES_PATTERN, "u")
+    expect(pattern.test(`${compact}, ${hyphenated}`)).toBe(true)
+    expect(pattern.test(`https://www.notion.so/workspace/Page-title-${compact}`)).toBe(true)
+    expect(pattern.test(`https://acme.notion.site/Another-${hyphenated}`)).toBe(true)
+    expect(pattern.test("not-a-page")).toBe(false)
+    expect(pattern.test("https://example.com/page")).toBe(false)
+    expect(pattern.test(`https://www.notion.so/workspace/no-id`)).toBe(false)
+    expect(pattern.test("0123456789abcdef")).toBe(false)
   })
 })

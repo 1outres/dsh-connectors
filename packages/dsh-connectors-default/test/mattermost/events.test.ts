@@ -23,7 +23,11 @@ async function poll(setup: MattermostSetup, cursor?: ConnectorJson) {
   const source = events as ConnectorEventSource<unknown>
   try {
     return await source.poll(
-      { connection: opened.connection, signal: new AbortController().signal },
+      {
+        connection: opened.connection,
+        signal: new AbortController().signal,
+        settings: {},
+      },
       cursor,
     )
   } finally {

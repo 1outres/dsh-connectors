@@ -2,6 +2,7 @@ import type {
   ConnectorAccountRule,
   ConnectorEventSource,
   ConnectorPoll,
+  ConnectorSettingValues,
   EventRecord,
   EventStreamHealth,
   EventStreamRef,
@@ -12,6 +13,7 @@ import {
   EVENT_RETRY_MS,
   eventPollProblem,
 } from "../../shared/events"
+import { canonicalJson } from "../../shared/json"
 import type { ConnectionGateway } from "../connection-gateway"
 import { streamKeyOf } from "./domain"
 import type { EventStore } from "./store"
@@ -22,6 +24,7 @@ export interface EventStreamSpec {
   readonly connector: string
   readonly rule: ConnectorAccountRule
   readonly source: ConnectorEventSource<unknown>
+  readonly settings: ConnectorSettingValues
 }
 
 export interface EventPollerDeps {
@@ -61,7 +64,8 @@ function sameSpec(left: EventStreamSpec, right: EventStreamSpec): boolean {
     left.connectionId === right.connectionId &&
     left.connector === right.connector &&
     left.rule === right.rule &&
-    left.source === right.source
+    left.source === right.source &&
+    canonicalJson(left.settings) === canonicalJson(right.settings)
   )
 }
 
@@ -119,7 +123,7 @@ export function createEventPoller(deps: EventPollerDeps): EventPoller {
         if (!opened.ok) throw new Error(opened.reason.en)
         try {
           const raw: unknown = await loop.spec.source.poll(
-            { connection: opened.connection, signal },
+            { connection: opened.connection, signal, settings: loop.spec.settings },
             cursor,
           )
           const problem = eventPollProblem(raw)

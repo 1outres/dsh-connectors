@@ -286,6 +286,7 @@ describe("the per-connection policy store and screens", () => {
         {
           connection: { info: { id: "conn-1" } as never, access: undefined },
           signal: new AbortController().signal,
+          settings: {},
         },
         undefined,
       ),
@@ -497,7 +498,10 @@ describe("screening events and inquiries", () => {
       "gmail",
     )
     const connection = { info: { id: "conn-1" } as never, access: undefined }
-    const first = await source.poll({ connection, signal: new AbortController().signal }, undefined)
+    const first = await source.poll(
+      { connection, signal: new AbortController().signal, settings: {} },
+      undefined,
+    )
     expect(first.events).toEqual([])
     expect(first.gap).toBeUndefined()
     const open = inquiries.open()
@@ -515,7 +519,10 @@ describe("screening events and inquiries", () => {
     await inquiries.answer(pendingInquiry.id, "allow-domain")
     expect(inquiries.open()).toEqual([])
     advance(60_000)
-    const next = await source.poll({ connection, signal: new AbortController().signal }, undefined)
+    const next = await source.poll(
+      { connection, signal: new AbortController().signal, settings: {} },
+      undefined,
+    )
     expect(next.events.map((event) => event.key)).toEqual(["m2", "m3"])
     expect(next.gap).toContain("1 older message(s) from nora@new.example")
     expect(store.holds()).toEqual([])
@@ -544,6 +551,7 @@ describe("screening events and inquiries", () => {
       {
         connection: { info: { id: "conn-1" } as never, access: undefined },
         signal: new AbortController().signal,
+        settings: {},
       },
       undefined,
     )
@@ -561,11 +569,11 @@ describe("screening events and inquiries", () => {
     )
     let second: EventWithSender | undefined
     const connection = { info: { id: "conn-1" } as never, access: undefined }
-    await source.poll({ connection, signal: new AbortController().signal }, undefined)
+    await source.poll({ connection, signal: new AbortController().signal, settings: {} }, undefined)
     const [open] = inquiries.open()
     second = incoming("m2", EXTERNAL("nora@new.example"))
     advance(1_000)
-    await source.poll({ connection, signal: new AbortController().signal }, undefined)
+    await source.poll({ connection, signal: new AbortController().signal, settings: {} }, undefined)
     const updated = inquiries.get(open?.id ?? "")
     expect(updated?.body).toContain("2 message(s) from nora@new.example")
     await library.putRules(
@@ -586,7 +594,7 @@ describe("screening events and inquiries", () => {
       "gmail",
     )
     const connection = { info: { id: "conn-1" } as never, access: undefined }
-    await source.poll({ connection, signal: new AbortController().signal }, undefined)
+    await source.poll({ connection, signal: new AbortController().signal, settings: {} }, undefined)
     const [inquiry] = inquiries.open()
     const [held] = library.holds()
     if (held === undefined || inquiry === undefined) throw new Error("no held message")

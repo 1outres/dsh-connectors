@@ -18,7 +18,11 @@ async function poll(
   const opened = await source(setup)
   try {
     return await events.poll(
-      { connection: opened.connection as never, signal: new AbortController().signal },
+      {
+        connection: opened.connection as never,
+        signal: new AbortController().signal,
+        settings: {},
+      },
       cursor,
     )
   } finally {
