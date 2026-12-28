@@ -1,6 +1,6 @@
 {
   "name": "@loutres/dsh-connectors-default",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The default connectors of the connector platform of DeepSeek Harness.",
   "repository": {
     "type": "git",

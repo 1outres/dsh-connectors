@@ -73,7 +73,7 @@ npmjs.com, both versions show "Published via GitHub Actions" with provenance.
 ## Updating dsh-bots to a new version
 
 dsh-bots lists both packages in `dependencies` of `packages/dsh-bot-core/package.json` and
-`packages/dsh-bots/package.json`, currently as `^0.2.0`. Users install only `@loutres/dsh-bots`,
+`packages/dsh-bots/package.json`, currently as `^0.3.0`. Users install only `@loutres/dsh-bots`,
 which brings the connectors packages with it.
 
 A new patch version inside the existing range is installed by npm the next time a user installs or
