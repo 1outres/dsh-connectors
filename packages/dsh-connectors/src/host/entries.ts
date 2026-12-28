@@ -26,6 +26,7 @@ import type { ConnectorRegistry } from "./connectors"
 import type { ConsentStore } from "./consents"
 import type { DefinitionResolver } from "./definitions"
 import type { TargetKindRegistry } from "./kinds"
+import type { Memo } from "./memo"
 import type { PendingCalls } from "./pending-calls"
 import type { WriteQueue } from "./queue"
 import type { ConnectorRepository } from "./repository"
@@ -41,6 +42,7 @@ export interface ConnectorEntriesDeps {
   readonly consents: ConsentStore
   readonly pending: PendingCalls
   readonly attachments: ConnectorAttachments
+  readonly memo: Memo
   readonly newId: () => string
   readonly now: () => number
   readonly onChange: () => void
@@ -397,7 +399,9 @@ export function createConnectorEntries(deps: ConnectorEntriesDeps): ConnectorEnt
       })
     },
     resolve(target) {
-      return resolveTargetNow(target, (entryId) => deps.repository.override(target, entryId))
+      return deps.memo.get(`resolve:${JSON.stringify([target.kind, target.id])}`, () =>
+        resolveTargetNow(target, (entryId) => deps.repository.override(target, entryId)),
+      )
     },
     subscribe(listener) {
       return deps.subscribe(listener)

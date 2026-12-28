@@ -8,6 +8,7 @@ import type {
 } from "../contract"
 import { MAY_ASK } from "../shared/approval"
 import type { TargetKindRegistry } from "./kinds"
+import type { Memo } from "./memo"
 import type { Offer, Pipeline } from "./pipeline"
 
 export function surfaceToolOf(offer: Offer): SurfaceTool {
@@ -38,6 +39,7 @@ export interface SurfaceDeps {
   readonly kinds: TargetKindRegistry
   readonly pipeline: Pick<Pipeline, "offers" | "call">
   readonly subscribe: (listener: () => void) => Disposer
+  readonly memo: Memo
 }
 
 export function createTargetSurface(deps: SurfaceDeps, target: TargetRef): TargetSurfaceView {
@@ -51,7 +53,9 @@ export function createTargetSurface(deps: SurfaceDeps, target: TargetRef): Targe
     )
   }
   const tools = (sessionClass?: string): readonly SurfaceTool[] =>
-    deps.pipeline.offers(target, sessionClass).map(surfaceToolOf)
+    deps.memo.get(`surface:${JSON.stringify([target.kind, target.id, sessionClass ?? null])}`, () =>
+      deps.pipeline.offers(target, sessionClass).map(surfaceToolOf),
+    )
   return {
     tools,
     call(call: SurfaceCall): Promise<ToolOutcome> {

@@ -106,10 +106,15 @@ export function createPanels(deps: PanelsDeps): PanelsRuntime {
     if (closed || reaping || held.size === 0) return
     reaping = true
     try {
-      deps.readiness.sync()
+      const refreshed = new Set<string>()
       for (const stream of [...held]) {
         let open: boolean
         try {
+          const key = `${stream.target.kind}\u0000${stream.target.id}`
+          if (!refreshed.has(key)) {
+            refreshed.add(key)
+            deps.readiness.refresh(stream.target)
+          }
           open = stillOpen(stream)
         } catch {
           open = false
@@ -143,7 +148,7 @@ export function createPanels(deps: PanelsDeps): PanelsRuntime {
 
   const panels: ConnectorPanels = {
     list(target) {
-      deps.readiness.sync()
+      deps.readiness.refresh(target)
       const resolved = deps.entries.resolve(target)
       const views: PanelView[] = []
       for (const item of resolved.entries) {
@@ -165,7 +170,7 @@ export function createPanels(deps: PanelsDeps): PanelsRuntime {
       return views
     },
     async *open(request) {
-      deps.readiness.sync()
+      deps.readiness.refresh(request.target)
       const resolved = deps.entries.resolve(request.target)
       const item = resolved.entries.find((candidate) => candidate.entry.id === request.entryId)
       if (item === undefined) {

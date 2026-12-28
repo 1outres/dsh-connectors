@@ -10,6 +10,7 @@ import type {
   EntryBlock,
   PreparationStage,
   ResolvedEntry,
+  ResolvedTarget,
   TargetKind,
   TargetRef,
   TargetView,
@@ -42,8 +43,16 @@ export interface ReadinessDeps {
 }
 
 export interface ReadinessKeeper extends ConnectorReadinessView {
+  refresh(target: TargetRef): void
   sync(): void
   dispose(): void
+}
+
+interface LocatedTarget {
+  readonly target: TargetRef
+  readonly view: TargetView
+  readonly kind: TargetKind
+  readonly resolved: ResolvedTarget
 }
 
 interface Job {
@@ -122,13 +131,15 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     return entry
   }
 
-  const targetViewOf = (target: TargetRef): { view: TargetView; kind: TargetKind } | undefined => {
+  const locate = (target: TargetRef): LocatedTarget | undefined => {
     const kind = deps.kinds.get(target.kind)
     if (kind === undefined) return undefined
-    const view = kind
-      .list()
-      .find((candidate) => candidate.kind === target.kind && candidate.id === target.id)
-    return view === undefined ? undefined : { view, kind }
+    try {
+      const resolved = deps.entries.resolve(target)
+      return { target, view: resolved.target, kind, resolved }
+    } catch {
+      return undefined
+    }
   }
 
   const builtOf = (entry: ResolvedEntry): AnyConnectorDefinition | undefined => {
@@ -138,17 +149,13 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     return resolved.state === "built" ? resolved.definition : undefined
   }
 
-  const resolvedOf = (target: TargetRef) => deps.entries.resolve(target)
-
-  const dependentsOf = (target: TargetRef, connectorId: string): readonly string[] => {
-    const resolved = resolvedOf(target)
-    return resolved.entries.flatMap((entry) => {
+  const dependentsOf = (resolved: ResolvedTarget, connectorId: string): readonly string[] =>
+    resolved.entries.flatMap((entry) => {
       const definition = builtOf(entry)
       return definition?.requires?.connectors?.includes(connectorId) === true
         ? [entry.entry.id]
         : []
     })
-  }
 
   const notify = (target: TargetRef, entryId: string): void => {
     for (const listener of [...listeners]) {
@@ -165,6 +172,7 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     entryId: string,
     connectorId: string | undefined,
     next: ConnectorReadiness,
+    located?: LocatedTarget,
   ): void => {
     const entry = entryOf(target, entryId)
     if (JSON.stringify(entry.readiness) === JSON.stringify(next)) return
@@ -177,9 +185,10 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     }
     notify(target, entryId)
     if (connectorId === undefined) return
-    if (!targetViewOf(target)) return
-    for (const dependent of dependentsOf(target, connectorId)) {
-      if (dependent !== entryId) evaluate(target, dependent)
+    const context = located ?? locate(target)
+    if (context === undefined) return
+    for (const dependent of dependentsOf(context.resolved, connectorId)) {
+      if (dependent !== entryId) consider(context, dependent)
     }
   }
 
@@ -349,7 +358,7 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
   const requirementState = (
     target: TargetRef,
     definition: AnyConnectorDefinition,
-    resolved: ReturnType<typeof resolvedOf>,
+    resolved: ResolvedTarget,
   ):
     | { readonly kind: "ready"; readonly key: string }
     | { readonly kind: "waiting"; readonly connectors: readonly string[] } => {
@@ -387,29 +396,24 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     }
   }
 
-  const evaluate = (target: TargetRef, entryId: string): void => {
+  const consider = (located: LocatedTarget, entryId: string): void => {
     if (closed) return
-    const located = targetViewOf(target)
-    if (located === undefined) {
-      removeState(target, entryId)
+    const target = located.target
+    const candidate = located.resolved.entries.find((item) => item.entry.id === entryId)
+    if (candidate === undefined) {
+      removeState(target, entryId, true)
       return
     }
     const entry = entryOf(target, entryId)
-    let resolved: ReturnType<typeof resolvedOf>
-    try {
-      resolved = resolvedOf(target)
-    } catch {
-      removeState(target, entryId)
-      return
-    }
-    const candidate = resolved.entries.find((item) => item.entry.id === entryId)
-    if (candidate === undefined) {
-      removeState(target, entryId)
-      return
-    }
     const definition = builtOf(candidate)
     if (definition === undefined || !candidate.switch.on) {
-      disableState(target, candidate.entry.id, entry, definition?.id ?? candidate.entry.connector)
+      disableState(
+        target,
+        candidate.entry.id,
+        entry,
+        definition?.id ?? candidate.entry.connector,
+        located,
+      )
       return
     }
     entry.last = {
@@ -422,11 +426,17 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     const blocked = candidate.blocks.filter((block) => !requirementBlocks(block))
     if (blocked.length > 0) {
       halt(entry)
-      set(target, entryId, definition.id, {
-        state: "unavailable",
-        cause: "blocked",
-        reason: reasonOfBlock(blocked[0] as EntryBlock),
-      })
+      set(
+        target,
+        entryId,
+        definition.id,
+        {
+          state: "unavailable",
+          cause: "blocked",
+          reason: reasonOfBlock(blocked[0] as EntryBlock),
+        },
+        located,
+      )
       return
     }
     if (definition.accounts !== undefined) {
@@ -434,39 +444,57 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
       const usable = deps.connections.usable(definition.accounts, ids)
       if (usable.length === 0) {
         halt(entry)
-        set(target, entryId, definition.id, {
-          state: "unavailable",
-          cause: "accounts",
-          reason: accountReason(deps.connections, ids),
-        })
+        set(
+          target,
+          entryId,
+          definition.id,
+          {
+            state: "unavailable",
+            cause: "accounts",
+            reason: accountReason(deps.connections, ids),
+          },
+          located,
+        )
         return
       }
     }
     if (needsConsent(deps.consents, entryId).length > 0) {
       halt(entry)
-      set(target, entryId, definition.id, consentState(deps.consents, entryId))
+      set(target, entryId, definition.id, consentState(deps.consents, entryId), located)
       return
     }
     const generation = located.kind.generation?.(target)
     if (generation !== undefined && typeof generation === "object") {
       halt(entry)
-      set(target, entryId, definition.id, {
-        state: "unavailable",
-        cause: "environment",
-        reason: generation.unavailable,
-      })
+      set(
+        target,
+        entryId,
+        definition.id,
+        {
+          state: "unavailable",
+          cause: "environment",
+          reason: generation.unavailable,
+        },
+        located,
+      )
       return
     }
     if (located.kind.generation !== undefined && generation === undefined) {
       halt(entry)
-      set(target, entryId, definition.id, {
-        state: "unavailable",
-        cause: "environment",
-        reason: `the environment of ${located.view.title} is not ready`,
-      })
+      set(
+        target,
+        entryId,
+        definition.id,
+        {
+          state: "unavailable",
+          cause: "environment",
+          reason: `the environment of ${located.view.title} is not ready`,
+        },
+        located,
+      )
       return
     }
-    const requirement = requirementState(target, definition, resolved)
+    const requirement = requirementState(target, definition, located.resolved)
     if (requirement.kind === "waiting") {
       halt(entry)
       set(
@@ -478,37 +506,51 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
           connectors: requirement.connectors,
           since: deps.now(),
         }),
+        located,
       )
       return
     }
     if (definition.preparation === undefined) {
-      set(target, entryId, definition.id, ready(entry))
+      set(target, entryId, definition.id, ready(entry), located)
       return
     }
     const key = `${generation ?? ""}\u0000${canonicalJson(candidate.values.settings)}\u0000${requirement.key}\u0000${deps.consents.version(entryId)}`
     if (entry.prepared === key) {
-      set(target, entryId, definition.id, ready(entry))
+      set(target, entryId, definition.id, ready(entry), located)
       return
     }
     if (entry.queued === key || entry.failedKey === key) return
     abortJob(entry)
     cancelRetry(entry)
     entry.prepared = undefined
-    set(target, entryId, definition.id, preparing(entry, { kind: "queued", since: deps.now() }))
+    set(
+      target,
+      entryId,
+      definition.id,
+      preparing(entry, { kind: "queued", since: deps.now() }),
+      located,
+    )
     prepare(target, entry.last, entry, key)
   }
 
-  const removeState = (target: TargetRef, entryId: string): void => {
+  const evaluate = (target: TargetRef, entryId: string): void => {
+    if (closed) return
+    const located = locate(target)
+    if (located === undefined) {
+      removeState(target, entryId, false)
+      return
+    }
+    consider(located, entryId)
+  }
+
+  const removeState = (target: TargetRef, entryId: string, present: boolean): void => {
     const key = keyOf(target, entryId)
     const entry = states.get(key)
     if (entry === undefined) return
     halt(entry)
     states.delete(key)
     const wasReady = entry.readiness.state === "ready"
-    if (entry.started && entry.last !== undefined) {
-      const located = targetViewOf(target)
-      if (located !== undefined) unprepare(target, entry.last)
-    }
+    if (present && entry.started && entry.last !== undefined) unprepare(target, entry.last)
     if (wasReady) {
       void deps.attachments.releaseEntry(entryId).catch((error: unknown) => {
         deps.warn(`connector-hub: could not release a connector resource: ${messageOf(error)}`)
@@ -521,13 +563,14 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     entryId: string,
     entry: Entry,
     connectorId: string | undefined,
+    located: LocatedTarget,
   ): void => {
     halt(entry)
     entry.prepared = undefined
     entry.failures = 0
     if (entry.started && entry.last !== undefined) unprepare(target, entry.last)
     entry.started = false
-    set(target, entryId, connectorId, DISABLED)
+    set(target, entryId, connectorId, DISABLED, located)
   }
 
   const entryIdOfKey = (key: string): { readonly target: TargetRef; readonly entryId: string } => {
@@ -535,37 +578,56 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     return { target: { kind: kind ?? "", id: id ?? "" }, entryId: entryId ?? "" }
   }
 
+  const removeStatesOfTarget = (target: TargetRef): void => {
+    const prefix = `${targetKey(target)}\u0000`
+    for (const key of [...states.keys()]) {
+      if (!key.startsWith(prefix)) continue
+      removeState(target, key.slice(prefix.length), false)
+    }
+  }
+
+  const refresh = (target: TargetRef): void => {
+    if (closed) return
+    const located = locate(target)
+    if (located === undefined) {
+      removeStatesOfTarget(target)
+      return
+    }
+    const current = new Set(located.resolved.entries.map((candidate) => candidate.entry.id))
+    const prefix = `${targetKey(target)}\u0000`
+    for (const key of [...states.keys()]) {
+      if (!key.startsWith(prefix)) continue
+      const entryId = key.slice(prefix.length)
+      if (current.has(entryId)) continue
+      removeState(target, entryId, true)
+    }
+    for (const candidate of located.resolved.entries) consider(located, candidate.entry.id)
+  }
+
   const sync = (): void => {
     if (closed) return
+    const locatedTargets: LocatedTarget[] = []
+    for (const view of deps.kinds.targets()) {
+      const located = locate({ kind: view.kind, id: view.id })
+      if (located !== undefined) locatedTargets.push(located)
+    }
+    const byTarget = new Map(
+      locatedTargets.map((located) => [targetKey(located.target), located] as const),
+    )
     const current = new Set<string>()
-    const targets = deps.kinds.targets()
-    for (const view of targets) {
-      const target: TargetRef = { kind: view.kind, id: view.id }
-      let resolved: ReturnType<typeof resolvedOf>
-      try {
-        resolved = resolvedOf(target)
-      } catch {
-        continue
-      }
-      for (const candidate of resolved.entries) {
-        current.add(keyOf(target, candidate.entry.id))
+    for (const located of locatedTargets) {
+      for (const candidate of located.resolved.entries) {
+        current.add(keyOf(located.target, candidate.entry.id))
       }
     }
     for (const key of [...states.keys()]) {
       if (current.has(key)) continue
       const { target, entryId } = entryIdOfKey(key)
-      removeState(target, entryId)
+      removeState(target, entryId, byTarget.has(targetKey(target)))
     }
-    for (const view of targets) {
-      const target: TargetRef = { kind: view.kind, id: view.id }
-      let resolved: ReturnType<typeof resolvedOf>
-      try {
-        resolved = resolvedOf(target)
-      } catch {
-        continue
-      }
-      for (const candidate of resolved.entries) {
-        evaluate(target, candidate.entry.id)
+    for (const located of locatedTargets) {
+      for (const candidate of located.resolved.entries) {
+        consider(located, candidate.entry.id)
       }
     }
   }
@@ -590,6 +652,7 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
         listeners.delete(listener)
       }
     },
+    refresh,
     sync,
     dispose() {
       if (closed) return

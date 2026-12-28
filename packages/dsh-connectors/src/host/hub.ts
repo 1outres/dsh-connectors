@@ -25,6 +25,7 @@ import type { ConnectorFeedTables } from "./feed/domain"
 import { type HostToolMount, mountHostSurface } from "./host-tools"
 import { createInquiries } from "./inquiries/service"
 import { createTargetKindRegistry, type TargetKindOperations } from "./kinds"
+import { createMemo } from "./memo"
 import { createPanels } from "./panels"
 import { createPendingCalls } from "./pending-calls"
 import { createPendingCallImport } from "./pending-imports"
@@ -73,8 +74,10 @@ export interface ConnectorHubRuntime {
 
 export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime {
   const queue = createWriteQueue()
+  const memo = createMemo()
   const listeners = new Set<() => void>()
   const notify = (): void => {
+    memo.invalidate()
     for (const listener of [...listeners]) listener()
   }
   const subscribe = (listener: () => void): Disposer => {
@@ -142,6 +145,7 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     consents,
     pending,
     attachments,
+    memo,
     newId: deps.newId,
     now: deps.now,
     onChange: notify,
@@ -222,12 +226,13 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     pending,
     inlineApprovals,
     asks,
+    memo,
     newId: deps.newId,
     now: deps.now,
     log: deps.log,
     warn: deps.warn,
   })
-  surfaceDeps = { kinds, pipeline, subscribe }
+  surfaceDeps = { kinds, pipeline, subscribe, memo }
   let scheduledReadiness: (() => void) | undefined
   const scheduleReadiness = (): void => {
     if (scheduledReadiness !== undefined) return
@@ -242,11 +247,11 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
   const readinessFeedSubscription = readiness.subscribe(() => events.sync())
   const readinessView = {
     readiness(target: TargetRef, entryId: string) {
-      readiness.sync()
+      readiness.refresh(target)
       return readiness.readiness(target, entryId)
     },
     retry(target: TargetRef, entryId: string) {
-      readiness.sync()
+      readiness.refresh(target)
       return readiness.retry(target, entryId)
     },
     subscribe: readiness.subscribe,

@@ -32,6 +32,7 @@ import type { DefinitionResolver } from "./definitions"
 import type { ExclusiveRuns } from "./exclusive"
 import { executeTool, takeSnapshot } from "./execution"
 import type { TargetKindRegistry } from "./kinds"
+import type { Memo } from "./memo"
 import type { PendingCalls } from "./pending-calls"
 import type { ConnectorRepository } from "./repository"
 import { prepareRun } from "./run"
@@ -75,6 +76,7 @@ export interface PipelineDeps {
   readonly pending: PendingCalls
   readonly inlineApprovals: () => InlineApprovals | undefined
   readonly asks: ApprovalAsks
+  readonly memo: Memo
   readonly newId: () => string
   readonly now: () => number
   readonly log: (message: string) => void
@@ -644,69 +646,76 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     return outcome
   }
 
+  const offersOf = (target: TargetRef, sessionClass: string | undefined): readonly Offer[] => {
+    const located = targetViewOf(target)
+    if (located === undefined) return []
+    const { view, kind } = located
+    const resolved = deps.entries.resolve(target)
+    const targetRef: TargetRef = { kind: view.kind, id: view.id }
+    const toolOffers: Offer[] = []
+    const accountOffers: Offer[] = []
+    const capabilityKeys = kind.capabilities(targetRef).keys
+    for (const candidate of resolved.entries) {
+      if (!candidate.active) continue
+      const definition = builtOf(candidate)
+      if (definition === undefined) continue
+      if (
+        !sessionClassOffered(
+          kind.sessionClasses ?? [],
+          sessionClass,
+          definition.sessions?.[targetRef.kind],
+        )
+      ) {
+        continue
+      }
+      const callTarget: CallTarget = { target: view, kind, entry: candidate, definition }
+      for (const compiled of compiledTools(definition)) {
+        const missing = (compiled.tool.requires ?? []).filter(
+          (key) => !capabilityKeys.includes(key),
+        )
+        if (missing.length > 0) continue
+        let accountIds: readonly (string | undefined)[]
+        if (definition.accounts === undefined) {
+          accountIds = [undefined]
+        } else {
+          const usable = deps.connections.usable(definition.accounts, candidate.values.accounts)
+          accountIds = usable.length === 0 ? [undefined] : usable
+        }
+        const permissions = accountIds.map((account) =>
+          permissionForOffers(callTarget, compiled, account),
+        )
+        if (permissions.every((permission) => permission === "disallow")) continue
+        toolOffers.push({
+          name: compiled.name,
+          entryId: candidate.entry.id,
+          description: `${compiled.tool.description} (${definition.name.en})`,
+          mayAsk: permissions.includes("ask"),
+          inputSchema: compiled.schema as ToolJsonSchema,
+          readOnly: compiled.tool.readOnly === true,
+          accounts: false,
+        })
+      }
+      if (definition.accounts !== undefined) {
+        accountOffers.push({
+          name: `${definition.id}_accounts`,
+          entryId: candidate.entry.id,
+          description: accountsDescription(definition),
+          mayAsk: false,
+          inputSchema: accountsSchema(),
+          readOnly: true,
+          accounts: true,
+        })
+      }
+    }
+    return [...toolOffers, ...accountOffers]
+  }
+
   return {
     offers(target, sessionClass) {
-      const located = targetViewOf(target)
-      if (located === undefined) return []
-      const { view, kind } = located
-      const resolved = deps.entries.resolve(target)
-      const targetRef: TargetRef = { kind: view.kind, id: view.id }
-      const toolOffers: Offer[] = []
-      const accountOffers: Offer[] = []
-      const capabilityKeys = kind.capabilities(targetRef).keys
-      for (const candidate of resolved.entries) {
-        if (!candidate.active) continue
-        const definition = builtOf(candidate)
-        if (definition === undefined) continue
-        if (
-          !sessionClassOffered(
-            kind.sessionClasses ?? [],
-            sessionClass,
-            definition.sessions?.[targetRef.kind],
-          )
-        ) {
-          continue
-        }
-        const callTarget: CallTarget = { target: view, kind, entry: candidate, definition }
-        for (const compiled of compiledTools(definition)) {
-          const missing = (compiled.tool.requires ?? []).filter(
-            (key) => !capabilityKeys.includes(key),
-          )
-          if (missing.length > 0) continue
-          let accountIds: readonly (string | undefined)[]
-          if (definition.accounts === undefined) {
-            accountIds = [undefined]
-          } else {
-            const usable = deps.connections.usable(definition.accounts, candidate.values.accounts)
-            accountIds = usable.length === 0 ? [undefined] : usable
-          }
-          const permissions = accountIds.map((account) =>
-            permissionForOffers(callTarget, compiled, account),
-          )
-          if (permissions.every((permission) => permission === "disallow")) continue
-          toolOffers.push({
-            name: compiled.name,
-            entryId: candidate.entry.id,
-            description: `${compiled.tool.description} (${definition.name.en})`,
-            mayAsk: permissions.includes("ask"),
-            inputSchema: compiled.schema as ToolJsonSchema,
-            readOnly: compiled.tool.readOnly === true,
-            accounts: false,
-          })
-        }
-        if (definition.accounts !== undefined) {
-          accountOffers.push({
-            name: `${definition.id}_accounts`,
-            entryId: candidate.entry.id,
-            description: accountsDescription(definition),
-            mayAsk: false,
-            inputSchema: accountsSchema(),
-            readOnly: true,
-            accounts: true,
-          })
-        }
-      }
-      return [...toolOffers, ...accountOffers]
+      return deps.memo.get(
+        `offers:${JSON.stringify([target.kind, target.id, sessionClass ?? null])}`,
+        () => offersOf(target, sessionClass),
+      )
     },
     async call(request) {
       const resolved = resolveEntry(request.target, request.toolName, request.sessionClass)

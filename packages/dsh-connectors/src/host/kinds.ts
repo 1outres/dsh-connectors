@@ -139,6 +139,7 @@ export function createTargetKindRegistry(deps: TargetKindRegistryDeps): TargetKi
         if (disposed || records.get(kind.id) !== record) return
         handle.changed()
       })
+      deps.onChange()
       return handle
     },
     get(kindId) {
