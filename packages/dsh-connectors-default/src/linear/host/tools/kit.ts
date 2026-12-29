@@ -1,3 +1,4 @@
+import { z } from "zod"
 import { bounded, toolsFor } from "../../../mail/library"
 import type { LinearAccess } from "../access"
 
@@ -9,6 +10,28 @@ export const LIST_RESULT_CHARS = 64_000
 export const DOCUMENT_RESULT_CHARS = 100_000
 export const DEFAULT_LIMIT = 25
 export const MAX_LIMIT = 100
+
+export const TeamSnapshotSchema = z
+  .object({
+    id: z.string(),
+    key: z.string(),
+    name: z.string(),
+    visibility: z.string(),
+    archivedAt: z.string().nullable(),
+  })
+  .strip()
+
+export type TeamSnapshot = z.infer<typeof TeamSnapshotSchema>
+
+export function teamSnapshotOf(team: TeamSnapshot): TeamSnapshot {
+  return {
+    id: team.id,
+    key: team.key,
+    name: team.name,
+    visibility: team.visibility,
+    archivedAt: team.archivedAt,
+  }
+}
 
 export const pageParameters = {
   limit: { type: "integer", description: "1 to 100; default 25." },
@@ -109,6 +132,22 @@ export async function teamOf(access: LinearAccess, value: string, signal: AbortS
   const team = await access.client.findTeam(requiredText(value, "team"), signal)
   if (team.archivedAt !== null) throw new Error(`the team ${team.name} is archived`)
   return team
+}
+
+export type TeamChange =
+  | { readonly kind: "unchanged" }
+  | { readonly kind: "archived"; readonly name: string }
+  | { readonly kind: "visibility" }
+
+export async function teamChangeSince(
+  access: LinearAccess,
+  team: Pick<TeamSnapshot, "id" | "visibility">,
+  signal: AbortSignal,
+): Promise<TeamChange> {
+  const now = await access.client.findTeam(team.id, signal)
+  if (now.archivedAt !== null) return { kind: "archived", name: now.name }
+  if (now.visibility !== team.visibility) return { kind: "visibility" }
+  return { kind: "unchanged" }
 }
 
 export async function userOf(

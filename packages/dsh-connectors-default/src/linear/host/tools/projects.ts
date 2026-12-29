@@ -11,22 +11,23 @@ import { accessOf } from "../access"
 import { mentionFields } from "../model/mentions"
 import { approvedSnapshot, shownSnapshot, snapshotOf } from "../model/snapshot"
 import { priorityText, projectData } from "../model/text"
-import { dateOf, optionalDate, priorityOf, requiredText, teamOf, tool, userOf } from "./kit"
+import {
+  dateOf,
+  optionalDate,
+  priorityOf,
+  requiredText,
+  TeamSnapshotSchema,
+  teamChangeSince,
+  teamOf,
+  teamSnapshotOf,
+  tool,
+  userOf,
+} from "./kit"
 
 const NamedRefSchema = z
   .object({
     id: z.string(),
     name: z.string(),
-  })
-  .strip()
-
-const TeamSnapshotSchema = z
-  .object({
-    id: z.string(),
-    key: z.string(),
-    name: z.string(),
-    visibility: z.string(),
-    archivedAt: z.string().nullable(),
   })
   .strip()
 
@@ -236,13 +237,7 @@ export function projectTools(): ConnectorTool<LinearAccess, undefined>[] {
             ? null
             : await userOf(access, args.lead, access.viewerId, run.signal, "the project lead")
         return {
-          teams: teams.map((team) => ({
-            id: team.id,
-            key: team.key,
-            name: team.name,
-            visibility: team.visibility,
-            archivedAt: team.archivedAt,
-          })),
+          teams: teams.map(teamSnapshotOf),
           lead: lead === null ? null : { id: lead.id, name: lead.name },
           priority: priorityOf(args.priority) ?? 0,
           startDate: args.start_date === undefined ? null : dateOf(args.start_date, "start_date"),
@@ -255,14 +250,14 @@ export function projectTools(): ConnectorTool<LinearAccess, undefined>[] {
         const shown = shownSnapshot(CreateProjectSnapshotSchema, run)
         const access = accessOf(run)
         for (const team of shown.teams) {
-          const now = await access.client.findTeam(team.id, run.signal)
-          if (now.archivedAt !== null) {
+          const change = await teamChangeSince(access, team, run.signal)
+          if (change.kind === "archived") {
             return {
               proceed: false,
-              reason: `the team ${now.name} was archived since it was shown for approval`,
+              reason: `the team ${change.name} was archived since it was shown for approval`,
             }
           }
-          if (now.visibility !== team.visibility) {
+          if (change.kind === "visibility") {
             return {
               proceed: false,
               reason:

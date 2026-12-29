@@ -227,6 +227,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const isUuid = (value: unknown): value is string =>
   typeof value === "string" && UUID_PATTERN.test(value)
 
+const DEFAULT_LABEL_COLOR = "#BBBBBB"
+
 class GraphqlRefusal extends Error {
   readonly status: number
   readonly code: string
@@ -1394,6 +1396,26 @@ export function createFakeLinear() {
     return project
   }
 
+  const createLabelFrom = (input: RecordValue): FakeLabel => {
+    const team = teamById(input.teamId)
+    if (team === undefined) {
+      throw new GraphqlRefusal("Team not found", "INVALID_INPUT", "invalid input")
+    }
+    const id = newId("label")
+    const label: FakeLabel = {
+      id,
+      name: stringOf(input.name),
+      color: typeof input.color === "string" ? input.color : DEFAULT_LABEL_COLOR,
+      description: typeof input.description === "string" ? input.description : null,
+      teamId: team.id,
+      parentId: null,
+      isGroup: false,
+      archivedAt: null,
+    }
+    labels.set(id, label)
+    return label
+  }
+
   const createDocumentFrom = (input: RecordValue, viewerId: string): FakeDocument => {
     const id = newId("document")
     const title = stringOf(input.title)
@@ -1804,6 +1826,16 @@ export function createFakeLinear() {
         }
         comments.set(id, comment)
         return { commentCreate: { success: true, comment: commentFacts(comment) } }
+      }
+      case "IssueLabelCreate": {
+        const input = isRecord(variables.input) ? variables.input : {}
+        validateTeamInputs(input)
+        return {
+          issueLabelCreate: {
+            success: true,
+            issueLabel: labelFacts(createLabelFrom(input)),
+          },
+        }
       }
       case "ProjectCreate": {
         const input = isRecord(variables.input) ? variables.input : {}

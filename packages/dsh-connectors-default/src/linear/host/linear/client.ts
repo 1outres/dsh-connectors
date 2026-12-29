@@ -17,6 +17,7 @@ import {
   IssueSummarySchema,
   IssueWithChildrenSchema,
   LabelPageSchema,
+  LabelSchema,
   type LinearComment,
   type LinearCycle,
   type LinearCyclePage,
@@ -32,6 +33,7 @@ import {
   type LinearIssueRelations,
   type LinearIssueSummary,
   type LinearIssueWithChildren,
+  type LinearLabel,
   type LinearLabelPage,
   type LinearNotificationPage,
   type LinearProject,
@@ -202,6 +204,13 @@ const COMMENT_CREATE_MUTATION = `mutation CommentCreate($input: CommentCreateInp
   commentCreate(input: $input) {
     success
     comment { ${COMMENT_FIELDS} }
+  }
+}`
+
+const LABEL_CREATE_MUTATION = `mutation IssueLabelCreate($input: IssueLabelCreateInput!) {
+  issueLabelCreate(input: $input) {
+    success
+    issueLabel { ${LABEL_FIELDS} }
   }
 }`
 
@@ -420,6 +429,16 @@ const CommentCreateAnswerSchema = z
       .object({
         success: z.boolean(),
         comment: CommentSchema.nullable(),
+      })
+      .strip(),
+  })
+  .strip()
+const LabelCreateAnswerSchema = z
+  .object({
+    issueLabelCreate: z
+      .object({
+        success: z.boolean(),
+        issueLabel: LabelSchema.nullable(),
       })
       .strip(),
   })
@@ -668,6 +687,7 @@ export interface LinearClient {
   archiveIssue(id: string, signal: AbortSignal): Promise<LinearIssueSummary>
   deleteIssue(id: string, signal: AbortSignal): Promise<LinearIssueSummary>
   createComment(input: ConnectorJsonObject, signal: AbortSignal): Promise<LinearComment>
+  labelCreate(input: ConnectorJsonObject, signal: AbortSignal): Promise<LinearLabel>
   projectCreate(input: ConnectorJsonObject, signal: AbortSignal): Promise<LinearProject>
   projectUpdate(id: string, input: ConnectorJsonObject, signal: AbortSignal): Promise<LinearProject>
   deleteProject(id: string, signal: AbortSignal): Promise<LinearProject>
@@ -991,6 +1011,14 @@ export function createLinearClient(api: LinearApi): LinearClient {
       )
       const payload = parsed(CommentCreateAnswerSchema, data, "CommentCreate").commentCreate
       return resultOf(payload.success, payload.comment, "add the comment")
+    },
+    async labelCreate(input, signal) {
+      const data = await api.call(
+        { name: "IssueLabelCreate", query: LABEL_CREATE_MUTATION, variables: { input } },
+        signal,
+      )
+      const payload = parsed(LabelCreateAnswerSchema, data, "IssueLabelCreate").issueLabelCreate
+      return resultOf(payload.success, payload.issueLabel, "create the label")
     },
     async projectCreate(input, signal) {
       const data = await api.call(

@@ -24,6 +24,7 @@ const READING = [
 const WRITING = [
   "create_issue",
   "update_issue",
+  "create_label",
   "add_comment",
   "create_project",
   "update_project",

@@ -19,7 +19,10 @@ import {
   optionalDate,
   priorityOf,
   requiredText,
+  TeamSnapshotSchema,
+  teamChangeSince,
   teamIdOf,
+  teamSnapshotOf,
   tool,
 } from "./kit"
 
@@ -40,15 +43,7 @@ const ParentRefSchema = z
 
 const CreateIssueSnapshotSchema = z
   .object({
-    team: z
-      .object({
-        id: z.string(),
-        key: z.string(),
-        name: z.string(),
-        visibility: z.string(),
-        archivedAt: z.string().nullable(),
-      })
-      .strip(),
+    team: TeamSnapshotSchema,
     state: NamedRefSchema.nullable(),
     assignee: NamedRefSchema.nullable(),
     labels: z.array(NamedRefSchema),
@@ -354,13 +349,7 @@ export function issueTools(): ConnectorTool<LinearAccess, undefined>[] {
         const parent =
           args.parent === undefined ? null : await access.client.issue(args.parent, run.signal)
         return {
-          team: {
-            id: team.id,
-            key: team.key,
-            name: team.name,
-            visibility: team.visibility,
-            archivedAt: team.archivedAt,
-          },
+          team: teamSnapshotOf(team),
           state: state === null ? null : { id: state.id, name: state.name },
           assignee: assignee === null ? null : { id: assignee.id, name: assignee.name },
           labels: labels.map((label) => ({ id: label.id, name: label.name })),
@@ -378,20 +367,21 @@ export function issueTools(): ConnectorTool<LinearAccess, undefined>[] {
       preview: createIssuePreview,
       async recheck(_args, run) {
         const shown = shownSnapshot(CreateIssueSnapshotSchema, run)
-        const team = await accessOf(run).client.findTeam(shown.team.id, run.signal)
-        if (team.archivedAt !== null) {
+        const change = await teamChangeSince(accessOf(run), shown.team, run.signal)
+        if (change.kind === "archived") {
           return {
             proceed: false,
             reason: "the team was archived since it was shown for approval",
           }
         }
-        return team.visibility === shown.team.visibility
-          ? { proceed: true }
-          : {
-              proceed: false,
-              reason:
-                "who can see the team changed since it was shown for approval; who can see the issue changed",
-            }
+        if (change.kind === "visibility") {
+          return {
+            proceed: false,
+            reason:
+              "who can see the team changed since it was shown for approval; who can see the issue changed",
+          }
+        }
+        return { proceed: true }
       },
       async execute(args, run) {
         const access = accessOf(run)
