@@ -61,7 +61,7 @@ import { LinearError } from "./failure"
 const PAGE_INFO = "pageInfo { hasNextPage endCursor }"
 const ISSUE_SUMMARY = `id identifier title state { id name type } assignee { id name } priority priorityLabel updatedAt createdAt url archivedAt trashed team { id key name visibility }`
 const ISSUE_REF = `id identifier title url state { id name type } team { id key name visibility }`
-const ISSUE_DETAILS = `${ISSUE_SUMMARY} description estimate project { id name slugId } cycle { id name number } parent { ${ISSUE_REF} } labels(first: 100) { nodes { id name } } creator { id name }`
+const ISSUE_DETAILS = `${ISSUE_SUMMARY} dueDate description estimate project { id name slugId } cycle { id name number } parent { ${ISSUE_REF} } labels(first: 100) { nodes { id name } } creator { id name }`
 const ISSUE_HISTORY_ENTRY = `id createdAt actor { id name } updatedDescription fromTitle toTitle fromState { id name type } toState { id name type } fromAssignee { id name } toAssignee { id name } fromPriority toPriority fromEstimate toEstimate fromProject { id name slugId } toProject { id name slugId } fromCycle { id name number } toCycle { id name number } fromParent { ${ISSUE_REF} } toParent { ${ISSUE_REF} } addedLabels { id name } removedLabels { id name } archived trashed`
 const TEAM_FIELDS = "id key name description visibility archivedAt"
 const USER_FIELDS = "id name displayName email active isAssignable isMentionable guest url"

@@ -59,6 +59,9 @@ describe("reading Linear issues", () => {
       first: 25,
     })
     expect(filtered.text).toContain("ENG-1 Fix login")
+    expect((dataOf(filtered).issues as readonly Record<string, unknown>[])[0]).not.toHaveProperty(
+      "dueDate",
+    )
     const unassigned = await run(setup, "list_issues", { team: "ENG", assignee: "none" })
     expect(setup.fake.last("Issues")?.variables).toMatchObject({
       filter: { team: { id: { eq: ENG.id } }, assignee: { null: true } },
@@ -84,6 +87,7 @@ describe("reading Linear issues", () => {
     expect(reply.text).toContain("Assignee: Ann")
     expect(reply.text).toContain("Priority: High")
     expect(reply.text).toContain("Estimate: 3")
+    expect(reply.text).toContain("Due date: 2026-12-20")
     expect(reply.text).toContain("Project: Linear connector")
     expect(reply.text).toContain("Cycle: Cycle 6")
     expect(reply.text).toContain("Labels: Bug")
@@ -95,6 +99,7 @@ describe("reading Linear issues", () => {
         project: { id: "project-linear", name: "Linear connector", slugId: "linear-connector" },
         cycle: { id: "cycle-eng-6", name: "Cycle 6", number: 6 },
         labels: [{ id: "label-bug", name: "Bug" }],
+        dueDate: "2026-12-20",
       },
       text: { offset: 0, total: 47 },
     })

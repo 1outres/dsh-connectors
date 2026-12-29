@@ -102,6 +102,7 @@ export function issueDetailData(issue: LinearIssueDetails): ConnectorJson {
   return {
     ...issueSummaryData(issue),
     estimate: issue.estimate,
+    dueDate: issue.dueDate,
     project: issue.project === null ? null : projectRef(issue.project),
     cycle: issue.cycle === null ? null : cycleRef(issue.cycle),
     parent: issue.parent === null ? null : issueRefData(issue.parent),

@@ -244,6 +244,7 @@ export function readingTools(): ConnectorTool<LinearAccess, undefined>[] {
           `Assignee: ${issue.assignee === null ? "nobody" : oneLine(issue.assignee.name)}`,
           `Priority: ${oneLine(issue.priorityLabel)}`,
           `Estimate: ${issue.estimate === null ? "none" : String(issue.estimate)}`,
+          `Due date: ${issue.dueDate ?? "none"}`,
           `Project: ${issue.project === null ? "none" : oneLine(issue.project.name)}`,
           `Cycle: ${
             issue.cycle === null

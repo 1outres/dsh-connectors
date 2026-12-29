@@ -122,6 +122,7 @@ export interface FakeIssue {
   assigneeId: string | null
   priority: number
   estimate: number | null
+  dueDate: string | null
   projectId: string | null
   cycleId: string | null
   parentId: string | null
@@ -596,6 +597,7 @@ export function createFakeLinear() {
     assigneeId: ANN.id,
     priority: 2,
     estimate: 3,
+    dueDate: "2026-12-20",
     projectId: "project-linear",
     cycleId: "cycle-eng-6",
     parentId: null,
@@ -617,6 +619,7 @@ export function createFakeLinear() {
     assigneeId: BOB.id,
     priority: 3,
     estimate: 5,
+    dueDate: null,
     projectId: "project-linear",
     cycleId: "cycle-eng-6",
     parentId: null,
@@ -638,6 +641,7 @@ export function createFakeLinear() {
     assigneeId: null,
     priority: 0,
     estimate: null,
+    dueDate: null,
     projectId: null,
     cycleId: null,
     parentId: "issue-1",
@@ -659,6 +663,7 @@ export function createFakeLinear() {
     assigneeId: null,
     priority: 4,
     estimate: 1,
+    dueDate: null,
     projectId: null,
     cycleId: null,
     parentId: null,
@@ -680,6 +685,7 @@ export function createFakeLinear() {
     assigneeId: BOB.id,
     priority: 1,
     estimate: 2,
+    dueDate: null,
     projectId: null,
     cycleId: null,
     parentId: null,
@@ -835,6 +841,7 @@ export function createFakeLinear() {
       priority: issue.priority,
       priorityLabel: priorityLabel(issue.priority),
       estimate: issue.estimate,
+      dueDate: issue.dueDate,
       project: project === undefined ? null : projectFacts(project),
       cycle: cycle === undefined ? null : cycleRef(cycle),
       parent: parent === undefined ? null : issueRef(parent),
@@ -1262,6 +1269,9 @@ export function createFakeLinear() {
     if (Object.hasOwn(input, "estimate")) {
       issue.estimate = numberOrNull(input.estimate)
     }
+    if (Object.hasOwn(input, "dueDate")) {
+      issue.dueDate = typeof input.dueDate === "string" ? input.dueDate : null
+    }
     if (Object.hasOwn(input, "projectId")) {
       issue.projectId = typeof input.projectId === "string" ? input.projectId : null
     }
@@ -1336,6 +1346,7 @@ export function createFakeLinear() {
       assigneeId: typeof input.assigneeId === "string" ? input.assigneeId : null,
       priority: issuePriority(input),
       estimate: numberOrNull(input.estimate),
+      dueDate: typeof input.dueDate === "string" ? input.dueDate : null,
       projectId: typeof input.projectId === "string" ? input.projectId : null,
       cycleId: typeof input.cycleId === "string" ? input.cycleId : null,
       parentId: typeof input.parentId === "string" ? input.parentId : null,

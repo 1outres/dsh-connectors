@@ -12,7 +12,16 @@ import { IssueFactsSchema, IssueSummarySchema } from "../linear/answers"
 import { mentionFields } from "../model/mentions"
 import { shownSnapshot, snapshotOf } from "../model/snapshot"
 import { issueDetailData, issueHeadline, issueSummaryData, priorityText } from "../model/text"
-import { estimateOf, nullableEstimateOf, priorityOf, requiredText, teamIdOf, tool } from "./kit"
+import {
+  dateOf,
+  estimateOf,
+  nullableEstimateOf,
+  optionalDate,
+  priorityOf,
+  requiredText,
+  teamIdOf,
+  tool,
+} from "./kit"
 
 const NamedRefSchema = z
   .object({
@@ -55,6 +64,7 @@ const CreateIssueSnapshotSchema = z
     parent: ParentRefSchema.nullable(),
     priority: z.number(),
     estimate: z.number().nullable(),
+    dueDate: z.string().nullable(),
   })
   .strip()
 
@@ -163,6 +173,7 @@ function hasUpdate(args: {
   readonly priority?: string
   readonly labels?: readonly string[]
   readonly estimate?: number | null
+  readonly due_date?: string | null
   readonly project?: string | null
   readonly cycle?: string | null
   readonly parent?: string | null
@@ -175,6 +186,7 @@ function hasUpdate(args: {
     args.priority !== undefined ||
     args.labels !== undefined ||
     args.estimate !== undefined ||
+    args.due_date !== undefined ||
     args.project !== undefined ||
     args.cycle !== undefined ||
     args.parent !== undefined
@@ -210,6 +222,7 @@ function createIssuePreview(
         label: "Estimate",
         value: shown.estimate === null ? "none" : String(shown.estimate),
       },
+      { label: "Due date", value: shown.dueDate ?? "none" },
       { label: "Project", value: shown.project === null ? "none" : oneLine(shown.project.name) },
       {
         label: "Cycle",
@@ -313,6 +326,7 @@ export function issueTools(): ConnectorTool<LinearAccess, undefined>[] {
           description: "Label UUIDs for the team.",
         },
         estimate: { type: "integer", description: "The estimate, 0 to 64 in the team's scale." },
+        due_date: { type: "string", description: "The due date, like 2026-12-31." },
         project: { type: "string", description: "The project UUID, slug or identifier." },
         cycle: { type: "string", description: "A cycle UUID for the team." },
         parent: { type: "string", description: "The parent issue UUID or identifier." },
@@ -358,6 +372,7 @@ export function issueTools(): ConnectorTool<LinearAccess, undefined>[] {
               : { id: parent.id, identifier: parent.identifier, title: parent.title },
           priority: priorityOf(args.priority) ?? 0,
           estimate: estimateOf(args.estimate) ?? null,
+          dueDate: args.due_date === undefined ? null : dateOf(args.due_date, "due_date"),
         }
       },
       preview: createIssuePreview,
@@ -414,6 +429,7 @@ export function issueTools(): ConnectorTool<LinearAccess, undefined>[] {
           ...(args.priority === undefined ? {} : { priority: priorityOf(args.priority) ?? 0 }),
           ...(labelIds === undefined ? {} : { labelIds }),
           ...(args.estimate === undefined ? {} : { estimate: estimateOf(args.estimate) ?? 0 }),
+          ...(args.due_date === undefined ? {} : { dueDate: dateOf(args.due_date, "due_date") }),
           ...(projectId === undefined ? {} : { projectId }),
           ...(cycleId === undefined ? {} : { cycleId }),
           ...(parentId === undefined ? {} : { parentId }),
@@ -427,7 +443,7 @@ export function issueTools(): ConnectorTool<LinearAccess, undefined>[] {
     }),
     tool({
       name: "update_issue",
-      description: `Change a Linear issue's title, description, state, assignee, priority, labels, estimate, project, cycle or parent. Asks the user first.`,
+      description: `Change a Linear issue's title, description, state, assignee, priority, labels, estimate, due date, project, cycle or parent. Asks the user first.`,
       parameters: {
         issue: { type: "string", required: true, description: "The issue UUID or identifier." },
         title: { type: "string", description: "The new title." },
@@ -453,6 +469,10 @@ export function issueTools(): ConnectorTool<LinearAccess, undefined>[] {
         estimate: {
           oneOf: [{ type: "integer" }, { type: "null" }],
           description: "The estimate 0 to 64, or null to remove it.",
+        },
+        due_date: {
+          oneOf: [{ type: "string" }, { type: "null" }],
+          description: "The due date, like 2026-12-31, or null to remove it.",
         },
         project: {
           oneOf: [{ type: "string" }, { type: "null" }],
@@ -518,6 +538,14 @@ export function issueTools(): ConnectorTool<LinearAccess, undefined>[] {
             label: "Estimate",
             now: issue.estimate === null ? "none" : String(issue.estimate),
             next: estimate === null ? "none" : String(estimate),
+          })
+        }
+        if (args.due_date !== undefined) {
+          const next = optionalDate(args.due_date, "due_date") ?? null
+          changes.push({
+            label: "Due date",
+            now: issue.dueDate ?? "none",
+            next: next ?? "none",
           })
         }
         if (args.project !== undefined) {
@@ -636,6 +664,9 @@ export function issueTools(): ConnectorTool<LinearAccess, undefined>[] {
           ...(args.estimate === undefined
             ? {}
             : { estimate: nullableEstimateOf(args.estimate) ?? null }),
+          ...(args.due_date === undefined
+            ? {}
+            : { dueDate: optionalDate(args.due_date, "due_date") ?? null }),
           ...(projectId === undefined ? {} : { projectId }),
           ...(cycleId === undefined ? {} : { cycleId }),
           ...(parentId === undefined ? {} : { parentId }),

@@ -31,6 +31,7 @@ describe("creating Linear issues", () => {
       Priority: "Urgent",
       Labels: "Bug",
       Estimate: "5",
+      "Due date": "none",
       Project: "Linear connector",
       Cycle: "Cycle 6",
       Parent: "ENG-1 Fix login",
@@ -70,6 +71,36 @@ describe("creating Linear issues", () => {
     expect(done.status.state === "succeeded" ? done.status.result : undefined).toMatchObject({
       issue: { identifier: "ENG-5", title: "New issue", parent: { identifier: "ENG-1" } },
     })
+  })
+
+  it("sets the due date of a new issue", async () => {
+    const setup = await linearSetup()
+    await setup.ready()
+    const action = await ask(setup, "create_issue", {
+      team: "ENG",
+      title: "New issue",
+      due_date: "2027-01-15",
+    })
+    expect(setup.fake.calls("IssueCreate")).toEqual([])
+    expect(fieldsOf(action)["Due date"]).toBe("2027-01-15")
+    const done = await approve(setup, action.id)
+    expect(done.status.state).toBe("succeeded")
+    expect(setup.fake.last("IssueCreate")?.variables).toEqual({
+      input: { teamId: ENG.id, title: "New issue", dueDate: "2027-01-15" },
+    })
+    const created = [...setup.fake.issues.values()].find((issue) => issue.title === "New issue")
+    expect(created).toMatchObject({ dueDate: "2027-01-15" })
+  })
+
+  it("refuses an invalid due date before asking", async () => {
+    const setup = await linearSetup()
+    await setup.ready()
+    const before = setup.ledger.list("b1").length
+    await expect(
+      ask(setup, "create_issue", { team: "ENG", title: "New issue", due_date: "12/31/2026" }),
+    ).rejects.toThrow("due_date must be a date like 2026-12-31")
+    expect(setup.ledger.list("b1")).toHaveLength(before)
+    expect(setup.fake.calls("IssueCreate")).toEqual([])
   })
 
   it("stops when who can see the team changed while the issue waited", async () => {
@@ -113,6 +144,7 @@ describe("changing Linear issues", () => {
       priority: "urgent",
       labels: ["label-feature"],
       estimate: 5,
+      due_date: "2027-01-15",
       project: null,
       cycle: null,
       parent: null,
@@ -129,6 +161,7 @@ describe("changing Linear issues", () => {
       Priority: "High → Urgent",
       Labels: "Bug → Feature",
       Estimate: "3 → 5",
+      "Due date": "2026-12-20 → 2027-01-15",
       Project: "Linear connector → none",
       Cycle: "Cycle 6 → none",
       Parent: "none → none",
@@ -147,6 +180,7 @@ describe("changing Linear issues", () => {
         priority: 1,
         labelIds: ["label-feature"],
         estimate: 5,
+        dueDate: "2027-01-15",
         projectId: null,
         cycleId: null,
         parentId: null,
@@ -160,10 +194,38 @@ describe("changing Linear issues", () => {
       priority: 1,
       labelIds: ["label-feature"],
       estimate: 5,
+      dueDate: "2027-01-15",
       projectId: null,
       cycleId: null,
       parentId: null,
     })
+  })
+
+  it("clears the due date with null", async () => {
+    const setup = await linearSetup()
+    await setup.ready()
+    const action = await ask(setup, "update_issue", { issue: "ENG-1", due_date: null })
+    expect(setup.fake.calls("IssueUpdate")).toEqual([])
+    expect(action.preview.title).toBe("Change this Linear issue?")
+    expect(fieldsOf(action)["Due date"]).toBe("2026-12-20 → none")
+    const done = await approve(setup, action.id)
+    expect(done.status.state).toBe("succeeded")
+    expect(setup.fake.last("IssueUpdate")?.variables).toEqual({
+      id: "issue-1",
+      input: { dueDate: null },
+    })
+    expect(setup.fake.issues.get("issue-1")?.dueDate).toBeNull()
+  })
+
+  it("refuses an invalid due date before asking for an update", async () => {
+    const setup = await linearSetup()
+    await setup.ready()
+    const before = setup.ledger.list("b1").length
+    await expect(
+      ask(setup, "update_issue", { issue: "ENG-1", due_date: "12/31/2026" }),
+    ).rejects.toThrow("due_date must be a date like 2026-12-31")
+    expect(setup.ledger.list("b1")).toHaveLength(before)
+    expect(setup.fake.calls("IssueUpdate")).toEqual([])
   })
 
   it("stops when the issue changed while the update waited", async () => {
@@ -232,6 +294,7 @@ describe("archiving and deleting Linear issues", () => {
         assigneeId: null,
         priority: 0,
         estimate: null,
+        dueDate: null,
         projectId: null,
         cycleId: null,
         parentId: "issue-1",
