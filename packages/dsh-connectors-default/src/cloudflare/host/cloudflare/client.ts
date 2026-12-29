@@ -29,6 +29,7 @@ import {
   PagesDeploymentSchema,
   PagesLogsSchema,
   PagesProjectSchema,
+  problemOf,
   R2BucketListSchema,
   R2ObjectSchema,
   R2PutResultSchema,
@@ -42,6 +43,7 @@ import {
 } from "./answers"
 import {
   CALL_TIMEOUT_MS,
+  type CloudflareAnswer,
   type CloudflareApi,
   type CloudflareCall,
   LONG_CALL_TIMEOUT_MS,
@@ -340,20 +342,21 @@ const queryOf = (
 const pageQuery = (request: PageRequest): Record<string, string> =>
   queryOf({ page: request.page, per_page: request.perPage })
 
-function resultOf<T>(answer: { readonly result: unknown }, schema: z.ZodType<T>, path: string): T {
+function resultOf<T>(answer: CloudflareAnswer, schema: z.ZodType<T>, path: string): T {
   const parsed = schema.safeParse(answer.result)
   if (!parsed.success) {
     throw new CloudflareError({
       kind: "unexpected",
+      status: answer.status,
       path,
-      problem: "the result did not have the expected shape",
+      problem: problemOf(parsed.error, "result"),
     })
   }
   return parsed.data
 }
 
 function pageResult<T>(
-  answer: { readonly result: unknown; readonly info?: CloudflarePageInfo },
+  answer: CloudflareAnswer,
   schema: z.ZodType<T>,
   path: string,
 ): CloudflarePage<T> {
@@ -519,21 +522,18 @@ export function createCloudflareClient(api: CloudflareApi): CloudflareClient {
         signal,
       ),
     workerDeployments: async (accountId, worker, request, signal) => {
+      const path = `/accounts/${scoped(accountId)}/workers/scripts/${scoped(worker)}/deployments`
       const answer = await api.call(
-        call(
-          "GET",
-          `/accounts/${scoped(accountId)}/workers/scripts/${scoped(worker)}/deployments`,
-          {
-            query: queryOf({
-              since: request.since,
-              until: request.until,
-              ...pageQuery(request),
-            }),
-          },
-        ),
+        call("GET", path, {
+          query: queryOf({
+            since: request.since,
+            until: request.until,
+            ...pageQuery(request),
+          }),
+        }),
         signal,
       )
-      const parsed = resultOf(answer, WorkerDeploymentListSchema, "/workers/deployments")
+      const parsed = resultOf(answer, WorkerDeploymentListSchema, path)
       return {
         items: parsed.deployments,
         ...(answer.info === undefined ? {} : { info: answer.info }),

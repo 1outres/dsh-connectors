@@ -1,5 +1,14 @@
 import { z } from "zod"
 
+export function problemOf(error: z.ZodError, prefix?: string): string {
+  const [issue] = error.issues
+  if (issue === undefined) throw new Error("the shape check reported no issue")
+  const where = [prefix, ...issue.path.map(String)].filter(
+    (part): part is string => part !== undefined && part !== "",
+  )
+  return where.length === 0 ? issue.message : `${where.join(".")}: ${issue.message}`
+}
+
 export const ApiErrorSchema = z.object({
   code: z.number(),
   message: z.string(),
@@ -9,8 +18,14 @@ export type CloudflareApiError = z.infer<typeof ApiErrorSchema>
 
 export const EnvelopeSchema = z.object({
   success: z.boolean(),
-  errors: z.array(ApiErrorSchema).default([]),
-  messages: z.array(z.unknown()).default([]),
+  errors: z
+    .array(ApiErrorSchema)
+    .nullish()
+    .transform((value) => value ?? []),
+  messages: z
+    .array(z.unknown())
+    .nullish()
+    .transform((value) => value ?? []),
   result: z.unknown().optional(),
   result_info: z.unknown().optional(),
 })

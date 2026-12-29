@@ -45,7 +45,12 @@ export type CloudflareFailure =
   | { readonly kind: "redirected"; readonly status: number; readonly location?: string }
   | { readonly kind: "unreadable"; readonly status: number }
   | { readonly kind: "too-large"; readonly limit: number }
-  | { readonly kind: "unexpected"; readonly path: string; readonly problem: string }
+  | {
+      readonly kind: "unexpected"
+      readonly status: number
+      readonly path: string
+      readonly problem: string
+    }
 
 const detailOf = (errors: readonly CloudflareApiError[]): string =>
   errors.length === 0
@@ -87,7 +92,7 @@ export function describeFailure(failure: CloudflareFailure): string {
     case "too-large":
       return `Cloudflare's answer was larger than ${failure.limit / 1024 / 1024} MiB; ask for less (a smaller page or a smaller value).`
     case "unexpected":
-      return `Cloudflare's answer to ${failure.path} did not have the expected shape: ${failure.problem}.`
+      return `Cloudflare's answer to ${failure.path} (HTTP ${failure.status}) did not have the expected shape: ${failure.problem}.`
   }
 }
 

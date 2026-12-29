@@ -10,6 +10,7 @@ import {
   type CloudflarePageInfo,
   EnvelopeSchema,
   PageInfoSchema,
+  problemOf,
 } from "./answers"
 import { CloudflareError, type CloudflareFailure } from "./failure"
 
@@ -29,6 +30,7 @@ export interface CloudflareCall {
 }
 
 export interface CloudflareAnswer {
+  readonly status: number
   readonly result: unknown
   readonly info?: CloudflarePageInfo
 }
@@ -111,14 +113,15 @@ function failureOfResponse(response: CredentialResponse, parsed: unknown): Cloud
   return statusFailure(response.status, response.headers, errorsOf(parsed))
 }
 
-function infoOf(value: unknown): CloudflarePageInfo | undefined {
+function infoOf(value: unknown, status: number, path: string): CloudflarePageInfo | undefined {
   if (value === undefined) return undefined
   const parsed = PageInfoSchema.safeParse(value)
   if (!parsed.success)
     throw new CloudflareError({
       kind: "unexpected",
-      path: "result_info",
-      problem: "it is not result information",
+      status,
+      path,
+      problem: problemOf(parsed.error, "result_info"),
     })
   return parsed.data
 }
@@ -151,10 +154,11 @@ export function createCloudflareApi(http: CredentialHttp): CloudflareApi {
           limit: call.maxResponseBytes ?? MAX_ANSWER_BYTES,
         })
       }
-      if (response.status === 204) return { result: undefined }
+      if (response.status === 204) return { status: response.status, result: undefined }
       if (!isRecord(parsed)) {
         throw new CloudflareError({
           kind: "unexpected",
+          status: response.status,
           path: call.path,
           problem: "it is not a JSON object",
         })
@@ -163,8 +167,9 @@ export function createCloudflareApi(http: CredentialHttp): CloudflareApi {
       if (!envelope.success) {
         throw new CloudflareError({
           kind: "unexpected",
+          status: response.status,
           path: call.path,
-          problem: "it is not an API envelope",
+          problem: problemOf(envelope.error),
         })
       }
       if (!envelope.data.success) {
@@ -174,8 +179,12 @@ export function createCloudflareApi(http: CredentialHttp): CloudflareApi {
           errors: envelope.data.errors,
         })
       }
-      const info = infoOf(envelope.data.result_info)
-      return { result: envelope.data.result, ...(info === undefined ? {} : { info }) }
+      const info = infoOf(envelope.data.result_info, response.status, call.path)
+      return {
+        status: response.status,
+        result: envelope.data.result,
+        ...(info === undefined ? {} : { info }),
+      }
     },
     async raw(call, signal) {
       const response = await http.request(requestOf(call, "application/octet-stream", signal))

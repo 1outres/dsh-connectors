@@ -1,11 +1,25 @@
 import { describe, expect, it } from "vitest"
 import { ACCOUNT_ID, TOKEN, WORKER_NAME } from "../fakes/fake-cloudflare"
-import { approve, ask, cloudflareSetup, failureOf, fieldsOf, run } from "./support/setup"
+import { approve, ask, cloudflareSetup, failureOf, fieldsOf, resultOf, run } from "./support/setup"
+
+const WORKERS_PATH = `/accounts/${ACCOUNT_ID}/workers/workers`
+const VERSIONS_PATH = `/accounts/${ACCOUNT_ID}/workers/workers/${WORKER_NAME}/versions`
+const DEPLOYMENTS_PATH = `/accounts/${ACCOUNT_ID}/workers/scripts/${WORKER_NAME}/deployments`
 
 const workerOf = (setup: Awaited<ReturnType<typeof cloudflareSetup>>) => {
   const worker = setup.fake.workers.get(WORKER_NAME)
   if (worker === undefined) throw new Error("no worker")
   return worker
+}
+
+const rejectedMessage = async (call: Promise<unknown>): Promise<string> => {
+  try {
+    await call
+  } catch (error) {
+    if (error instanceof Error) return error.message
+    throw error
+  }
+  throw new Error("the call was expected to fail")
 }
 
 describe("Cloudflare Workers", () => {
@@ -56,6 +70,182 @@ describe("Cloudflare Workers", () => {
     expect(reply.text).toContain("Version 1")
     expect(JSON.stringify(reply)).not.toContain("content_base64")
     expect((reply.data as { result: { versions: unknown[] } }).result.versions).toHaveLength(1)
+  })
+
+  it("lists Workers when errors and messages are null", async () => {
+    const setup = await cloudflareSetup()
+    await setup.ready()
+    setup.fake.fail(WORKERS_PATH, {
+      status: 200,
+      body: JSON.stringify({
+        success: true,
+        errors: null,
+        messages: null,
+        result: [{ id: "worker-id", name: WORKER_NAME }],
+      }),
+    })
+    const reply = await run(setup, "list_workers", { account_id: ACCOUNT_ID })
+    expect(reply.text).toContain(WORKER_NAME)
+    expect(resultOf(reply)).toMatchObject({
+      workers: [{ id: "worker-id", name: WORKER_NAME }],
+    })
+  })
+
+  it("lists Worker versions when errors and messages are null", async () => {
+    const setup = await cloudflareSetup()
+    await setup.ready()
+    setup.fake.fail(VERSIONS_PATH, {
+      status: 200,
+      body: JSON.stringify({
+        success: true,
+        errors: null,
+        messages: null,
+        result: [{ id: "version-id", number: 1, created_on: "2024-01-01T00:00:00Z" }],
+      }),
+    })
+    const reply = await run(setup, "list_worker_versions", {
+      account_id: ACCOUNT_ID,
+      worker: WORKER_NAME,
+    })
+    expect(reply.text).toContain("Version 1")
+    expect(resultOf(reply)).toMatchObject({
+      versions: [{ id: "version-id", number: 1, createdAt: "2024-01-01T00:00:00Z" }],
+    })
+  })
+
+  it("fails a null error list when success is false", async () => {
+    const setup = await cloudflareSetup()
+    await setup.ready()
+    setup.fake.fail(WORKERS_PATH, {
+      status: 200,
+      body: JSON.stringify({ success: false, errors: null, messages: null, result: null }),
+    })
+    await expect(run(setup, "list_workers", { account_id: ACCOUNT_ID })).rejects.toThrow(
+      "Cloudflare reported an error (HTTP 200).",
+    )
+  })
+
+  it("still requires code and message in an error entry", async () => {
+    const setup = await cloudflareSetup()
+    await setup.ready()
+    for (const [entry, field] of [
+      [{ message: "Broken" }, "errors.0.code"],
+      [{ code: 1000 }, "errors.0.message"],
+    ] as const) {
+      setup.fake.fail(WORKERS_PATH, {
+        status: 200,
+        body: JSON.stringify({
+          success: false,
+          errors: [entry],
+          messages: null,
+          result: null,
+        }),
+      })
+      const message = await rejectedMessage(run(setup, "list_workers", { account_id: ACCOUNT_ID }))
+      expect(message).toContain(`Cloudflare's answer to ${WORKERS_PATH} (HTTP 200)`)
+      expect(message).toContain(field)
+    }
+  })
+
+  it("names the missing success field in a 200 answer", async () => {
+    const setup = await cloudflareSetup()
+    await setup.ready()
+    setup.fake.fail(WORKERS_PATH, {
+      status: 200,
+      body: JSON.stringify({ errors: [], messages: [], result: ["answer-secret"] }),
+    })
+    const message = await rejectedMessage(run(setup, "list_workers", { account_id: ACCOUNT_ID }))
+    expect(message).toContain(`Cloudflare's answer to ${WORKERS_PATH} (HTTP 200)`)
+    expect(message).toContain("success: ")
+    expect(message).not.toContain("answer-secret")
+  })
+
+  it("reports a 200 answer that is not JSON without repeating its body", async () => {
+    const setup = await cloudflareSetup()
+    await setup.ready()
+    setup.fake.fail(WORKERS_PATH, { status: 200, body: "not JSON answer-secret" })
+    const message = await rejectedMessage(run(setup, "list_workers", { account_id: ACCOUNT_ID }))
+    expect(message).toContain(`Cloudflare's answer to ${WORKERS_PATH} (HTTP 200)`)
+    expect(message).toContain("it is not a JSON object")
+    expect(message).not.toContain("answer-secret")
+  })
+
+  it("names the wrong result field in a 200 answer", async () => {
+    const setup = await cloudflareSetup()
+    await setup.ready()
+    setup.fake.fail(WORKERS_PATH, {
+      status: 200,
+      body: JSON.stringify({
+        success: true,
+        errors: [],
+        messages: [],
+        result: [{ id: "answer-secret-id", name: 424242 }],
+      }),
+    })
+    const message = await rejectedMessage(run(setup, "list_workers", { account_id: ACCOUNT_ID }))
+    expect(message).toContain(`Cloudflare's answer to ${WORKERS_PATH} (HTTP 200)`)
+    expect(message).toContain("result.0.name")
+    expect(message).not.toContain("answer-secret-id")
+    expect(message).not.toContain("424242")
+  })
+
+  it("names the wrong page field in a 200 answer", async () => {
+    const setup = await cloudflareSetup()
+    await setup.ready()
+    setup.fake.fail(WORKERS_PATH, {
+      status: 200,
+      body: JSON.stringify({
+        success: true,
+        errors: [],
+        messages: [],
+        result: [],
+        result_info: { page: "answer-secret-page" },
+      }),
+    })
+    const message = await rejectedMessage(run(setup, "list_workers", { account_id: ACCOUNT_ID }))
+    expect(message).toContain(`Cloudflare's answer to ${WORKERS_PATH} (HTTP 200)`)
+    expect(message).toContain("result_info.page")
+    expect(message).not.toContain("answer-secret-page")
+  })
+
+  it("names the called path when a deployment answer has the wrong shape", async () => {
+    const setup = await cloudflareSetup()
+    await setup.ready()
+    setup.fake.fail(DEPLOYMENTS_PATH, {
+      status: 200,
+      body: JSON.stringify({
+        success: true,
+        errors: [],
+        messages: [],
+        result: { deployments: [{ id: "answer-secret-id" }] },
+      }),
+    })
+    const message = await rejectedMessage(
+      run(setup, "list_worker_deployments", {
+        account_id: ACCOUNT_ID,
+        worker: WORKER_NAME,
+      }),
+    )
+    expect(message).toContain(`Cloudflare's answer to ${DEPLOYMENTS_PATH} (HTTP 200)`)
+    expect(message).toContain("result.deployments.0.created_on")
+    expect(message).not.toContain("answer-secret-id")
+  })
+
+  it("still reports a 403 answer as a refusal", async () => {
+    const setup = await cloudflareSetup()
+    await setup.ready()
+    setup.fake.fail(WORKERS_PATH, {
+      status: 403,
+      body: JSON.stringify({
+        success: false,
+        errors: [{ code: 10000, message: "Authentication error" }],
+        messages: null,
+        result: null,
+      }),
+    })
+    await expect(run(setup, "list_workers", { account_id: ACCOUNT_ID })).rejects.toThrow(
+      "Cloudflare refused this (HTTP 403: [10000] Authentication error). The token may lack the permission this needs, or the resource may be outside the token's scope.",
+    )
   })
 
   it("lists Worker deployments", async () => {
