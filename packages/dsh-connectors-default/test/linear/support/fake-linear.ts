@@ -221,6 +221,23 @@ export interface Injected {
   readonly body?: string
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const isUuid = (value: unknown): value is string =>
+  typeof value === "string" && UUID_PATTERN.test(value)
+
+class GraphqlRefusal extends Error {
+  readonly status: number
+  readonly code: string
+  readonly type: string
+  constructor(message: string, code: string, type: string, status = 200) {
+    super(message)
+    this.code = code
+    this.type = type
+    this.status = status
+  }
+}
+
 export const ORG: FakeOrganization = { id: "org-acme", name: "Acme", urlKey: "acme" }
 
 export const ANN: FakeUser = {
@@ -248,7 +265,7 @@ export const BOB: FakeUser = {
 }
 
 export const ENG: FakeTeam = {
-  id: "team-eng",
+  id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
   key: "ENG",
   name: "Engineering",
   description: "Product engineering",
@@ -258,7 +275,7 @@ export const ENG: FakeTeam = {
 }
 
 export const OPS: FakeTeam = {
-  id: "team-ops",
+  id: "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
   key: "OPS",
   name: "Operations",
   description: "Workspace operations",
@@ -1057,8 +1074,56 @@ export function createFakeLinear() {
     projects.get(id) ?? [...projects.values()].find((project) => project.slugId === id)
   const findDocument = (id: string): FakeDocument | undefined =>
     documents.get(id) ?? [...documents.values()].find((document) => document.slugId === id)
-  const findTeam = (id: string): FakeTeam | undefined =>
-    teams.get(id) ?? [...teams.values()].find((team) => team.key === id)
+
+  const invalidTeamId = (): GraphqlRefusal =>
+    new GraphqlRefusal("Argument Validation Error", "INVALID_INPUT", "invalid input")
+
+  const requireTeamId = (value: unknown): string => {
+    if (!isUuid(value)) throw invalidTeamId()
+    return value
+  }
+
+  const teamById = (value: unknown): FakeTeam | undefined => teams.get(requireTeamId(value))
+
+  const validateTeamIdComparator = (filter: unknown): void => {
+    if (!isRecord(filter)) return
+    const comparator = isRecord(filter.id) ? filter.id : filter
+    if (Object.hasOwn(comparator, "eq")) requireTeamId(comparator.eq)
+    if (Object.hasOwn(comparator, "neq")) requireTeamId(comparator.neq)
+    if (Object.hasOwn(comparator, "in")) {
+      if (!Array.isArray(comparator.in)) throw invalidTeamId()
+      for (const value of comparator.in) requireTeamId(value)
+    }
+    if (Object.hasOwn(comparator, "nin")) {
+      if (!Array.isArray(comparator.nin)) throw invalidTeamId()
+      for (const value of comparator.nin) requireTeamId(value)
+    }
+  }
+
+  const validateTeamsFilter = (filter: unknown): void => {
+    if (!isRecord(filter)) return
+    if (Array.isArray(filter.or)) for (const entry of filter.or) validateTeamsFilter(entry)
+    if (Array.isArray(filter.and)) for (const entry of filter.and) validateTeamsFilter(entry)
+    if (filter.id !== undefined) validateTeamIdComparator(filter.id)
+  }
+
+  const validateTeamFilter = (filter: unknown): void => {
+    if (!isRecord(filter)) return
+    if (Array.isArray(filter.or)) for (const entry of filter.or) validateTeamFilter(entry)
+    if (Array.isArray(filter.and)) for (const entry of filter.and) validateTeamFilter(entry)
+    if (filter.team !== undefined) validateTeamIdComparator(filter.team)
+    if (filter.accessibleTeams !== undefined) {
+      validateTeamIdComparator(filter.accessibleTeams)
+    }
+  }
+
+  const validateTeamInputs = (input: RecordValue): void => {
+    if (Object.hasOwn(input, "teamId")) requireTeamId(input.teamId)
+    if (Object.hasOwn(input, "teamIds")) {
+      if (!Array.isArray(input.teamIds)) throw invalidTeamId()
+      for (const value of input.teamIds) requireTeamId(value)
+    }
+  }
 
   const issueMatches = (issue: FakeIssue, filter: unknown): boolean => {
     if (!isRecord(filter)) return true
@@ -1243,7 +1308,7 @@ export function createFakeLinear() {
   }
 
   const createIssueFrom = (input: RecordValue, viewerId: string): FakeIssue => {
-    const team = findTeam(stringOf(input.teamId))
+    const team = teamById(input.teamId)
     if (team === undefined)
       throw new GraphqlRefusal("Team not found", "INVALID_INPUT", "invalid input")
     const teamStates = [...states.values()]
@@ -1351,18 +1416,6 @@ export function createFakeLinear() {
     return document
   }
 
-  class GraphqlRefusal extends Error {
-    readonly status: number
-    readonly code: string
-    readonly type: string
-    constructor(message: string, code: string, type: string, status = 200) {
-      super(message)
-      this.code = code
-      this.type = type
-      this.status = status
-    }
-  }
-
   const handle = (operation: string, variables: RecordValue, viewerId: string): unknown => {
     const first = numberOrNull(variables.first) ?? undefined
     const after = typeof variables.after === "string" ? variables.after : undefined
@@ -1376,7 +1429,7 @@ export function createFakeLinear() {
         return { viewer: { ...viewer, organization } }
       }
       case "Team": {
-        const team = findTeam(stringOf(variables.id))
+        const team = teamById(variables.id)
         if (team === undefined) {
           throw new GraphqlRefusal("Entity not found", "INVALID_INPUT", "invalid input")
         }
@@ -1384,6 +1437,7 @@ export function createFakeLinear() {
       }
       case "Teams": {
         const filter = variables.filter
+        validateTeamsFilter(filter)
         const nodes = [...teams.values()]
           .filter(
             (team) => teamMatches(team, filter) && (includeArchived || team.archivedAt === null),
@@ -1392,7 +1446,7 @@ export function createFakeLinear() {
         return { teams: pageOf(nodes, first, after) }
       }
       case "TeamMembers": {
-        const team = findTeam(stringOf(variables.team))
+        const team = teamById(variables.team)
         if (team === undefined) {
           throw new GraphqlRefusal("Entity not found", "INVALID_INPUT", "invalid input")
         }
@@ -1427,6 +1481,7 @@ export function createFakeLinear() {
       }
       case "WorkflowStates": {
         const filter = variables.filter
+        validateTeamFilter(filter)
         const nodes = [...states.values()]
           .filter((state) => {
             if (state.archivedAt !== null) return false
@@ -1448,6 +1503,7 @@ export function createFakeLinear() {
       }
       case "IssueLabels": {
         const filter = variables.filter
+        validateTeamFilter(filter)
         const nodes = [...labels.values()]
           .filter((label) => label.archivedAt === null && labelMatches(label, filter))
           .map(labelFacts)
@@ -1455,6 +1511,7 @@ export function createFakeLinear() {
       }
       case "Cycles": {
         const filter = variables.filter
+        validateTeamFilter(filter)
         const nodes = [...cycles.values()]
           .filter((cycle) => cycle.archivedAt === null && cycleMatches(cycle, filter))
           .map(cycleFacts)
@@ -1469,6 +1526,7 @@ export function createFakeLinear() {
       }
       case "Projects": {
         const filter = variables.filter
+        validateTeamFilter(filter)
         const nodes = [...projects.values()]
           .filter(
             (project) =>
@@ -1489,6 +1547,7 @@ export function createFakeLinear() {
       }
       case "Documents": {
         const filter = variables.filter
+        validateTeamFilter(filter)
         const nodes = [...documents.values()]
           .filter(
             (document) =>
@@ -1509,7 +1568,7 @@ export function createFakeLinear() {
       }
       case "SearchIssues": {
         const term = stringOf(variables.term).toLowerCase()
-        const teamId = typeof variables.teamId === "string" ? variables.teamId : undefined
+        const teamId = variables.teamId === undefined ? undefined : requireTeamId(variables.teamId)
         const includeComments = booleanOf(variables.includeComments)
         const nodes = [...issues.values()]
           .filter((issue) => teamId === undefined || issue.teamId === teamId)
@@ -1538,6 +1597,7 @@ export function createFakeLinear() {
       }
       case "Issues": {
         const filter = variables.filter
+        validateTeamFilter(filter)
         const nodes = [...issues.values()]
           .filter(
             (issue) =>
@@ -1697,6 +1757,7 @@ export function createFakeLinear() {
       }
       case "IssueCreate": {
         const input = isRecord(variables.input) ? variables.input : {}
+        validateTeamInputs(input)
         return {
           issueCreate: { success: true, issue: issueFacts(createIssueFrom(input, viewerId)) },
         }
@@ -1707,6 +1768,7 @@ export function createFakeLinear() {
           throw new GraphqlRefusal("Entity not found", "INVALID_INPUT", "invalid input")
         }
         const input = isRecord(variables.input) ? variables.input : {}
+        validateTeamInputs(input)
         applyIssueUpdate(issue, input)
         return { issueUpdate: { success: true, issue: issueFacts(issue) } }
       }
@@ -1734,6 +1796,7 @@ export function createFakeLinear() {
       }
       case "ProjectCreate": {
         const input = isRecord(variables.input) ? variables.input : {}
+        validateTeamInputs(input)
         return {
           projectCreate: {
             success: true,
@@ -1747,11 +1810,13 @@ export function createFakeLinear() {
           throw new GraphqlRefusal("Entity not found", "INVALID_INPUT", "invalid input")
         }
         const input = isRecord(variables.input) ? variables.input : {}
+        validateTeamInputs(input)
         applyProjectUpdate(project, input)
         return { projectUpdate: { success: true, project: projectFacts(project) } }
       }
       case "DocumentCreate": {
         const input = isRecord(variables.input) ? variables.input : {}
+        validateTeamInputs(input)
         return {
           documentCreate: {
             success: true,
@@ -1765,6 +1830,7 @@ export function createFakeLinear() {
           throw new GraphqlRefusal("Entity not found", "INVALID_INPUT", "invalid input")
         }
         const input = isRecord(variables.input) ? variables.input : {}
+        validateTeamInputs(input)
         applyDocumentUpdate(document, input)
         return { documentUpdate: { success: true, document: documentFacts(document) } }
       }

@@ -574,6 +574,12 @@ function filterOf(request: LinearListIssuesRequest): Readonly<Record<string, Con
   return filter
 }
 
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function teamFilterOf(value: string): ConnectorJson {
+  return UUID_SHAPE.test(value) ? { id: { eq: value } } : { key: { eqIgnoreCase: value } }
+}
+
 function pageVariables(request: LinearPageRequest): Readonly<Record<string, ConnectorJson>> {
   return {
     first: request.first,
@@ -703,7 +709,7 @@ export function createLinearClient(api: LinearApi): LinearClient {
     },
     async findTeam(value, signal) {
       const variables: Record<string, ConnectorJson> = {
-        filter: { or: [{ id: { eq: value } }, { key: { eqIgnoreCase: value } }] },
+        filter: teamFilterOf(value),
         first: 2,
         includeArchived: true,
       }

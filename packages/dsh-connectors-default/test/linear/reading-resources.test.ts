@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ENG } from "./support/fake-linear"
+import { ENG, OPS } from "./support/fake-linear"
 import { dataOf, linearSetup, run } from "./support/setup"
 
 describe("reading Linear teams and planning", () => {
@@ -11,8 +11,8 @@ describe("reading Linear teams and planning", () => {
     expect(teams.text).toContain("OPS Operations")
     expect(dataOf(teams)).toMatchObject({
       teams: [
-        { id: "team-eng", key: "ENG", name: "Engineering", visibility: "private" },
-        { id: "team-ops", key: "OPS", name: "Operations", visibility: "public" },
+        { id: ENG.id, key: "ENG", name: "Engineering", visibility: "private" },
+        { id: OPS.id, key: "OPS", name: "Operations", visibility: "public" },
       ],
     })
     expect(setup.fake.last("Teams")?.variables).toEqual({ first: 25 })
@@ -50,6 +50,40 @@ describe("reading Linear teams and planning", () => {
     expect(dataOf(cycles)).toMatchObject({
       cycles: [{ id: "cycle-eng-6", number: 6, isActive: true, team: { key: "ENG" } }],
     })
+  })
+})
+
+describe("resolving Linear teams", () => {
+  it("finds a team by key, lower-case key or UUID", async () => {
+    const setup = await linearSetup()
+    await setup.ready()
+    await run(setup, "list_workflow_states", { team: "ENG" })
+    expect(setup.fake.last("Teams")?.variables).toEqual({
+      filter: { key: { eqIgnoreCase: "ENG" } },
+      first: 2,
+      includeArchived: true,
+    })
+    await run(setup, "list_workflow_states", { team: "eng" })
+    expect(setup.fake.last("Teams")?.variables).toEqual({
+      filter: { key: { eqIgnoreCase: "eng" } },
+      first: 2,
+      includeArchived: true,
+    })
+    await run(setup, "list_workflow_states", { team: ENG.id })
+    expect(setup.fake.last("Teams")?.variables).toEqual({
+      filter: { id: { eq: ENG.id } },
+      first: 2,
+      includeArchived: true,
+    })
+  })
+
+  it("fails for an unknown team key", async () => {
+    const setup = await linearSetup()
+    await setup.ready()
+    await expect(run(setup, "list_workflow_states", { team: "NOPE" })).rejects.toThrow(
+      "Linear: not found, or this account cannot see it.",
+    )
+    expect(setup.fake.calls("WorkflowStates")).toEqual([])
   })
 })
 

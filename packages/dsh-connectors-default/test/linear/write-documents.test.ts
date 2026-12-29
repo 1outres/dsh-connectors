@@ -10,7 +10,7 @@ describe("creating Linear documents", () => {
       {
         title: "Team page",
         args: { team: "ENG" },
-        input: { teamId: "team-eng" },
+        input: { teamId: ENG.id },
         place: "team Engineering (private)",
         visible: "the people who can see the place above",
       },

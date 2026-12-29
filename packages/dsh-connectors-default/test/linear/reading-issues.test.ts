@@ -38,7 +38,7 @@ describe("reading Linear issues", () => {
     })
     expect(searched.text).toContain("ENG-1 Fix login")
     expect(setup.fake.last("Teams")?.variables).toMatchObject({
-      filter: { or: [{ id: { eq: "ENG" } }, { key: { eqIgnoreCase: "ENG" } }] },
+      filter: { key: { eqIgnoreCase: "ENG" } },
     })
   })
 

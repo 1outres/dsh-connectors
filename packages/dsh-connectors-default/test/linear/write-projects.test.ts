@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ENG } from "./support/fake-linear"
+import { ENG, OPS } from "./support/fake-linear"
 import { approve, ask, failureOf, fieldsOf, linearSetup } from "./support/setup"
 
 describe("creating Linear projects", () => {
@@ -35,7 +35,7 @@ describe("creating Linear projects", () => {
     expect(setup.fake.last("ProjectCreate")?.variables).toEqual({
       input: {
         name: "Launch",
-        teamIds: ["team-eng"],
+        teamIds: [ENG.id],
         description: "New project",
         content,
         leadId: "user-ann",
@@ -52,7 +52,7 @@ describe("creating Linear projects", () => {
       priority: 2,
       startDate: "2027-01-01",
       targetDate: "2027-02-01",
-      teamIds: ["team-eng"],
+      teamIds: [ENG.id],
     })
     expect(done.status.state === "succeeded" ? done.status.result : undefined).toMatchObject({
       project: { name: "Launch", teams: [{ key: "ENG" }] },
@@ -117,7 +117,7 @@ describe("changing Linear projects", () => {
         priority: 4,
         startDate: null,
         targetDate: "2027-03-01",
-        teamIds: ["team-eng", "team-ops"],
+        teamIds: [ENG.id, OPS.id],
       },
     })
     expect(setup.fake.projects.get("project-linear")).toMatchObject({
@@ -128,7 +128,7 @@ describe("changing Linear projects", () => {
       priority: 4,
       startDate: null,
       targetDate: "2027-03-01",
-      teamIds: ["team-eng", "team-ops"],
+      teamIds: [ENG.id, OPS.id],
     })
   })
 
