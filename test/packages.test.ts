@@ -52,7 +52,7 @@ describe.each([
         directoryName === DEFAULT_DIRECTORY ? "MIT AND GPL-3.0-or-later" : "MIT",
       ),
     ).toEqual([])
-    expect(manifest.version).toBe("0.3.0")
+    expect(manifest.version).toBe("0.4.0")
   })
 
   it("exports exactly what its source tree builds", () => {
