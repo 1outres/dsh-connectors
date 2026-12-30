@@ -159,6 +159,17 @@ describe("Matrix tools in the room scope", () => {
     await expect(run(setup, "read_room", { room_id: team.id })).resolves.toBeDefined()
   })
 
+  it("limits rooms of room version 12, whose ids have no server name", async () => {
+    const setup = await matrixSetup()
+    const inside = setup.fake.addRoom({ name: "Inside", id: "!insideInsideInside" })
+    const outside = setup.fake.addRoom({ name: "Outside", id: "!outsideOutsideOutside" })
+    setup.fake.addMessage(inside.id, BOT.id, "an inside hello")
+    await setup.ready(BOT.token, settings(inside.id))
+    const reply = await run(setup, "read_room", { room_id: inside.id })
+    expect(reply.text).toContain("an inside hello")
+    await expect(run(setup, "read_room", { room_id: outside.id })).rejects.toThrow(OUTSIDE)
+  })
+
   it("reads a direct chat when direct chats are in scope", async () => {
     const { setup, dm, other } = await world({ directRooms: true })
     setup.fake.addMessage(dm.id, ANN.id, "a direct hello")

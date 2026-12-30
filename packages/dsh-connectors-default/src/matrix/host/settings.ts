@@ -5,8 +5,8 @@ export const ROOMS_SETTING: TextSettingField<"rooms"> = {
   kind: "text",
   label: { en: "Rooms", ja: "対象のルーム" },
   description: {
-    en: "The Matrix rooms the tools and events may use, as room ids separated by commas or spaces. Example: !abc:example.org, !def:example.org. A room id is in the room settings of your client, under Advanced. When this is empty, every room of the account can be used.",
-    ja: "ツールとイベントの対象にする Matrix のルームを、ルーム ID で書きます。カンマか空白で区切ります。例: !abc:example.org, !def:example.org。ルーム ID は、クライアントのルーム設定の「詳細」などにあります。空なら、アカウントのすべてのルームが対象です。",
+    en: "The Matrix rooms the tools and events may use, as room ids separated by commas or spaces. Example: !abc:example.org, !def:example.org. Newer rooms have ids without a server name, such as !abc. A room id is in the room settings of your client, under Advanced. When this is empty, every room of the account can be used.",
+    ja: "ツールとイベントの対象にする Matrix のルームを、ルーム ID で書きます。カンマか空白で区切ります。例: !abc:example.org, !def:example.org。新しいルームの ID には、!abc のようにサーバー名が付きません。ルーム ID は、クライアントのルーム設定の「詳細」などにあります。空なら、アカウントのすべてのルームが対象です。",
   },
   maxLength: 4096,
   pattern: "![^\\s,]+(?:[\\s,]+![^\\s,]+)*",

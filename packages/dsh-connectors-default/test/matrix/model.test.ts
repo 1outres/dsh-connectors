@@ -44,10 +44,12 @@ describe("Matrix IDs", () => {
   it("finds the kind of an id and rejects a wrong one", () => {
     expect(isUserId("@ann:example.org")).toBe(true)
     expect(isRoomId("!room:example.org")).toBe(true)
+    expect(isRoomId("!lo_4PFml4wm4UdIBXwIIWB5gmcPyFIuSoJie85NJqAg")).toBe(true)
     expect(isRoomAlias("#room:example.org")).toBe(true)
     expect(isEventId("$event")).toBe(true)
     expect(isUserId("ann:example.org")).toBe(false)
     expect(isRoomId("#room:example.org")).toBe(false)
+    expect(isRoomId("!")).toBe(false)
     expect(isRoomAlias("!room:example.org")).toBe(false)
     expect(isEventId("event")).toBe(false)
   })

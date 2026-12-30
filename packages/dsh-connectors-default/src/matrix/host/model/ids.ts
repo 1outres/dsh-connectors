@@ -11,7 +11,7 @@ export function isUserId(value: string): boolean {
 }
 
 export function isRoomId(value: string): boolean {
-  return prefixed(value, "!")
+  return plain(value) && value.startsWith("!") && value.length > 1
 }
 
 export function isRoomAlias(value: string): boolean {

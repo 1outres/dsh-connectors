@@ -90,7 +90,7 @@ Matrix のクライアント SDK は使わず、Client-Server API を直接呼�
 
 ### 表示
 
-- アカウントの ID は `@user:server`。ルームは `!id:server`、イベントは `$id`、別名は `#alias:server`、メディアは `mxc://server/id`。
+- アカウントの ID は `@user:server`。ルームは `!id:server`（ルームの版 12 からは、サーバー名のない `!id`）、イベントは `$id`、別名は `#alias:server`、メディアは `mxc://server/id`。
 - ツールの結果と承認には、この ID をそのまま出す。表示名は `matrix_list_members` と `matrix_get_profile` で取れる。
 
 ### ホームサーバーの URL
