@@ -24,6 +24,8 @@ const record = (seq: number, receivedAt = 1_000): EventRecord => ({
   receivedAt,
 })
 
+const every = () => true
+
 describe("event poll validation", () => {
   it("accepts a valid poll result", () => {
     expect(
@@ -87,33 +89,44 @@ describe("event retention", () => {
 describe("event reads", () => {
   it("returns records after the cursor in order, up to the limit", () => {
     const records = [record(3), record(1), record(2)]
-    const read = readEventRecords(records, 0, 2, undefined)
+    const read = readEventRecords(records, 0, 2, undefined, every)
     expect(read.records.map((item) => item.seq)).toEqual([1, 2])
     expect(read.next).toBe(2)
     expect(read.gap).toBe(false)
-    const next = readEventRecords(records, read.next, 2, undefined)
+    const next = readEventRecords(records, read.next, 2, undefined, every)
     expect(next.records.map((item) => item.seq)).toEqual([3])
     expect(next.next).toBe(3)
   })
 
   it("keeps the cursor when there is nothing new", () => {
-    const read = readEventRecords([record(1)], 1, 10, undefined)
+    const read = readEventRecords([record(1)], 1, 10, undefined, every)
     expect(read.records).toEqual([])
     expect(read.next).toBe(1)
     expect(read.gap).toBe(false)
   })
 
+  it("fills the limit with records in scope and moves past the ones out of scope", () => {
+    const records = [1, 2, 3, 4, 5].map((seq) => record(seq))
+    const odd = (item: ConnectorEvent) => ["k1", "k3"].includes(item.key)
+    const first = readEventRecords(records, 0, 1, undefined, odd)
+    expect(first.records.map((item) => item.seq)).toEqual([1])
+    expect(first.next).toBe(1)
+    const second = readEventRecords(records, first.next, 2, undefined, odd)
+    expect(second.records.map((item) => item.seq)).toEqual([3])
+    expect(second.next).toBe(5)
+  })
+
   it("reports a gap when records after the cursor were dropped", () => {
-    const read = readEventRecords([record(4), record(5)], 1, 10, 3)
+    const read = readEventRecords([record(4), record(5)], 1, 10, 3, every)
     expect(read.records.map((item) => item.seq)).toEqual([4, 5])
     expect(read.gap).toBe(true)
     expect(read.next).toBe(5)
-    const after = readEventRecords([record(4), record(5)], 3, 10, 3)
+    const after = readEventRecords([record(4), record(5)], 3, 10, 3, every)
     expect(after.gap).toBe(false)
   })
 
   it("advances over a gap with no records left", () => {
-    const read = readEventRecords([], 0, 10, 4)
+    const read = readEventRecords([], 0, 10, 4, every)
     expect(read.records).toEqual([])
     expect(read.gap).toBe(true)
     expect(read.next).toBe(4)

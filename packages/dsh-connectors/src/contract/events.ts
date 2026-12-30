@@ -40,6 +40,7 @@ export interface EventInterest {
 
 export interface EventBatch {
   readonly target: TargetRef
+  readonly stream: EventStreamRef
   readonly records: readonly EventRecord[]
 }
 
@@ -58,7 +59,7 @@ export interface EventRead {
 export interface ConnectorEventFeed {
   subscribe(subscription: EventSubscription): Disposer
   interestsChanged(targetKind: string): void
-  read(stream: EventStreamRef, afterSeq: number, limit: number): EventRead
+  read(target: TargetRef, stream: EventStreamRef, afterSeq: number, limit: number): EventRead
   streams(target: TargetRef): readonly EventStreamView[]
   subscribeHealth(listener: () => void): Disposer
 }

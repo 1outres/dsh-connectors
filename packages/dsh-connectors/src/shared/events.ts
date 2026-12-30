@@ -1,4 +1,4 @@
-import type { EventRead, EventRecord } from "../contract"
+import type { ConnectorEvent, EventRead, EventRecord } from "../contract"
 import { isConnectorJson } from "./json"
 
 export const EVENT_RETENTION_COUNT = 500
@@ -44,6 +44,8 @@ export function eventPollProblem(result: unknown): string | undefined {
   return undefined
 }
 
+export type EventScope = (event: ConnectorEvent) => boolean
+
 export interface EventTrim {
   readonly kept: readonly EventRecord[]
   readonly dropped: readonly EventRecord[]
@@ -63,12 +65,15 @@ export function readEventRecords(
   afterSeq: number,
   limit: number,
   droppedThrough: number | undefined,
+  inScope: EventScope,
 ): EventRead {
   const ordered = [...records]
     .sort((left, right) => left.seq - right.seq)
     .filter((record) => record.seq > afterSeq)
-  const kept = ordered.slice(0, limit)
+  const matching = ordered.filter((record) => inScope(record.event))
+  const kept = matching.slice(0, limit)
   const gap = droppedThrough !== undefined && droppedThrough > afterSeq
-  const next = kept.at(-1)?.seq ?? Math.max(afterSeq, droppedThrough ?? 0)
+  const lastRead = matching.length > limit ? kept.at(-1) : ordered.at(-1)
+  const next = lastRead?.seq ?? Math.max(afterSeq, droppedThrough ?? 0)
   return { records: kept, next, gap }
 }

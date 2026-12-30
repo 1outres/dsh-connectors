@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type {
   ConnectorConnection,
   ConnectorEvent,
+  ConnectorEventSource,
   ConnectorJson,
   ConnectorPoll,
   ConnectorSettingField,
@@ -70,6 +71,7 @@ interface FeedOptions {
   readonly warn?: (message: string) => void
   readonly scope?: "global" | "target"
   readonly initially?: Readonly<Record<string, boolean>>
+  readonly inScope?: ConnectorEventSource<unknown>["inScope"]
 }
 
 async function feedSetup(options: FeedOptions = {}) {
@@ -118,6 +120,7 @@ async function feedSetup(options: FeedOptions = {}) {
       kinds: [{ kind: "feed.item", label: { en: "New item" } }],
       urgency: "immediate",
       intervalMs: options.intervalMs ?? 60_000,
+      ...(options.inScope === undefined ? {} : { inScope: options.inScope }),
       async poll(source, cursor) {
         polls.push({
           connectionId: source.connection.info.id,
@@ -226,13 +229,13 @@ describe("the connector event feed", () => {
     })
     expect(s.polls).toEqual([{ connectionId: "c1", cursor: undefined, settings: {} }])
     expect(s.batches).toEqual([])
-    expect(s.hub.events.read(s.stream, 0, 10)).toEqual({ records: [], next: 0, gap: false })
+    expect(s.hub.events.read(bot, s.stream, 0, 10)).toEqual({ records: [], next: 0, gap: false })
     expect(s.connections.openings.map((opening) => opening.id)).toEqual(["c1"])
     expect(s.connections.releases).toEqual(["c1"])
 
     await s.clock.advance(60_000)
     expect(s.polls.map((item) => item.cursor)).toEqual([undefined, 1])
-    const read = s.hub.events.read(s.stream, 0, 10)
+    const read = s.hub.events.read(bot, s.stream, 0, 10)
     expect(read.records.map((record) => record.seq)).toEqual([1, 2])
     expect(read.records.map((record) => record.event.key)).toEqual(["m1", "m2"])
     expect(read.records[0]?.event.own).toBe(true)
@@ -323,6 +326,70 @@ describe("the connector event feed", () => {
     await s.close()
   })
 
+  it("gives each target only the events in the scope of its own settings", async () => {
+    const s = await feedSetup({
+      targets: [bot, second],
+      fields: [projectField],
+      inScope: (item, settings) => settings.projects === "" || settings.projects === item.key,
+      script: (_connection, cursor) =>
+        cursor === undefined ? poll([], 1) : poll([event(1), event(2), event(3)], 2),
+    })
+    const changed = await s.hub.entries.setOverride(second, s.entry.id, {
+      settings: { projects: "m2" },
+    })
+    expect(changed.ok).toBe(true)
+    await s.clock.advance(60_000)
+    expect(
+      s.batches.map((batch) => [
+        batch.target.id,
+        batch.stream,
+        batch.records.map((record) => record.event.key),
+      ]),
+    ).toEqual([
+      ["b1", s.stream, ["m1", "m2", "m3"]],
+      ["b2", s.stream, ["m2"]],
+    ])
+    const all = s.hub.events.read(bot, s.stream, 0, 10)
+    expect(all.records.map((record) => record.event.key)).toEqual(["m1", "m2", "m3"])
+    const scoped = s.hub.events.read(second, s.stream, 0, 10)
+    expect(scoped.records.map((record) => record.event.key)).toEqual(["m2"])
+    expect(scoped.next).toBe(3)
+    await s.close()
+  })
+
+  it("tells a target about a batch without events in its scope, so it can move its mark", async () => {
+    const s = await feedSetup({ inScope: () => false })
+    await s.clock.advance(60_000)
+    expect(s.batches).toEqual([
+      { target: { kind: "bot", id: "b1" }, stream: s.stream, records: [] },
+    ])
+    expect(s.hub.events.read(bot, s.stream, 0, 1)).toEqual({ records: [], next: 2, gap: false })
+    await s.close()
+  })
+
+  it("reads nothing for a target whose entry is off and keeps its place", async () => {
+    const s = await feedSetup()
+    await s.clock.advance(60_000)
+    await s.hub.entries.setOverride(bot, s.entry.id, { enabled: false })
+    expect(s.hub.events.read(bot, s.stream, 0, 10)).toEqual({ records: [], next: 0, gap: false })
+    await s.close()
+  })
+
+  it("keeps polling when a scope check throws", async () => {
+    const warnings: string[] = []
+    const s = await feedSetup({
+      warn: (message) => warnings.push(message),
+      inScope: () => {
+        throw new Error("bad scope")
+      },
+    })
+    await s.clock.advance(60_000)
+    expect(s.batches).toEqual([])
+    expect(warnings.some((message) => message.includes("bad scope"))).toBe(true)
+    expect(s.hub.events.streams(bot)[0]?.health.state).toBe("ok")
+    await s.close()
+  })
+
   it("polls only active entries that receive events and only their effective accounts", async () => {
     const s = await feedSetup({ accounts: ["c1", "c2"] })
     expect(s.polls.map((item) => item.connectionId).sort()).toEqual(["c1", "c2"])
@@ -352,14 +419,14 @@ describe("the connector event feed", () => {
   it("stops and drops a stream when its connection leaves every entry", async () => {
     const s = await feedSetup()
     await s.clock.advance(60_000)
-    expect(s.hub.events.read(s.stream, 0, 10).records).toHaveLength(2)
+    expect(s.hub.events.read(bot, s.stream, 0, 10).records).toHaveLength(2)
     expect(storedStreams(s.fixture.feed)).toHaveLength(1)
     const changed = await s.hub.entries.setBase(s.entry.id, emptyValues({ accounts: [] }))
     expect(changed.ok).toBe(true)
     await s.clock.flush()
     expect(storedStreams(s.fixture.feed)).toEqual([])
     expect(storedRecords(s.fixture.feed)).toEqual([])
-    expect(s.hub.events.read(s.stream, 0, 10)).toEqual({ records: [], next: 0, gap: false })
+    expect(s.hub.events.read(bot, s.stream, 0, 10)).toEqual({ records: [], next: 0, gap: false })
     const before = s.polls.length
     await s.clock.advance(60_000)
     expect(s.polls).toHaveLength(before)
@@ -384,12 +451,12 @@ describe("the connector event feed", () => {
     s.hub.events.interestsChanged("bot")
     await s.clock.flush()
     expect(storedStreams(s.fixture.feed)).toHaveLength(1)
-    expect(s.hub.events.read(s.stream, 0, 10).records).toHaveLength(2)
+    expect(s.hub.events.read(bot, s.stream, 0, 10).records).toHaveLength(2)
     expect(s.hub.events.streams(bot)[0]?.health).toEqual({ state: "idle" })
     const before = s.polls.length
     await s.clock.advance(120_000)
     expect(s.polls).toHaveLength(before)
-    const reconnected = s.hub.events.read(s.stream, 0, 10)
+    const reconnected = s.hub.events.read(bot, s.stream, 0, 10)
     expect(reconnected.records).toHaveLength(2)
     await s.close()
   })
@@ -406,7 +473,7 @@ describe("the connector event feed", () => {
     await s.clock.advance(60_000)
     expect(s.polls).toHaveLength(before)
     expect(storedStreams(s.fixture.feed)).toHaveLength(1)
-    expect(s.hub.events.read(s.stream, 0, 10).records).toHaveLength(2)
+    expect(s.hub.events.read(bot, s.stream, 0, 10).records).toHaveLength(2)
     s.connections.infos.set("c1", connection)
     s.connections.usableIds.add("c1")
     s.connections.notify()
@@ -436,7 +503,7 @@ describe("the connector event feed", () => {
       at: failedAt,
       retryAt: failedAt + 5_000,
     })
-    expect(s.hub.events.read(s.stream, 0, 10).records).toEqual([])
+    expect(s.hub.events.read(bot, s.stream, 0, 10).records).toEqual([])
     expect(s.polls.map((item) => item.cursor)).toEqual([undefined, 1])
     await s.clock.advance(5_000)
     expect(s.polls.map((item) => item.cursor)).toEqual([undefined, 1, 1])
@@ -449,9 +516,9 @@ describe("the connector event feed", () => {
     fail = false
     await s.clock.advance(10_000)
     expect(s.polls.map((item) => item.cursor)).toEqual([undefined, 1, 1, 1])
-    expect(s.hub.events.read(s.stream, 0, 10).records.map((record) => record.event.key)).toEqual([
-      "m1",
-    ])
+    expect(
+      s.hub.events.read(bot, s.stream, 0, 10).records.map((record) => record.event.key),
+    ).toEqual(["m1"])
     expect(s.hub.events.streams(bot)[0]?.health).toEqual({
       state: "ok",
       at: failedAt + 15_000,
@@ -475,15 +542,15 @@ describe("the connector event feed", () => {
   it("drops old records by age and reports a gap for reads behind them", async () => {
     const s = await feedSetup({ intervalMs: 24 * 60 * 60_000 })
     await s.clock.advance(24 * 60 * 60_000)
-    expect(s.hub.events.read(s.stream, 0, 10).records).toHaveLength(2)
+    expect(s.hub.events.read(bot, s.stream, 0, 10).records).toHaveLength(2)
     s.interests.splice(0)
     s.hub.events.interestsChanged("bot")
     await s.clock.advance(EVENT_RETENTION_MS + 2 * 60 * 60_000)
-    const read = s.hub.events.read(s.stream, 0, 10)
+    const read = s.hub.events.read(bot, s.stream, 0, 10)
     expect(read.records).toEqual([])
     expect(read.next).toBe(2)
     expect(read.gap).toBe(true)
-    expect(s.hub.events.read(s.stream, 2, 10)).toEqual({ records: [], next: 2, gap: false })
+    expect(s.hub.events.read(bot, s.stream, 2, 10)).toEqual({ records: [], next: 2, gap: false })
     await s.close()
   })
 
@@ -546,7 +613,7 @@ describe("the connector event feed", () => {
       now: () => 20_000,
     })
     expect(second.stream(stream.entryId, stream.connectionId)?.cursor).toBe(2)
-    expect(second.read(stream, 0, 10).records.map((record) => record.seq)).toEqual([1])
+    expect(second.read(stream, 0, 10, () => true).records.map((record) => record.seq)).toEqual([1])
     const next = await second.receive({
       stream,
       connector: "feed",
@@ -554,10 +621,9 @@ describe("the connector event feed", () => {
       events: [event(1), event(2)],
     })
     expect(next.map((record) => record.seq)).toEqual([2])
-    expect(second.read(stream, 0, 10).records.map((record) => record.event.key)).toEqual([
-      "m1",
-      "m2",
-    ])
+    expect(
+      second.read(stream, 0, 10, () => true).records.map((record) => record.event.key),
+    ).toEqual(["m1", "m2"])
     expect(Object.keys(facility.records("dsh_connector_feed", "streams"))).toHaveLength(1)
     expect(Object.keys(facility.records("dsh_connector_feed", "records"))).toHaveLength(2)
     await domain.close()

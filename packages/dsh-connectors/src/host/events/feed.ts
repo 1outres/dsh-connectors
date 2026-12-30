@@ -14,7 +14,7 @@ import type {
   ResolvedEntry,
   TargetRef,
 } from "../../contract"
-import { EVENT_PRUNE_INTERVAL_MS } from "../../shared/events"
+import { EVENT_PRUNE_INTERVAL_MS, type EventScope } from "../../shared/events"
 import { entrySettingValues } from "../../shared/values"
 import type { ConnectionGateway } from "../connection-gateway"
 import type { DefinitionResolver } from "../definitions"
@@ -44,6 +44,18 @@ export interface EventFeedRuntime {
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+interface EventContext {
+  readonly item: ResolvedEntry
+  readonly connector: string
+  readonly rule: ConnectorAccountRule
+  readonly source: ConnectorEventSource<unknown>
+  readonly settings: ConnectorSettingValues
+}
+
+function scopeOf(context: EventContext): EventScope {
+  return (event) => context.source.inScope?.(event, context.item.values.settings) ?? true
+}
+
 export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
   const queue = createWriteQueue()
   const store: EventStore = createEventStore({
@@ -68,18 +80,7 @@ export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
     }
   }
 
-  const contextOf = (
-    target: TargetRef,
-    entryId: string,
-  ):
-    | {
-        readonly item: ResolvedEntry
-        readonly connector: string
-        readonly rule: ConnectorAccountRule
-        readonly source: ConnectorEventSource<unknown>
-        readonly settings: ConnectorSettingValues
-      }
-    | undefined => {
+  const contextOf = (target: TargetRef, entryId: string): EventContext | undefined => {
     let resolved: ReturnType<ConnectorEntries["resolve"]>
     try {
       resolved = deps.entries.resolve(target)
@@ -100,26 +101,15 @@ export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
     return { item, connector: built.definition.id, rule, source, settings: settings.values }
   }
 
-  const specFor = (
+  const usableContextOf = (
     target: TargetRef,
     entryId: string,
     connectionId: string,
-  ): EventStreamSpec | undefined => {
+  ): EventContext | undefined => {
     const context = contextOf(target, entryId)
-    if (
-      context === undefined ||
-      !deps.gateway.usable(context.rule, context.item.values.accounts).includes(connectionId)
-    ) {
-      return undefined
-    }
-    return {
-      entryId,
-      connectionId,
-      connector: context.connector,
-      rule: context.rule,
-      source: context.source,
-      settings: context.settings,
-    }
+    if (context === undefined) return undefined
+    const usable = deps.gateway.usable(context.rule, context.item.values.accounts)
+    return usable.includes(connectionId) ? context : undefined
   }
 
   const deliver = (ref: EventStreamRef, records: readonly EventRecord[]): void => {
@@ -134,17 +124,22 @@ export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
         )
         continue
       }
-      const targets = new Map<string, TargetRef>()
+      const receivers = new Map<string, { target: TargetRef; inScope: EventScope }>()
       for (const interest of interests) {
         if (interest.entryId !== ref.entryId) continue
         const key = `${interest.target.kind}\u0000${interest.target.id}`
-        if (targets.has(key)) continue
-        if (specFor(interest.target, ref.entryId, ref.connectionId) === undefined) continue
-        targets.set(key, interest.target)
+        if (receivers.has(key)) continue
+        const context = usableContextOf(interest.target, ref.entryId, ref.connectionId)
+        if (context === undefined) continue
+        receivers.set(key, { target: interest.target, inScope: scopeOf(context) })
       }
-      for (const target of targets.values()) {
-        const batch: EventBatch = { target, records }
+      for (const { target, inScope } of receivers.values()) {
         try {
+          const batch: EventBatch = {
+            target,
+            stream: ref,
+            records: records.filter((record) => inScope(record.event)),
+          }
           subscription.deliver(batch)
         } catch (error) {
           deps.warn(
@@ -273,14 +268,16 @@ export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
       interestsChanged(_targetKind) {
         sync()
       },
-      read(stream, afterSeq, limit) {
+      read(target, stream, afterSeq, limit) {
         if (!Number.isSafeInteger(afterSeq) || afterSeq < 0) {
           throw new Error("connector-hub: afterSeq must be a non-negative integer")
         }
         if (!Number.isSafeInteger(limit) || limit < 1) {
           throw new Error("connector-hub: limit must be a positive integer")
         }
-        return store.read(stream, afterSeq, limit)
+        const context = contextOf(target, stream.entryId)
+        if (context === undefined) return { records: [], next: afterSeq, gap: false }
+        return store.read(stream, afterSeq, limit, scopeOf(context))
       },
       streams(target) {
         let resolved: ReturnType<ConnectorEntries["resolve"]>

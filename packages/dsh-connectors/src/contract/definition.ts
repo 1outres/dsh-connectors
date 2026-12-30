@@ -57,6 +57,7 @@ export interface ConnectorEventSource<Access> {
   readonly kinds: readonly ConnectorEventKind[]
   readonly urgency: "immediate" | "batched"
   readonly intervalMs: number
+  inScope?(event: ConnectorEvent, settings: ConnectorSettingValues): boolean
   poll(
     source: {
       readonly connection: ConnectorConnection<Access>

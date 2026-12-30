@@ -5,7 +5,7 @@ import type {
   EventRecord,
   EventStreamRef,
 } from "../../contract"
-import { readEventRecords, trimEventRecords } from "../../shared/events"
+import { type EventScope, readEventRecords, trimEventRecords } from "../../shared/events"
 import type { WriteQueue } from "../queue"
 import type { ConnectorTable } from "../repository"
 import { type EventStreamRecord, recordKeyOf, streamKeyOf } from "./domain"
@@ -28,7 +28,7 @@ export interface EventReceive {
 export interface EventStore {
   stream(entryId: string, connectionId: string): EventStreamRecord | undefined
   streams(): readonly EventStreamRecord[]
-  read(stream: EventStreamRef, afterSeq: number, limit: number): EventRead
+  read(stream: EventStreamRef, afterSeq: number, limit: number, inScope: EventScope): EventRead
   receive(input: EventReceive): Promise<readonly EventRecord[]>
   drop(entryId: string, connectionId: string): Promise<void>
   prune(): Promise<readonly EventStreamRef[]>
@@ -64,13 +64,14 @@ export function createEventStore(deps: EventStoreDeps): EventStore {
     streams() {
       return [...deps.streams.entries()].map(([, record]) => record)
     },
-    read(stream, afterSeq, limit) {
+    read(stream, afterSeq, limit, inScope) {
       const record = deps.streams.get(streamKeyOf(stream.entryId, stream.connectionId))
       return readEventRecords(
         recordsOf(stream.entryId, stream.connectionId),
         afterSeq,
         limit,
         record?.droppedThrough,
+        inScope,
       )
     },
     receive(input) {
