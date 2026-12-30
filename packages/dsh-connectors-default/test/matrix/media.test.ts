@@ -1,16 +1,32 @@
 import { describe, expect, it } from "vitest"
 import { ANN, BOT } from "./support/fake-matrix"
-import { actionResult, approve, ask, failureOf, fieldsOf, matrixSetup, run } from "./support/setup"
+import {
+  actionResult,
+  approve,
+  ask,
+  failureOf,
+  fieldsOf,
+  type MatrixSetup,
+  matrixSetup,
+  run,
+} from "./support/setup"
 
 const bytes = (text: string) => new TextEncoder().encode(text)
+
+function mediaMessage(setup: MatrixSetup) {
+  const room = setup.fake.addRoom({ name: "Files" })
+  const mxc = setup.fake.storeMedia(bytes("hello"), "text/plain", "note.txt")
+  const event = setup.fake.addMessage(room.id, BOT.id, "note.txt", { msgtype: "m.file", url: mxc })
+  return { mxc, place: { room_id: room.id, event_id: event.event_id } }
+}
 
 describe("Matrix media", () => {
   it("downloads with the access token, follows the redirect without it and saves the file", async () => {
     const setup = await matrixSetup({ redirectMedia: true })
     await setup.ready()
-    const mxc = setup.fake.storeMedia(bytes("hello"), "text/plain", "note.txt")
+    const { mxc, place } = mediaMessage(setup)
     const mediaId = mxc.split("/").pop() ?? ""
-    const reply = await run(setup, "download_media", { mxc, path: "note.txt" })
+    const reply = await run(setup, "download_media", { ...place, mxc, path: "note.txt" })
     expect(reply.text).toContain("Saved /home/bot/workspace/note.txt (5 B, text/plain).")
     expect(
       new TextDecoder().decode(setup.environment.files.get("/home/bot/workspace/note.txt")),
@@ -31,11 +47,22 @@ describe("Matrix media", () => {
   it("does not save a file above the download limit", async () => {
     const setup = await matrixSetup({ maxDownloadBytes: 4 })
     await setup.ready()
-    const mxc = setup.fake.storeMedia(bytes("hello"), "text/plain", "note.txt")
-    await expect(run(setup, "download_media", { mxc, path: "note.txt" })).rejects.toThrow(
+    const { mxc, place } = mediaMessage(setup)
+    await expect(run(setup, "download_media", { ...place, mxc, path: "note.txt" })).rejects.toThrow(
       "larger than 4 bytes",
     )
     expect(setup.environment.files.has("/home/bot/workspace/note.txt")).toBe(false)
+  })
+
+  it("does not download media that the given event does not have", async () => {
+    const setup = await matrixSetup()
+    await setup.ready()
+    const { place } = mediaMessage(setup)
+    const other = setup.fake.storeMedia(bytes("other"), "text/plain", "other.txt")
+    await expect(
+      run(setup, "download_media", { ...place, mxc: other, path: "other.txt" }),
+    ).rejects.toThrow("does not have the media")
+    expect(setup.fake.calls().some((call) => call.path.includes("/media/download/"))).toBe(false)
   })
 
   it("uploads a file and sends it as an image with caption, reply and thread", async () => {

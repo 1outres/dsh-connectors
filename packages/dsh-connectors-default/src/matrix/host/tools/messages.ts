@@ -95,7 +95,7 @@ export function messageTools(options: WritingOptions): ConnectorTool<MatrixAcces
         const roomId = requireRoomId(args.room_id)
         textOf(args)
         mentionsOf(args.mentions)
-        const room = await roomFactOf(access, roomId, run.signal)
+        const room = await roomFactOf(run, roomId)
         const replyTo =
           args.reply_to_event_id === undefined
             ? null
@@ -137,7 +137,7 @@ export function messageTools(options: WritingOptions): ConnectorTool<MatrixAcces
       async recheck(_args, run) {
         const shown = approvedSnapshotOf(sendSnapshotSchema, run)
         const access = accessOf(run)
-        await recheckRoom(access, shown.room.room_id, run.signal)
+        await recheckRoom(run, shown.room.room_id)
         if (shown.reply_to !== null) {
           await recheckTarget(access, shown.room.room_id, shown.reply_to, run.signal)
         }
@@ -198,7 +198,7 @@ export function messageTools(options: WritingOptions): ConnectorTool<MatrixAcces
         const eventId = requireEventId(args.event_id)
         textOf(args)
         mentionsOf(args.mentions)
-        const room = await roomFactOf(access, roomId, run.signal)
+        const room = await roomFactOf(run, roomId)
         const target = await targetFactOfEvent(access, roomId, eventId, run.signal)
         requireEditableTarget(target, access.me)
         const snapshot: TargetOnlySnapshot = { room, target }
@@ -222,7 +222,7 @@ export function messageTools(options: WritingOptions): ConnectorTool<MatrixAcces
       async recheck(_args, run) {
         const shown = approvedSnapshotOf(targetOnlySnapshotSchema, run)
         const access = accessOf(run)
-        await recheckRoom(access, shown.room.room_id, run.signal)
+        await recheckRoom(run, shown.room.room_id)
         await recheckTarget(access, shown.room.room_id, shown.target, run.signal)
         return { proceed: true }
       },
@@ -274,7 +274,7 @@ export function messageTools(options: WritingOptions): ConnectorTool<MatrixAcces
         const access = accessOf(run)
         const roomId = requireRoomId(args.room_id)
         const eventId = requireEventId(args.event_id)
-        const room = await roomFactOf(access, roomId, run.signal)
+        const room = await roomFactOf(run, roomId)
         const target = await targetFactOfEvent(access, roomId, eventId, run.signal)
         requireNotRedacted(target, "the event")
         const snapshot: TargetOnlySnapshot = { room, target }
@@ -295,7 +295,7 @@ export function messageTools(options: WritingOptions): ConnectorTool<MatrixAcces
       async recheck(_args, run) {
         const shown = approvedSnapshotOf(targetOnlySnapshotSchema, run)
         const access = accessOf(run)
-        await recheckRoom(access, shown.room.room_id, run.signal)
+        await recheckRoom(run, shown.room.room_id)
         await recheckTarget(access, shown.room.room_id, shown.target, run.signal)
         return { proceed: true }
       },
@@ -342,7 +342,7 @@ export function messageTools(options: WritingOptions): ConnectorTool<MatrixAcces
         const roomId = requireRoomId(args.room_id)
         const eventId = requireEventId(args.event_id)
         keyOf(args.key)
-        const room = await roomFactOf(access, roomId, run.signal)
+        const room = await roomFactOf(run, roomId)
         const target = await targetFactOfEvent(access, roomId, eventId, run.signal)
         requireNotRedacted(target, "the event")
         const snapshot: TargetOnlySnapshot = { room, target }
@@ -362,7 +362,7 @@ export function messageTools(options: WritingOptions): ConnectorTool<MatrixAcces
       async recheck(_args, run) {
         const shown = approvedSnapshotOf(targetOnlySnapshotSchema, run)
         const access = accessOf(run)
-        await recheckRoom(access, shown.room.room_id, run.signal)
+        await recheckRoom(run, shown.room.room_id)
         await recheckTarget(access, shown.room.room_id, shown.target, run.signal)
         return { proceed: true }
       },

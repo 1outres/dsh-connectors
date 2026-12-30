@@ -5,12 +5,13 @@ import type {
 } from "@loutres/dsh-connectors/contract"
 import { z } from "zod"
 import { oneLine } from "../../../mail/library"
-import type { MatrixAccess } from "../access"
+import { accessOf, type MatrixAccess, type MatrixRun } from "../access"
 import { MatrixError } from "../matrix/failure"
 import type { MatrixEvent } from "../model/event"
 import { isRedactedEvent, relationOf } from "../model/events"
 import { isRecord, limitText, recordField, stringArrayField, stringField } from "../model/fields"
 import { showTime } from "../model/text"
+import { requireRoomInScope } from "./scope"
 
 export const TARGET_TEXT_CHARS = 4000
 
@@ -84,12 +85,9 @@ export async function roomEncrypted(
   return (await access.client.roomState(roomId, "m.room.encryption", "", signal)) !== undefined
 }
 
-export async function requireReadable(
-  access: MatrixAccess,
-  roomId: string,
-  signal: AbortSignal,
-): Promise<void> {
-  if (await roomEncrypted(access, roomId, signal)) throw endToEndReadError(roomId)
+export async function requireReadable(run: MatrixRun, roomId: string): Promise<void> {
+  await requireRoomInScope(run, roomId)
+  if (await roomEncrypted(accessOf(run), roomId, run.signal)) throw endToEndReadError(roomId)
 }
 
 export async function requireJoined(
@@ -125,25 +123,25 @@ export async function roomNameOf(
 }
 
 export async function roomFactOf(
-  access: MatrixAccess,
+  run: MatrixRun,
   roomId: string,
-  signal: AbortSignal,
   options: { readonly allowEncrypted?: boolean } = {},
 ): Promise<RoomFact> {
-  await requireJoined(access, roomId, signal)
-  if (options.allowEncrypted !== true && (await roomEncrypted(access, roomId, signal))) {
+  await requireRoomInScope(run, roomId)
+  const access = accessOf(run)
+  await requireJoined(access, roomId, run.signal)
+  if (options.allowEncrypted !== true && (await roomEncrypted(access, roomId, run.signal))) {
     throw endToEndWriteError(roomId)
   }
-  return { room_id: roomId, name: await roomNameOf(access, roomId, signal) }
+  return { room_id: roomId, name: await roomNameOf(access, roomId, run.signal) }
 }
 
 export async function recheckRoom(
-  access: MatrixAccess,
+  run: MatrixRun,
   roomId: string,
-  signal: AbortSignal,
   options: { readonly allowEncrypted?: boolean } = {},
 ): Promise<void> {
-  await roomFactOf(access, roomId, signal, options)
+  await roomFactOf(run, roomId, options)
 }
 
 function mentionIdsOf(value: unknown): readonly string[] {

@@ -102,7 +102,20 @@ Matrix のクライアント SDK は使わず、Client-Server API を直接呼�
 
 ## 3. 設定
 
-- コネクターの `settings`（画面で変える項目）はない。
+- コネクターの `settings`（画面で変える項目）で、対象にするルームを絞る。全体の値を決め、使い手（ボット）ごとに上書きできる。エージェントは 3 つとも変えられない（`change: "never"`）。
+
+| 項目          | 種類      | 既定  | 説明                                                                                                         |
+| ------------- | --------- | ----- | ------------------------------------------------------------------------------------------------------------ |
+| `rooms`       | テキスト  | 空    | 対象のルーム ID。カンマか空白で区切る。空なら、アカウントのすべてのルームが対象で、下の 2 つは効かない。     |
+| `directRooms` | オン/オフ | false | `rooms` に加えて、`m.direct` にあるすべての DM を対象にする。                                                |
+| `invites`     | オン/オフ | false | `rooms` にないルームへの招待をイベントで渡し、ほかのルームへの参加と、ルームと DM の作成をできるようにする。 |
+
+- ルームを引数に取るツールは、範囲外のルームをホームサーバーに問い合わせる前に断る。書くツールは承認を出す前に断り、承認のあとの再確認でも今の設定で確かめる。
+- `matrix_list_rooms` は範囲内のルームだけを並べ、`total` もその数にする。`matrix_search` は範囲内のルームをフィルターの `rooms` に渡す。
+- `matrix_join_room` は、`invites` がオフなら `rooms` にあるルーム ID だけを受け付ける。別名は参加するまでルーム ID が分からないので断る。
+- 参加したルームや作ったルームが範囲外なら、結果にそのことを書く。読み書きするには、オーナーが `rooms` に足す。
+- イベントは `events.inScope` で絞る。招待は `rooms` か `invites`、メッセージは `rooms` か、`ref.direct` が true で `directRooms` がオンのときに渡す。
+- `matrix_get_profile` はルームに属さないので、絞らない。
 - 行の設定（`Config`）に添付の上限を 2 つ置く。Outline と Redmine と同じ形にする。
 
 | 項目                 | 既定   | 範囲         | 説明                                                                                       |
@@ -130,7 +143,7 @@ Matrix のクライアント SDK は使わず、Client-Server API を直接呼�
   - 読むツール: `matrix_read_room`、`matrix_list_threads`、`matrix_read_thread`、`matrix_read_relations`。
   - 書くツール: `matrix_send_message`、`matrix_edit_message`、`matrix_redact_message`、`matrix_react`、`matrix_send_media`。
   - 検索は、暗号化された本文がサーバーの索引にないことを説明する。
-  - `matrix_list_rooms` は暗号化の印を出す。`matrix_list_members`、`matrix_get_profile`、`matrix_download_media`、`matrix_join_room`、`matrix_leave_room` は暗号化でも動く。暗号化ルームのメディアは暗号文になることがある。
+  - `matrix_list_rooms` は暗号化の印を出す。`matrix_list_members`、`matrix_get_profile`、`matrix_join_room`、`matrix_leave_room` は暗号化でも動く。`matrix_download_media` は、読むツールと同じように暗号化ルームを断る。
 
 ### 読むツール
 
@@ -144,7 +157,7 @@ Matrix のクライアント SDK は使わず、Client-Server API を直接呼�
 | `matrix_search`         | サーバーの `/search` でルームのメッセージを検索する。                                                                                                                  | `query`、`room_id`（任意）、`from`、`limit`（1〜100、既定 20）                   | `allow`    | true     | なし      |
 | `matrix_list_members`   | ルームに参加している人の一覧。                                                                                                                                         | `room_id`、`limit`（1〜500、既定 100）、`offset`（既定 0）                       | `allow`    | true     | なし      |
 | `matrix_get_profile`    | ユーザーのプロフィール。表示名、アバター、その他の項目。                                                                                                               | `user_id`                                                                        | `allow`    | true     | なし      |
-| `matrix_download_media` | `mxc://` のメディアを、実行する場所のファイルとして保存する。                                                                                                          | `mxc`、`path`                                                                    | `allow`    | なし     | なし      |
+| `matrix_download_media` | `mxc://` のメディアを、実行する場所のファイルとして保存する。                                                                                                          | `room_id`、`event_id`、`mxc`、`path`                                             | `allow`    | なし     | なし      |
 
 - `matrix_list_rooms` は初期の `/sync` を 1 回使う。`since` なし、`timeline.not_types: ["*"]`、`state.lazy_load_members: true`、`account_data.types: ["m.direct"]`、`presence` と `ephemeral` とルームの `account_data` を止める。`timeout=0`、`set_presence=offline` にする。参加しているルームだけを対象にし、名前のないルームは `summary` の `m.heroes` を返す。別名は `m.room.canonical_alias` の `alias` と `alt_aliases` から取る。DM は `m.direct` で判定する。名前順、同じならルーム ID 順に並べ、`limit` と `offset` で切る。応答が 32 MiB を超えると読めない。
 - `matrix_read_room` は `from` を指定しないとき、最新のメッセージから読む。結果の `next` を次の `from` に渡すと、古い方を読める。編集イベント（`m.replace`）は、元のイベントとは別の行として出す。`filter` には `types: ["m.room.message"]` と `lazy_load_members: true` を入れる。
@@ -189,15 +202,15 @@ Matrix のクライアント SDK は使わず、Client-Server API を直接呼�
 | `matrix_send_media`     | ルームの状態。ファイルの名前、種類、大きさ、SHA-256。返信先とスレッドの根のイベント。                                                                 | ルーム、ファイルの名前、種類、大きさ、caption、返信先、スレッドの根。                            |
 | `matrix_join_room`      | room ID のとき、招待の状態（ルーム名、別名、招待した人、`is_direct`、暗号化）。別名のときはなし。                                                     | ルーム ID か別名、ルーム名、`via`、DM かどうか、暗号化の注意。                                   |
 | `matrix_leave_room`     | ルームの名前と ID、自分が参加していること。                                                                                                           | ルームの名前と ID。退出がほかの人に見えることを書く。                                            |
-| `matrix_create_room`    | なし。                                                                                                                                                | 名前、公開か非公開か、トピック、招待する人。ホームサーバーの既定で暗号化されることがあると書く。 |
-| `matrix_create_dm`      | なし。                                                                                                                                                | 相手のユーザー ID。ホームサーバーの既定で暗号化されることがあると書く。                          |
+| `matrix_create_room`    | 空。ルームを作ってよい設定かどうかだけを確かめる。                                                                                                    | 名前、公開か非公開か、トピック、招待する人。ホームサーバーの既定で暗号化されることがあると書く。 |
+| `matrix_create_dm`      | 空。ルームを作ってよい設定かどうかだけを確かめる。                                                                                                    | 相手のユーザー ID。ホームサーバーの既定で暗号化されることがあると書く。                          |
 
 - 再確認（`recheck`）は、承認のあとに次を確かめる。変わっていれば実行せず、理由を返す。
   - ルームに参加していること、ルームが暗号化されていないこと。対象のツールは、メッセージと添付を送るツール、編集、削除、リアクション。
   - 対象のイベントがまだあり、送信者、種別、本文の一部、`rel_type`、redacted の有無、最新の編集の有無と時刻が同じであること。対象は、返信先、スレッドの根、編集・削除・リアクションの対象。
   - `matrix_send_media` は、ファイルをもう一度読み、大きさと SHA-256 が同じこと。
   - `matrix_leave_room` は、まだ参加していること。
-  - `matrix_join_room` と作成の 2 つは、確かめる相手の状態がないので再確認しない。
+  - `matrix_join_room` と作成の 2 つは、確かめる相手の状態がないので再確認しない。範囲の設定は実行の直前にもう一度確かめる。
 - snapshot の対象イベントの本文は 4,000 文字までにする。長い本文は切り詰めたことを preview に書く。snapshot 全体は platform の上限（既定 32,000 文字）に収める。
 - preview の新しい文（送信と編集）は全文を出す。対象イベントの本文は、snapshot にある一部を出す。
 - preview の対象イベントの本文は、元のイベントの本文を使う。そのあとに付いた編集は反映しない。編集は別のイベントとして読める。編集済みなら、最新の編集の時刻を別の項目に出す。
@@ -219,11 +232,12 @@ Matrix のクライアント SDK は使わず、Client-Server API を直接呼�
 
 - `matrix_send_media` は、実行する場所のファイルを `files.read` で読み、`POST /_matrix/media/v3/upload?filename=<名前>` にバイト列を送る。`Content-Type` は引数か、ファイル名から決める。返った `content_uri` を `m.room.message` の `url` に入れ、`info` に `mimetype` と `size` を入れる。`msgtype` は `m.image`、`m.video`、`m.audio`、`m.file` のどれか。`kind` を指定しなければ、`content_type` から決める。
 - `matrix_send_media` は、承認の前にファイルの大きさと SHA-256 を snapshot に入れる。実行の前にもう一度読み、変わっていたら送らない。アップロードが成功して送信が失敗したときは、アップロードだけが残る。これは消せないので、エラーにそのことを書く。
-- `matrix_download_media` は `mxc://<server>/<media>` を分解し、`GET /_matrix/client/v1/media/download/{server}/{media}` を認証付きで呼ぶ。応答の `Content-Type` を使い、`files.write` で `path` に書く。
+- `matrix_download_media` は、`room_id` のルームの `event_id` のイベントを読み、本文の `url` か `info.thumbnail_url`（編集なら `m.new_content` の中も）に `mxc` があることを確かめる。なければ断る。`mxc` だけではどのルームのものか分からず、範囲を確かめられないため。アバターなど、イベントに付かない画像は保存できない。
+- 確かめたら `mxc://<server>/<media>` を分解し、`GET /_matrix/client/v1/media/download/{server}/{media}` を認証付きで呼ぶ。応答の `Content-Type` を使い、`files.write` で `path` に書く。
 - 認証付きメディアのダウンロードは、307 か 308 で CDN など別の場所へ転送されることがある。そのときは `Location` を、トークンを付けない別の fetch で取りに行く。転送先には `Authorization` ヘッダを送らない。トークンはホームサーバーにだけ送る。転送先は `http` か `https` に限る。
 - ダウンロードは `downloads.maxBytes` を超えたら保存しない。応答の大きさが分かる場合は、読む前に断る。ファイルの名前は `path` で決める。応答の `Content-Disposition` は使わない。
 - 通常の API の呼び出しは 30 秒、メディアのアップロードとダウンロードは 120 秒で時間切れにする。credential の HTTP の応答の上限は 32 MiB なので、ダウンロードの上限をそれに合わせる。
-- 暗号化ルームでは、添付の中身も暗号文になる。このコネクターは復号できないので、暗号化ルームの `mxc` をダウンロードしても使えるファイルにはならない。読めない・送れないことを伝える。
+- 暗号化ルームでは、添付の中身も暗号文になる。このコネクターは復号できないので、暗号化ルームの添付は保存しない。読めない・送れないことを伝える。
 - 添付を送る操作は、ほかの人に見える変更なので、既定では承認が必要。アップロードだけなら見えないが、送信と 1 つの操作にまとめる。
 
 ### 結果の切り詰め
@@ -334,6 +348,11 @@ Matrix のクライアント SDK は使わず、Client-Server API を直接呼�
 - 文字列の変換（Markdown と HTML）と URL の扱いは、安全のため小さく保つ。リンクの種類と HTML のタグを増やすときは、テストを足す。
 - ログやエラーにトークンを出さない。メディアの転送先にも送らない。テストで確かめる。
 - この文書は 2026-12-28 時点の Matrix の仕様を基にしている。実装のときに最新の仕様と、対象のホームサーバーの対応を確かめる。
+
+## 決めたこと（2026-12-30）
+
+- 対象のルームを `rooms`、`directRooms`、`invites` で絞れるようにする。ツールとイベントの両方に効く。`rooms` が空なら、今までどおりすべてのルームを対象にする（3 章）。
+- `matrix_download_media` に `room_id` と `event_id` を必須で足す（4 章）。
 
 ## 決めたこと（2026-12-28）
 

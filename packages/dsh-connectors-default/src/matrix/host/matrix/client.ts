@@ -44,7 +44,7 @@ export interface ThreadsRequest {
 
 export interface SearchRequest {
   readonly term: string
-  readonly roomId?: string
+  readonly rooms?: readonly string[]
   readonly limit: number
 }
 
@@ -248,7 +248,7 @@ export function createMatrixClient(api: MatrixApi): MatrixClient {
             filter: {
               types: ["m.room.message"],
               limit: request.limit,
-              ...(request.roomId === undefined ? {} : { rooms: [request.roomId] }),
+              ...(request.rooms === undefined ? {} : { rooms: [...request.rooms] }),
             },
           },
         },

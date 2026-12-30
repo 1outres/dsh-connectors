@@ -37,6 +37,8 @@ const SNAPSHOT = [
   "send_media",
   "join_room",
   "leave_room",
+  "create_room",
+  "create_dm",
 ]
 
 const RECHECK = [

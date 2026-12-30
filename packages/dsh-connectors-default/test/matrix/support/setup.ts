@@ -2,6 +2,7 @@ import type {
   ConnectionProvider,
   ConnectorDefinition,
   ConnectorJson,
+  ConnectorSettingValues,
 } from "@loutres/dsh-connectors/contract"
 import { afterEach } from "vitest"
 import { matrixConnector } from "../../../src/matrix/host/connector"
@@ -105,14 +106,14 @@ export async function matrixSetup(
     })
   const connect = async (token = BOT.token, request: Record<string, unknown> = {}) =>
     connectedView(await attempt(token, request))
-  const ready = async (token = BOT.token) => {
+  const ready = async (token = BOT.token, values: ConnectorSettingValues = {}) => {
     const view = await connect(token)
     await setup.settings.configure(
       botSubject("b1"),
       connector as ConnectorDefinition<unknown, unknown>,
       {
         enabled: true,
-        values: {},
+        values,
       },
     )
     await settle()

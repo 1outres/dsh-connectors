@@ -2,6 +2,7 @@ import type {
   ConnectorEvent,
   ConnectorEventSource,
   ConnectorPoll,
+  ConnectorSettingValues,
 } from "@loutres/dsh-connectors/contract"
 import { json as asJson } from "../../mail/library"
 import type { MatrixAccess } from "./access"
@@ -23,6 +24,7 @@ import {
 } from "./model/events"
 import { isRecord, recordField, stringField } from "./model/fields"
 import { parseInvite } from "./model/invite"
+import { coversInvite, coversRoom, roomScopeOf } from "./model/scope"
 import { snippetOf } from "./model/text"
 
 export const POLL_INTERVAL_MS = 30_000
@@ -273,6 +275,15 @@ async function baselinePoll(
   }
 }
 
+function eventInScope(event: ConnectorEvent, settings: ConnectorSettingValues): boolean {
+  const roomId = isRecord(event.ref) ? stringField(event.ref, "room_id") : undefined
+  if (roomId === undefined) throw new Error("a Matrix event has no room id")
+  const scope = roomScopeOf(settings)
+  return event.kind === ROOM_INVITE
+    ? coversInvite(scope, roomId)
+    : coversRoom(scope, roomId, isRecord(event.ref) && event.ref.direct === true)
+}
+
 export interface MatrixEventsOptions {
   readonly now: () => number
 }
@@ -299,6 +310,7 @@ export function matrixEvents(options: MatrixEventsOptions): ConnectorEventSource
     ],
     urgency: "batched",
     intervalMs: POLL_INTERVAL_MS,
+    inScope: eventInScope,
     async poll(source, value) {
       const access = source.connection.access
       const cursor = cursorOf(value)

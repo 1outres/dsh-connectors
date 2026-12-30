@@ -4,6 +4,7 @@ import { svgIcon } from "../../kit/icons"
 import type { MatrixAccess } from "./access"
 import { matrixEvents } from "./events"
 import { MATRIX_PROVIDER } from "./provider"
+import { MATRIX_SETTINGS } from "./settings"
 import { mediaTools } from "./tools/media"
 import { messageTools } from "./tools/messages"
 import { readingTools } from "./tools/reading"
@@ -29,6 +30,7 @@ export function matrixConnector(
       ja: "接続した Matrix アカウントで、ルーム、スレッド、メンバー、プロフィールを読み、メッセージを検索します。メッセージとファイルの送信、編集、削除、リアクション、ルームの参加と退出、ルームと DM の作成は先に確認します。エンドツーエンド暗号化のルームは一覧に出しますが、メッセージは読みませんし、イベントにもしません。",
     },
     icon: svgIcon(matrixSvg),
+    settings: MATRIX_SETTINGS,
     sessions: { bot: "main" },
     accounts: { kind: "credential", provider: MATRIX_PROVIDER },
     tools: [

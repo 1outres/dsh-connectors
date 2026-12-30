@@ -21,6 +21,7 @@ import {
   snapshotOf,
 } from "./facts"
 import { tool } from "./kit"
+import { outOfScopeNotes, requireInviteInScope, requireNewRoomsInScope } from "./scope"
 
 const inviteSchema = z.object({
   room_id: z.string(),
@@ -223,6 +224,7 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
       snapshot: async (args, run) => {
         const access = accessOf(run)
         const target = requireRoomIdOrAlias(args.room_id_or_alias)
+        requireInviteInScope(run, target)
         const via = args.via === undefined ? [] : requireViaList(args.via)
         let invite: InviteFact | null = null
         if (isRoomId(target)) {
@@ -256,6 +258,7 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
       },
       async execute(_args, run) {
         const shown = approvedSnapshotOf(joinSnapshotSchema, run)
+        requireInviteInScope(run, shown.target)
         const access = accessOf(run)
         const via = shown.via.length === 0 ? undefined : shown.via
         const roomId = await access.client.join(shown.target, via, run.signal)
@@ -274,6 +277,7 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
             if (note !== null) notes.push(note)
           }
         }
+        notes.push(...outOfScopeNotes(run, roomId, direct))
         return {
           text: textOf(`Joined ${roomId}.`, notes),
           data: asJson({
@@ -294,11 +298,7 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
       },
       permission: { default: "ask" },
       snapshot: async (args, run) => {
-        const access = accessOf(run)
-        const roomId = requireRoomId(args.room_id)
-        const room = await roomFactOf(access, roomId, run.signal, {
-          allowEncrypted: true,
-        })
+        const room = await roomFactOf(run, requireRoomId(args.room_id), { allowEncrypted: true })
         return asJson({ room })
       },
       preview: (_args, snapshot) => {
@@ -316,9 +316,7 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
       },
       async recheck(_args, run) {
         const shown = approvedSnapshotOf(leaveSnapshotSchema, run)
-        await recheckRoom(accessOf(run), shown.room.room_id, run.signal, {
-          allowEncrypted: true,
-        })
+        await recheckRoom(run, shown.room.room_id, { allowEncrypted: true })
         return { proceed: true }
       },
       async execute(_args, run) {
@@ -352,6 +350,10 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
         },
       },
       permission: { default: "ask" },
+      snapshot: async (_args, run) => {
+        requireNewRoomsInScope(run)
+        return {}
+      },
       preview: (args) => ({
         title: "Create this Matrix room?",
         fields: [
@@ -369,6 +371,7 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
         ],
       }),
       async execute(args, run) {
+        requireNewRoomsInScope(run)
         const access = accessOf(run)
         if (args.name.trim() === "") throw new Error("name must not be blank")
         const invite = [...new Set((args.invite ?? []).map(requireUserId))]
@@ -384,7 +387,10 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
           run.signal,
         )
         const encryption = await encryptionStateOf(access, created.room_id, run.signal)
-        const notes = encryption.note === null ? [] : [encryption.note]
+        const notes = [
+          ...(encryption.note === null ? [] : [encryption.note]),
+          ...outOfScopeNotes(run, created.room_id, false),
+        ]
         return {
           text: textOf(`Created ${created.room_id}.`, notes),
           data: asJson({
@@ -406,6 +412,10 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
         user_id: { type: "string", required: true, description: "The other user's id." },
       },
       permission: { default: "ask" },
+      snapshot: async (_args, run) => {
+        requireNewRoomsInScope(run)
+        return {}
+      },
       preview: (args) => ({
         title: "Create this Matrix direct chat?",
         fields: [
@@ -418,6 +428,7 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
         ],
       }),
       async execute(args, run) {
+        requireNewRoomsInScope(run)
         const access = accessOf(run)
         const userId = requireUserId(args.user_id)
         const created = await access.client.createRoom(
@@ -434,6 +445,7 @@ export function roomTools(): ConnectorTool<MatrixAccess, undefined>[] {
         if (encryption.note !== null) notes.push(encryption.note)
         const directNote = await addDirectRoom(access, created.room_id, userId, run.signal)
         if (directNote !== null) notes.push(directNote)
+        notes.push(...outOfScopeNotes(run, created.room_id, true))
         return {
           text: textOf(`Created the direct chat ${created.room_id} with ${userId}.`, notes),
           data: asJson({

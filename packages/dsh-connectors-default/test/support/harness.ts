@@ -455,6 +455,12 @@ export function connectionsSetup(options: {
     string,
     Map<string, { enabled?: boolean; values?: Record<string, unknown> }>
   >()
+  const settingsOf = (
+    connector: ConnectorDefinition<unknown, unknown>,
+  ): ConnectorSettingValues => ({
+    ...Object.fromEntries((connector.settings ?? []).map((field) => [field.key, field.default])),
+    ...((settings.get("b1")?.get(connector.id)?.values ?? {}) as ConnectorSettingValues),
+  })
   const permissions = new Map<
     string,
     { connectorId: string; tool: string; permission: string; connectionId?: string }
@@ -1118,9 +1124,7 @@ export function connectionsSetup(options: {
         source: { id: "catalog", input: { connector: connector.id } },
         scope: { kind: "global" },
       } as never,
-      settings: (settings.get("b1")?.get(connector.id)?.values ?? {}) as Readonly<
-        Record<string, string | number | boolean>
-      >,
+      settings: settingsOf(connector),
       signal,
       trigger,
       attachment: undefined,
@@ -1390,12 +1394,7 @@ export function connectionsSetup(options: {
       for (const record of connections) {
         if (record.provider !== rule.provider || record.status !== "active") continue
         const key = `${record.id}\u0000${connector.id}`
-        const configuredSettings = {
-          ...(connector.settings === undefined
-            ? {}
-            : Object.fromEntries(connector.settings.map((field) => [field.key, field.default]))),
-          ...((settings.get("b1")?.get(connector.id)?.values ?? {}) as ConnectorSettingValues),
-        }
+        const configuredSettings = settingsOf(connector)
         let connection: ConnectorConnection<unknown>
         let release = async () => {}
         try {
