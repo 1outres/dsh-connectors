@@ -179,7 +179,7 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     const wasReady = entry.readiness.state === "ready"
     entry.readiness = next
     if (wasReady && next.state !== "ready") {
-      void deps.attachments.releaseEntry(entryId).catch((error: unknown) => {
+      void deps.attachments.releaseTargetEntry(target, entryId).catch((error: unknown) => {
         deps.warn(`connector-hub: could not release a connector resource: ${messageOf(error)}`)
       })
     }
@@ -552,7 +552,7 @@ export function createReadiness(deps: ReadinessDeps): ReadinessKeeper {
     const wasReady = entry.readiness.state === "ready"
     if (present && entry.started && entry.last !== undefined) unprepare(target, entry.last)
     if (wasReady) {
-      void deps.attachments.releaseEntry(entryId).catch((error: unknown) => {
+      void deps.attachments.releaseTargetEntry(target, entryId).catch((error: unknown) => {
         deps.warn(`connector-hub: could not release a connector resource: ${messageOf(error)}`)
       })
     }

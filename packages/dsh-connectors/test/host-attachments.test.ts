@@ -81,6 +81,29 @@ describe("connector attachments", () => {
     await attachments.dispose()
   })
 
+  it("releases one entry of one target and keeps the other targets and entries", async () => {
+    const disposed: string[] = []
+    const sourceOf = (name: string): ConnectorAttachmentSource<unknown> => ({
+      open: async () => ({
+        value: name,
+        dispose: async () => {
+          disposed.push(name)
+        },
+      }),
+    })
+    const attachments = createConnectorAttachments({ warn: () => {} })
+    await attachments.get(key("e1", "b1"), sourceOf("b1/e1"), context)
+    await attachments.get(key("e2", "b1"), sourceOf("b1/e2"), context)
+    await attachments.get(key("e1", "b2"), sourceOf("b2/e1"), context)
+    await attachments.get(key("e2", "b2"), sourceOf("b2/e2"), context)
+    await attachments.releaseTargetEntry({ kind: "bot", id: "b1" }, "e1")
+    expect(disposed).toEqual(["b1/e1"])
+    await attachments.releaseEntry("e2")
+    expect(disposed).toEqual(["b1/e1", "b1/e2", "b2/e2"])
+    await attachments.dispose()
+    expect(disposed).toEqual(["b1/e1", "b1/e2", "b2/e2", "b2/e1"])
+  })
+
   it("warns when a resource cannot be disposed and forgets a failed open", async () => {
     const warnings: string[] = []
     let fail = true

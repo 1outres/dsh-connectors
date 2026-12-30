@@ -21,6 +21,7 @@ export interface ConnectorAttachments {
   release(key: AttachmentKey): Promise<void>
   releaseTarget(target: TargetRef): Promise<void>
   releaseEntry(entryId: string): Promise<void>
+  releaseTargetEntry(target: TargetRef, entryId: string): Promise<void>
   dispose(): Promise<void>
 }
 
@@ -107,6 +108,15 @@ export function createConnectorAttachments(deps: {
       const closing: Promise<void>[] = []
       for (const [id, entry] of [...held]) {
         if (entry.key.entryId === entryId) closing.push(close(id, entry))
+      }
+      await Promise.all(closing)
+    },
+    async releaseTargetEntry(target, entryId) {
+      const closing: Promise<void>[] = []
+      for (const [id, entry] of [...held]) {
+        if (sameTarget(entry.key.target, target) && entry.key.entryId === entryId) {
+          closing.push(close(id, entry))
+        }
       }
       await Promise.all(closing)
     },

@@ -33,6 +33,7 @@ const plain = (
     readonly capabilities?: readonly CapabilityKey[]
     readonly accounts?: AnyConnectorDefinition["accounts"]
     readonly settings?: readonly ConnectorSettingField[]
+    readonly attachment?: AnyConnectorDefinition["attachment"]
   } = {},
 ): AnyConnectorDefinition =>
   defineConnector({
@@ -47,6 +48,7 @@ const plain = (
       : { requires: { connectors: options.requires, capabilities: options.capabilities } }),
     ...(options.preparation === undefined ? {} : { preparation: options.preparation }),
     ...(options.settings === undefined ? {} : { settings: options.settings }),
+    ...(options.attachment === undefined ? {} : { attachment: options.attachment }),
     tools: [
       connectorTools<unknown, undefined>().schemaTool({
         name: "run",
@@ -103,7 +105,82 @@ function setup(options: Parameters<typeof hubFixture>[0] = {}) {
   return { fixture, hub: fixture.hub, kind, add, consents: fixture.runtime.consents }
 }
 
+async function sharedAttachments() {
+  const other = target("b2", "bot")
+  const targets = [bot, other]
+  const disposed: string[] = []
+  const fixture = hubFixture()
+  const catalog = fixture.hub.registerSource(catalogSource)
+  const kind = fixture.hub.registerTargetKind(targetKind({ id: "bot", targets }))
+  const add = async (id: string) => {
+    const definition = plain(id, {
+      attachment: {
+        open: async (context) => ({
+          value: id,
+          dispose: async () => {
+            disposed.push(`${context.target.id}/${id}`)
+          },
+        }),
+      },
+    })
+    fixture.hub.registerConnector(definition)
+    const entry = await addCatalogEntry(
+      { hub: fixture.hub, fixture, kind, bot1: bot, bot2: other, wiki: definition, catalog },
+      id,
+      { kind: "global" },
+      { initially: { bot: true } },
+    )
+    for (const owner of [bot, other]) {
+      expect(fixture.hub.readiness.readiness(owner, entry.id).state).toBe("ready")
+      const outcome = await kind.surface(owner).call({
+        sessionId: "s1",
+        toolName: `${id}_run`,
+        args: {},
+        signal: new AbortController().signal,
+      })
+      expect(outcome).toEqual({ kind: "result", result: { text: "ran" } })
+    }
+    return entry
+  }
+  const shared = await add("shared")
+  await add("extra")
+  return { fixture, hub: fixture.hub, kind, targets, other, shared, disposed }
+}
+
 describe("readiness", () => {
+  it("releases only the attachment of the target whose entry stops being ready", async () => {
+    const s = await sharedAttachments()
+    await s.hub.entries.setOverride(bot, s.shared.id, { enabled: false })
+    expect(s.hub.readiness.readiness(bot, s.shared.id)).toEqual({ state: "disabled" })
+    expect(s.hub.readiness.readiness(s.other, s.shared.id).state).toBe("ready")
+    await vi.waitFor(() => expect(s.disposed).toContain("b1/shared"))
+    expect(s.disposed).toEqual(["b1/shared"])
+    await s.fixture.close()
+  })
+
+  it("keeps the attachments of the other targets when a target is gone", async () => {
+    const s = await sharedAttachments()
+    s.targets.splice(0, 1)
+    s.kind.changed()
+    expect(s.hub.readiness.readiness(bot, s.shared.id)).toEqual({ state: "disabled" })
+    expect(s.hub.readiness.readiness(s.other, s.shared.id).state).toBe("ready")
+    await vi.waitFor(() => expect(s.disposed).toHaveLength(2))
+    expect([...s.disposed].sort()).toEqual(["b1/extra", "b1/shared"])
+    await s.fixture.close()
+  })
+
+  it("releases the attachments of every target when the entry is updated or removed", async () => {
+    const updated = await sharedAttachments()
+    const change = await updated.hub.entries.setInput(updated.shared.id, { connector: "shared" })
+    expect(change.ok).toBe(true)
+    expect([...updated.disposed].sort()).toEqual(["b1/shared", "b2/shared"])
+    await updated.fixture.close()
+    const removed = await sharedAttachments()
+    await removed.hub.entries.remove(removed.shared.id)
+    expect([...removed.disposed].sort()).toEqual(["b1/shared", "b2/shared"])
+    await removed.fixture.close()
+  })
+
   it("is disabled when off and ready for an enabled connector without preparation", async () => {
     const s = setup()
     const definition = plain("simple")
