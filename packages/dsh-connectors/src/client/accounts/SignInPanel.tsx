@@ -13,6 +13,8 @@ import { useAttempt } from "../pages/use-action"
 import { SlotSeat } from "../seats"
 import { ACCOUNT_SIGN_IN_SLOT, type AccountSignInProps } from "../slot-contract"
 import { BlockRow, Button, Code, Group, NoteRow, Row, StatusPill, TextInput } from "../ui"
+import { AccountNameField } from "./AccountNameField"
+import { accountNameMissing, accountNameRule, labelOf } from "./account-name"
 import { providerFailureText } from "./readiness"
 
 export interface SignInTarget {
@@ -130,6 +132,8 @@ function OAuthSignIn(props: SignInPanelProps) {
   const accounts = useObservable(face.client.accounts)
   const [attemptId, setAttemptId] = useState<string | undefined>(undefined)
   const [link, setLink] = useState<string | undefined>(undefined)
+  const [name, setName] = useState("")
+  const nameRule = accountNameRule(props)
   const attempt = useAttempt()
   const current = attemptOf(accounts.status === "ready" ? accounts.value.attempts : [], attemptId)
   const state = current?.state
@@ -142,6 +146,7 @@ function OAuthSignIn(props: SignInPanelProps) {
       face.client.accountActions.authorize({
         provider: props.provider.id,
         services: props.services,
+        ...labelOf(name),
         ...(props.connectionId === undefined ? {} : { connectionId: props.connectionId }),
       }),
     )
@@ -174,6 +179,12 @@ function OAuthSignIn(props: SignInPanelProps) {
           }
         />
       )}
+      <AccountNameField
+        rule={nameRule}
+        value={name}
+        onChange={setName}
+        disabled={attempt.busy || waiting}
+      />
       <Row
         label={waiting ? t("signIn.waiting") : t("signIn.with", { provider: props.provider.name })}
         trailing={
@@ -184,7 +195,7 @@ function OAuthSignIn(props: SignInPanelProps) {
             </Button>
             <Button
               variant="primary"
-              disabled={attempt.busy || waiting}
+              disabled={attempt.busy || waiting || accountNameMissing(nameRule, name)}
               onClick={() => void start()}
             >
               {t("signIn.start")}
@@ -209,7 +220,8 @@ function KeyForm(props: SignInPanelProps) {
   const rule = provider.method.kind === "credential" ? provider.method.server : undefined
   const [server, setServer] = useState(rule?.kind === "asked" ? (rule.default ?? "") : "")
   const [values, setValues] = useState<Readonly<Record<string, string>>>({})
-  const [label, setLabel] = useState("")
+  const [name, setName] = useState("")
+  const nameRule = accountNameRule(props)
   const [plain, setPlain] = useState(false)
   const attempt = useAttempt()
   const [refused, setRefused] = useState<string | null>(null)
@@ -217,7 +229,8 @@ function KeyForm(props: SignInPanelProps) {
   const again = props.connectionId !== undefined
   const missing =
     fields.some((field) => credentialFieldRequired(field) && (values[field.key] ?? "") === "") ||
-    (rule?.kind === "asked" && !again && server.trim() === "")
+    (rule?.kind === "asked" && !again && server.trim() === "") ||
+    accountNameMissing(nameRule, name)
   const plainServer = rule?.kind === "asked" && server.trim().toLowerCase().startsWith("http://")
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -226,7 +239,7 @@ function KeyForm(props: SignInPanelProps) {
       provider: provider.id,
       values,
       ...(plain && plainServer ? { plainHttp: true as const } : {}),
-      ...(label.trim() === "" ? {} : { label: label.trim() }),
+      ...labelOf(name),
     }
     const result = await attempt.run(() =>
       face.client.accountActions.connectCredential(
@@ -282,11 +295,7 @@ function KeyForm(props: SignInPanelProps) {
           />
         </BlockRow>
       ))}
-      {!again && (
-        <BlockRow label={t("signIn.label")} meta={t("signIn.labelHelp")}>
-          <TextInput value={label} onChange={setLabel} label={t("signIn.label")} maxLength={60} />
-        </BlockRow>
-      )}
+      <AccountNameField rule={nameRule} value={name} onChange={setName} />
       {plainServer && (
         <Row
           label={t("signIn.plainHttp")}

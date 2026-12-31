@@ -113,6 +113,29 @@ describe("a client that the provider registers itself", () => {
   })
 })
 
+describe("the name input of a sign-in", () => {
+  const signInButton = /<button[^>]*data-variant="primary"[^>]*>/
+
+  it("asks for a name before OAuth when the provider does not identify its accounts", () => {
+    const html = render({ ...registered(true), identity: "named" })
+    expect(html).toContain('aria-label="Name"')
+    expect(html).toContain("Required. A name that tells this account apart from others.")
+    expect(html.match(signInButton)?.[0]).toContain("disabled")
+  })
+
+  it("does not ask for a name when OAuth identifies the account", () => {
+    const html = render(registered(true))
+    expect(html).not.toContain('aria-label="Name"')
+    expect(html.match(signInButton)?.[0]).not.toContain("disabled")
+  })
+
+  it("says that the name of a key account is required when the provider does not identify it", () => {
+    const server = { kind: "fixed", url: "https://notes.example.com" } as const
+    expect(render({ ...credential(server), identity: "named" })).toContain("Required. A name")
+    expect(render(credential(server))).toContain("Optional. A name")
+  })
+})
+
 describe("the server input of a credential provider", () => {
   it("starts with the default server when the provider gives one", () => {
     const html = render(
