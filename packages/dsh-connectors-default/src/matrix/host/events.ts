@@ -289,8 +289,8 @@ async function baselinePoll(
 function eventInScope(event: ConnectorEvent, settings: ConnectorSettingValues): boolean {
   const roomId = isRecord(event.ref) ? stringField(event.ref, "room_id") : undefined
   if (roomId === undefined) throw new Error("a Matrix event has no room id")
-  if (event.kind === MESSAGE_ROOM && !sendsEveryMessage(settings)) return false
   const scope = roomScopeOf(settings)
+  if (event.kind === MESSAGE_ROOM && !sendsEveryMessage(scope, roomId)) return false
   return event.kind === ROOM_INVITE
     ? coversInvite(scope, roomId)
     : coversRoom(scope, roomId, isRecord(event.ref) && event.ref.direct === true)

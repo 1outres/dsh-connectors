@@ -1,12 +1,18 @@
 import type { ConnectorJson, ConnectorTool } from "@loutres/dsh-connectors/contract"
 import { json as asJson, oneLine, untrusted, withNote } from "../../../mail/library"
 import { accessOf, type MatrixAccess } from "../access"
-import { EventSchema, type SyncJoinedRoom } from "../matrix/answers"
+import { EventSchema } from "../matrix/answers"
 import { directRoomsOf, parseDirect } from "../model/direct"
 import type { MatrixEvent } from "../model/event"
 import { displayBodyOf, isEditEvent, isRedactedEvent, relationOf } from "../model/events"
 import { isRecord, limitText, numberField, recordField, stringField } from "../model/fields"
 import { requireEventId, requireRoomId, requireUserId } from "../model/ids"
+import {
+  roomAliasesOfState,
+  roomHasEncryption,
+  roomNameOfState,
+  stateEventsOf,
+} from "../model/rooms"
 import { coversRoom, roomScopeOf } from "../model/scope"
 import { showTime, snippetOf } from "../model/text"
 import { requireReadable } from "./facts"
@@ -90,40 +96,6 @@ function eventData(event: MatrixEvent): ConnectorJson {
     relation: relationOf(event),
     redacted: isRedactedEvent(event),
   })
-}
-
-function stateEventsOf(room: SyncJoinedRoom): readonly MatrixEvent[] {
-  return room.state?.events ?? []
-}
-
-function roomNameOfState(events: readonly MatrixEvent[]): string | undefined {
-  for (const event of events) {
-    if (event.type !== "m.room.name") continue
-    const name = stringField(event.content, "name")
-    if (name !== undefined && name.trim() !== "") return name
-  }
-  return undefined
-}
-
-function roomAliasesOfState(events: readonly MatrixEvent[]): {
-  readonly canonical: string | undefined
-  readonly alt: readonly string[]
-} {
-  for (const event of events) {
-    if (event.type !== "m.room.canonical_alias") continue
-    const canonical = stringField(event.content, "alias")
-    const altValue = event.content.alt_aliases
-    const alt =
-      Array.isArray(altValue) && altValue.every((item) => typeof item === "string")
-        ? (altValue as readonly string[])
-        : []
-    return { canonical, alt }
-  }
-  return { canonical: undefined, alt: [] }
-}
-
-function roomHasEncryption(events: readonly MatrixEvent[]): boolean {
-  return events.some((event) => event.type === "m.room.encryption")
 }
 
 function threadInfoOf(event: MatrixEvent): {

@@ -1,4 +1,8 @@
-import type { ConnectorEvent, ConnectorSettingValues } from "@loutres/dsh-connectors/contract"
+import type {
+  ConnectorEvent,
+  ConnectorSettingValues,
+  SettingPicks,
+} from "@loutres/dsh-connectors/contract"
 import { describe, expect, it } from "vitest"
 import type { MatrixEvent } from "../../src/matrix/host/model/event"
 import { mediaUrisOf } from "../../src/matrix/host/model/media"
@@ -10,9 +14,11 @@ import {
 } from "../../src/matrix/host/model/scope"
 import {
   DIRECT_SETTING,
+  EVERY_MESSAGE,
   INVITES_SETTING,
-  MESSAGES_SETTING,
+  MENTIONS,
   ROOMS_SETTING,
+  type RoomLevel,
 } from "../../src/matrix/host/settings"
 import { ANN, BOT } from "./support/fake-matrix"
 import {
@@ -27,10 +33,21 @@ import {
 
 const OUTSIDE = "outside the rooms this connector may use"
 
+const picks = (ids: readonly string[], level: RoomLevel = MENTIONS): SettingPicks => ({
+  mode: "picked",
+  level: MENTIONS,
+  picks: ids.map((id) => ({ id, level })),
+})
+
 const settings = (
-  rooms: string,
+  rooms: string | SettingPicks,
   extra: Partial<Record<"directRooms" | "invites", boolean>> = {},
-): ConnectorSettingValues => ({ rooms, directRooms: false, invites: false, ...extra })
+): ConnectorSettingValues => ({
+  rooms: typeof rooms === "object" ? rooms : rooms === "" ? ROOMS_SETTING.default : picks([rooms]),
+  directRooms: false,
+  invites: false,
+  ...extra,
+})
 
 const dataOf = (reply: { readonly data: unknown }) =>
   (reply.data as { readonly result: Record<string, unknown> }).result
@@ -63,7 +80,7 @@ describe("the Matrix room scope", () => {
   })
 
   it("covers only the named rooms, and direct chats and invites when their switch is on", () => {
-    const named = roomScopeOf(settings("!a:x, !b:x\n!c:x"))
+    const named = roomScopeOf(settings(picks(["!a:x", "!b:x", "!c:x"])))
     for (const id of ["!a:x", "!b:x", "!c:x"]) {
       expect(coversRoom(named, id, false), id).toBe(true)
       expect(coversInvite(named, id), id).toBe(true)
@@ -84,16 +101,25 @@ describe("the Matrix room scope", () => {
 
   it("refuses settings that are not in the declared shape", () => {
     expect(() => roomScopeOf({})).toThrow("rooms")
-    expect(() => roomScopeOf({ rooms: "!a:x" })).toThrow("directRooms")
+    expect(() => roomScopeOf({ rooms: "!a:x" })).toThrow("rooms")
+    expect(() => roomScopeOf({ rooms: picks(["!a:x"]) })).toThrow("directRooms")
+  })
+
+  it("covers nothing when rooms are to be picked and none is", () => {
+    const scope = roomScopeOf(settings(picks([])))
+    expect(coversRoom(scope, "!a:x", false)).toBe(false)
+    expect(coversRoom(scope, "!a:x", true)).toBe(false)
+    expect(coversInvite(scope, "!a:x")).toBe(false)
+    expect(coversNewRooms(scope)).toBe(false)
   })
 
   it("takes only room ids, and never lets the agent change the scope", () => {
-    const pattern = new RegExp(`^(?:${ROOMS_SETTING.pattern})$`, "u")
+    const pattern = new RegExp(`^(?:${ROOMS_SETTING.idPattern})$`, "u")
     expect(pattern.test("!a:x")).toBe(true)
-    expect(pattern.test("!a:x, !b:y.example:8448\n!c")).toBe(true)
+    expect(pattern.test("!lo_4PFml4wm4UdIBXwIIWB5gmcPyFIuSoJie85NJqAg")).toBe(true)
     expect(pattern.test("#team:x")).toBe(false)
-    expect(pattern.test("!a:x,Team")).toBe(false)
-    expect(ROOMS_SETTING.default).toBe("")
+    expect(pattern.test("!a:x,!b:x")).toBe(false)
+    expect(ROOMS_SETTING.default.mode).toBe("all")
     for (const field of [ROOMS_SETTING, DIRECT_SETTING, INVITES_SETTING]) {
       expect(field.agent.change, field.key).toBe("never")
     }
@@ -134,27 +160,27 @@ describe("every message as an event", () => {
     summary: "s",
     ref: { room_id: roomId, direct },
   })
-  const every = (value: ConnectorSettingValues): ConnectorSettingValues => ({
-    ...value,
-    allMessages: true,
-  })
 
-  it("passes other messages only when the setting is on, and only of rooms in scope", async () => {
+  it("passes other messages by the level of the room, or of all rooms", async () => {
     const setup = await matrixSetup()
     const inScope = setup.connector.events?.inScope
     if (inScope === undefined) throw new Error("the events have no scope")
     const other = (roomId: string) => message(roomId, "matrix.message.room")
-    expect(inScope(other("!a:x"), { ...settings(""), allMessages: false })).toBe(false)
-    expect(inScope(other("!a:x"), every(settings("")))).toBe(true)
-    expect(inScope(other("!a:x"), every(settings("!a:x")))).toBe(true)
-    expect(inScope(other("!d:x"), every(settings("!a:x")))).toBe(false)
-    const mention = message("!a:x", "matrix.message.mention")
-    expect(inScope(mention, { ...settings(""), allMessages: false })).toBe(true)
-  })
-
-  it("is off by default and never changed by the agent", () => {
-    expect(MESSAGES_SETTING.default).toBe(false)
-    expect(MESSAGES_SETTING.agent.change).toBe("never")
+    const all = (level: RoomLevel) => settings({ mode: "all", level, picks: [] })
+    expect(inScope(other("!a:x"), all(MENTIONS))).toBe(false)
+    expect(inScope(other("!a:x"), all(EVERY_MESSAGE))).toBe(true)
+    const mixed = settings({
+      mode: "picked",
+      level: EVERY_MESSAGE,
+      picks: [
+        { id: "!a:x", level: EVERY_MESSAGE },
+        { id: "!b:x", level: MENTIONS },
+      ],
+    })
+    expect(inScope(other("!a:x"), mixed)).toBe(true)
+    expect(inScope(other("!b:x"), mixed)).toBe(false)
+    expect(inScope(other("!c:x"), mixed)).toBe(false)
+    expect(inScope(message("!b:x", "matrix.message.mention"), mixed)).toBe(true)
   })
 })
 
@@ -231,6 +257,13 @@ describe("Matrix tools in the room scope", () => {
       count: 2,
       results: [{ room_id: wide.dm.id }, { room_id: wide.team.id }],
     })
+  })
+
+  it("does not search at all when no room is in scope", async () => {
+    const setup = await matrixSetup()
+    await setup.ready(BOT.token, settings(picks([])))
+    await expect(run(setup, "search", { query: "plan" })).rejects.toThrow("No Matrix room")
+    expect(setup.fake.calls("/_matrix/client/v3/search")).toEqual([])
   })
 
   it("refuses to change a room out of scope before asking the owner", async () => {

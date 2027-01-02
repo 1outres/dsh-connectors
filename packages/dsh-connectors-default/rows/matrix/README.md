@@ -12,13 +12,15 @@ A Matrix access token can expire or be signed out. Some homeservers, such as one
 
 ## Choosing the rooms
 
-By default the connector uses every room of the account. To limit it, open the connector's settings and list room ids in **Rooms**, such as `!abc:example.org, !def:example.org`. A target, such as one bot, can have its own value.
+By default the connector uses every room of the account. To limit it, open the connector's settings, choose **Picked rooms** and use **Add rooms**. The list shows the rooms the account has joined, by space, and you can search by name, alias or room ID. A target, such as one bot, can have its own rooms.
 
-The limit applies to the tools and to the events. When rooms are set, direct chats, invites, and joining or making other rooms are off. **Also use direct chats** and **Also use invites and new rooms** turn them on. The model cannot change these settings.
+The limit applies to the tools and to the events. When no room is picked, no room can be used. Direct chats, invites, and joining or making other rooms are off until you turn on **Also use direct chats** and **Also use invites and new rooms**. The model cannot change these settings.
+
+**Pick all** of a space picks the rooms you see now. Rooms added to the space later are not picked.
 
 ## Choosing the events
 
-Events are sent for mentions, direct messages, replies in threads the account took part in, and invites. Turn on **Send every message as an event** to also get every other message of the rooms above. Edits, reactions and messages of encrypted rooms are never sent. Busy rooms send many events, so a bot that is told of each one uses its model more often.
+Events are sent for mentions, replies in threads the account took part in, direct messages and invites. For each picked room, or for every room, choose **Every message** to also get all other messages. Edits, reactions and messages of encrypted rooms are never sent. Busy rooms send many events, so a bot that is told of each one uses its model more often.
 
 ## Saving files
 

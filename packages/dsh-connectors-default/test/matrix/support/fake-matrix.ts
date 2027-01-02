@@ -564,11 +564,15 @@ export function createFakeMatrix(options: FakeMatrixOptions = {}) {
           state: {
             events: stateEvents.map((event) => presentEvent(room, event, user.id)),
           },
-          summary: {
-            "m.heroes": heroes,
-            "m.joined_member_count": joinedIds.length,
-            "m.invited_member_count": invitedIds.length,
-          },
+          ...(stateFilter?.lazy_load_members === true
+            ? {
+                summary: {
+                  "m.heroes": heroes,
+                  "m.joined_member_count": joinedIds.length,
+                  "m.invited_member_count": invitedIds.length,
+                },
+              }
+            : {}),
         }
         continue
       }

@@ -2,13 +2,15 @@ import type { ConnectorDefinition } from "@loutres/dsh-connectors/contract"
 import matrixSvg from "../../../rows/matrix/icon.svg"
 import { svgIcon } from "../../kit/icons"
 import type { MatrixAccess } from "./access"
+import { matrixRoomChoices } from "./choices"
 import { matrixEvents } from "./events"
 import { MATRIX_PROVIDER } from "./provider"
-import { MATRIX_SETTINGS } from "./settings"
+import { MATRIX_SETTINGS, ROOMS_SETTING } from "./settings"
 import { mediaTools } from "./tools/media"
 import { messageTools } from "./tools/messages"
 import { readingTools } from "./tools/reading"
 import { roomTools } from "./tools/rooms"
+import { upgradeMatrixSettings } from "./upgrade"
 
 export const MATRIX_CONNECTOR = "matrix"
 
@@ -31,6 +33,8 @@ export function matrixConnector(
     },
     icon: svgIcon(matrixSvg),
     settings: MATRIX_SETTINGS,
+    settingChoices: { [ROOMS_SETTING.key]: matrixRoomChoices },
+    upgradeSettings: upgradeMatrixSettings,
     sessions: { bot: "main" },
     accounts: { kind: "credential", provider: MATRIX_PROVIDER },
     tools: [

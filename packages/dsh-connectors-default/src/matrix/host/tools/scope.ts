@@ -45,7 +45,12 @@ export function outOfScopeNotes(run: MatrixRun, roomId: string, direct: boolean)
 export async function searchedRoomsOf(run: MatrixRun): Promise<readonly string[] | undefined> {
   const scope = roomScopeOf(run.settings)
   if (scope.kind === "all") return undefined
-  if (!scope.direct) return scope.rooms
-  const direct = await directRoomIdsOf(accessOf(run), run.signal)
-  return [...new Set([...scope.rooms, ...direct])]
+  const direct = scope.direct ? await directRoomIdsOf(accessOf(run), run.signal) : []
+  const rooms = [...new Set([...scope.rooms.keys(), ...direct])]
+  if (rooms.length === 0) {
+    throw new Error(
+      "No Matrix room can be searched. The owner picks the rooms in the connector's settings.",
+    )
+  }
+  return rooms
 }
