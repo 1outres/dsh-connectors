@@ -235,6 +235,14 @@ export function definitionProblem(definition: AnyConnectorDefinition): string | 
     const settings = settingsProblem(definition.settings)
     if (settings !== undefined) return `${what}: ${settings}`
   }
+  for (const key of Object.keys(definition.settingChoices ?? {})) {
+    if (!definition.settings?.some((field) => field.key === key && field.kind === "picks")) {
+      return `${what}: settingChoices.${key} has no picks setting`
+    }
+  }
+  if (definition.settingChoices !== undefined && definition.accounts === undefined) {
+    return `${what}: settingChoices needs accounts`
+  }
   const accounts = accountRuleProblem(definition.accounts)
   if (accounts !== undefined) return `${what}: ${accounts}`
   const requires = definition.requires

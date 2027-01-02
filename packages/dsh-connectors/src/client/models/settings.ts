@@ -1,4 +1,8 @@
-import type { ConnectorSettingField } from "../../contract"
+import type {
+  ConnectorSettingField,
+  ConnectorSettingValue,
+  ConnectorSettingValues,
+} from "../../contract"
 import { checkSetting, type SettingCheck } from "../../shared/settings"
 
 const INTEGER = /^-?\d+$/
@@ -13,6 +17,15 @@ export function typedSetting(field: ConnectorSettingField, text: string): Settin
   return checkSetting(field, text)
 }
 
-export function settingText(value: string | number | boolean | undefined): string {
-  return value === undefined ? "" : String(value)
+export function settingText(value: ConnectorSettingValue | undefined): string {
+  return value === undefined || typeof value === "object" ? "" : String(value)
+}
+
+export function settingShown(
+  field: ConnectorSettingField,
+  values: ConnectorSettingValues,
+): boolean {
+  if (field.onlyWhenPicked === undefined) return true
+  const picks = values[field.onlyWhenPicked]
+  return typeof picks === "object" && picks.mode === "picked"
 }

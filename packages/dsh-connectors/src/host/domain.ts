@@ -4,12 +4,20 @@ import {
   type ConnectorJson,
   type ConnectorPreview,
   PERMISSIONS,
+  SETTING_PICK_MODES,
   type TargetOverride,
   type TargetRef,
 } from "../contract"
 
 const permissionSchema = z.enum(PERMISSIONS)
-const settingValueSchema = z.union([z.string(), z.number(), z.boolean()])
+const settingPicksSchema = z.strictObject({
+  mode: z.enum(SETTING_PICK_MODES),
+  level: z.string(),
+  picks: z.array(
+    z.strictObject({ id: z.string().min(1), level: z.string(), name: z.string().optional() }),
+  ),
+})
+const settingValueSchema = z.union([z.string(), z.number(), z.boolean(), settingPicksSchema])
 const settingsSchema = z.record(z.string(), settingValueSchema)
 const targetRefSchema = z.strictObject({
   kind: z.string().min(1),
@@ -126,8 +134,8 @@ export const consentRecordSchema: z.ZodType<ConsentRecord> = z.strictObject({
 
 export const CONNECTORS_DOMAIN = {
   name: "dsh_connectors",
-  version: 3,
-  compatibleVersions: [1, 2],
+  version: 4,
+  compatibleVersions: [1, 2, 3],
   tables: {
     entries: { valueSchema: entryRecordSchema },
     entry_states: { valueSchema: entryStateRecordSchema },

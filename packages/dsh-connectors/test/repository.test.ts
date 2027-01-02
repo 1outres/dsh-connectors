@@ -56,8 +56,8 @@ const openRepository = async () => {
 describe("the connectors storage domain", () => {
   it("is dsh_connectors version 3 with the entry, pending call and consent tables", () => {
     expect(CONNECTORS_DOMAIN.name).toBe("dsh_connectors")
-    expect(CONNECTORS_DOMAIN.version).toBe(3)
-    expect(CONNECTORS_DOMAIN.compatibleVersions).toEqual([1, 2])
+    expect(CONNECTORS_DOMAIN.version).toBe(4)
+    expect(CONNECTORS_DOMAIN.compatibleVersions).toEqual([1, 2, 3])
     expect(Object.keys(CONNECTORS_DOMAIN.tables).sort()).toEqual([
       "consents",
       "entries",

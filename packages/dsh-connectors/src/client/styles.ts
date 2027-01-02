@@ -1,6 +1,53 @@
 import { UI_CSS } from "./ui/styles"
 
 const PAGE_CSS = `
+.dshc-picks { display: flex; flex-direction: column; min-width: 0; }
+.dshc-picks-count { margin: 0; padding: 8px 16px 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+.dshc-picks-list { margin: 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; }
+.dshc-picks-panel { display: flex; flex-direction: column; min-width: 0; }
+.dshc-picks-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-bottom: var(--dsh-hairline-width, 0.5px) solid var(--dsw-alias-border-l4);
+  color: var(--dsw-alias-label-tertiary);
+}
+.dshc-picks-choices { max-height: 360px; padding: 4px 8px 8px; overflow-y: auto; }
+.dshc-picks-note { margin: 0; padding: 8px; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
+.dshc-picks-group { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 8px 8px 2px; }
+.dshc-picks-group-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dshc-picks-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: var(--dsw-radius-sm);
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+}
+.dshc-picks-choice:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dshc-picks-choice:has(input:disabled) { opacity: 0.4; cursor: default; }
+.dshc-picks-choice input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--dsw-alias-brand-primary); cursor: inherit; }
+.dshc-picks-choice-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dshc-picks-choice-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dshc-picks-choice-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
+.dshc-picks-choice-warning { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: var(--dsw-alias-state-warn-label); }
+.dshc-picks-choice-detail { flex: none; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
 .dshc-settings { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .dshc-tabs { display: flex; }
 .dshc-tab-body { margin-top: 24px; }

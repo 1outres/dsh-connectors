@@ -23,6 +23,7 @@ import type {
   InquiryReply,
   NewEntryRequest,
   PageSubject,
+  SettingChoicesView,
 } from "../shared/hub-views"
 import type {
   McpAcceptResult,
@@ -68,6 +69,7 @@ export interface EntryActions {
   removeEntry(entryId: string): Promise<HubResult>
   setInput(entryId: string, input: ConnectorJson): Promise<HubResult>
   editEntry(subject: PageSubject, entryId: string, edit: EntryEdit): Promise<HubResult>
+  settingChoices(subject: PageSubject, entryId: string, key: string): Promise<SettingChoicesView>
   retry(target: TargetRef, entryId: string): Promise<HubResult>
   grantConsent(entryId: string, digest: string): Promise<HubResult>
   revokeConsent(entryId: string): Promise<HubResult>
@@ -196,6 +198,8 @@ export function createHubClient(deps: HubClientDeps): HubClient {
       setInput: (entryId, input) => call((remote) => entries(remote).setInput(entryId, input)),
       editEntry: (subject, entryId, edit) =>
         call((remote) => entries(remote).editEntry(subject, entryId, edit)),
+      settingChoices: (subject, entryId, key) =>
+        call((remote) => entries(remote).settingChoices(subject, entryId, key)),
       retry: (target, entryId) => call((remote) => entries(remote).retry(target, entryId)),
       grantConsent: (entryId, digest) =>
         call((remote) => entries(remote).grantConsent(entryId, digest)),

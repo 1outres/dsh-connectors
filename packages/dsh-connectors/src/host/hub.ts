@@ -17,7 +17,7 @@ import { createConnectorAttachments } from "./attachments"
 import { createConnectorRegistry } from "./connectors"
 import { type ConsentStore, createConsentStore } from "./consents"
 import { createDefinitionResolver } from "./definitions"
-import { createConnectorEntries } from "./entries"
+import { connectorOfEntry, createConnectorEntries } from "./entries"
 import { createEntryImports } from "./entry-imports"
 import { createEventFeed } from "./events/feed"
 import { createExclusiveRuns } from "./exclusive"
@@ -33,6 +33,8 @@ import { createPipeline, type Pipeline } from "./pipeline"
 import { createWriteQueue } from "./queue"
 import { createReadiness } from "./readiness"
 import type { ConnectorRepository } from "./repository"
+import { createSettingChoices, type SettingChoicesLoader } from "./setting-choices"
+import { createSettingsUpgrade } from "./settings-upgrade"
 import { createSourceRegistry } from "./sources"
 import { createTargetSurface, type SurfaceDeps } from "./surfaces"
 
@@ -64,6 +66,7 @@ export interface ConnectorHubRuntime {
   readonly consents: ConsentStore
   readonly insight: HubInsight
   readonly asks: ApprovalAsks
+  readonly choices: SettingChoicesLoader
   mountHostSurface(
     kindId: string,
     tools: HostToolMount,
@@ -151,6 +154,17 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
     now: deps.now,
     onChange: notify,
     subscribe,
+  })
+  const settingsUpgrade = createSettingsUpgrade({
+    repository: deps.repository,
+    definitions,
+    upgradable: (entry) => {
+      const connector = connectorOfEntry(entry, sources)
+      return connector !== undefined && connectors.get(connector)?.upgradeSettings !== undefined
+    },
+    queue,
+    onChange: notify,
+    warn: deps.warn,
   })
   const entryImports = createEntryImports({
     repository: deps.repository,
@@ -244,6 +258,7 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
   }
   const connectionSubscription = gateway.subscribe(notify)
   const readinessSubscription = subscribe(scheduleReadiness)
+  const upgradeSubscription = subscribe(() => settingsUpgrade.sync())
   const eventFeedSubscription = subscribe(() => events.sync())
   const readinessFeedSubscription = readiness.subscribe(() => events.sync())
   const readinessView = {
@@ -292,6 +307,7 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
       kinds: () => kinds.list(),
     },
     asks,
+    choices: createSettingChoices({ gateway, later: deps.later }),
     mountHostSurface(kindId, tools, caller) {
       const dispose = mountHostSurface({
         kindId,
@@ -308,6 +324,7 @@ export function createConnectorHub(deps: ConnectorHubDeps): ConnectorHubRuntime 
       }
     },
     async dispose() {
+      upgradeSubscription()
       eventFeedSubscription()
       readinessFeedSubscription()
       await events.dispose()

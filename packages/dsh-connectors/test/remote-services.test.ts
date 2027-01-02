@@ -12,7 +12,11 @@ describe("the Remote services on a Cordis context", () => {
     const s = entrySetup()
     const entries = new HubEntriesRemoteService(
       ctx,
-      createEntriesHandlers({ hub: s.hub, insight: s.fixture.runtime.insight }),
+      createEntriesHandlers({
+        hub: s.hub,
+        insight: s.fixture.runtime.insight,
+        choices: s.fixture.runtime.choices,
+      }),
     )
     new HubAsksRemoteService(ctx, createAsksHandlers(createApprovalAsks({ newId: () => "a" })))
     expect(ctx.get("connectorHubEntries")).toBeDefined()

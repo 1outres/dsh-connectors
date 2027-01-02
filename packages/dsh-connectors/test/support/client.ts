@@ -78,6 +78,7 @@ export function fakeFace(options: FaceOptions = {}) {
     removeEntry: vi.fn(async () => ok),
     setInput: vi.fn(async () => ok),
     editEntry: vi.fn(async () => ok),
+    settingChoices: vi.fn(async () => ({ accounts: [] })),
     retry: vi.fn(async () => ok),
     grantConsent: vi.fn(async () => ok),
     revokeConsent: vi.fn(async () => ok),

@@ -34,6 +34,7 @@ import type {
   InquiryReply,
   NewEntryRequest,
   PageSubject,
+  SettingChoicesView,
 } from "../shared/hub-views"
 import type {
   McpAcceptResult,
@@ -118,6 +119,11 @@ export class HubEntriesRemoteService extends TypertRemoteService implements HubE
   @Remote
   editEntry(subject: PageSubject, entryId: string, edit: EntryEdit): Promise<HubResult> {
     return this[ENTRIES].editEntry(callerOf(this.ctx), subject, entryId, edit)
+  }
+
+  @Remote
+  settingChoices(subject: PageSubject, entryId: string, key: string): Promise<SettingChoicesView> {
+    return this[ENTRIES].settingChoices(callerOf(this.ctx), subject, entryId, key)
   }
 
   @Remote

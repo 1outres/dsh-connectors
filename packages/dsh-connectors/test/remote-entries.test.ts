@@ -7,7 +7,11 @@ const guest = { kind: "guest" }
 
 function setup(options: Parameters<typeof entrySetup>[0] = {}) {
   const s = entrySetup(options)
-  const handlers = createEntriesHandlers({ hub: s.hub, insight: s.fixture.runtime.insight })
+  const handlers = createEntriesHandlers({
+    hub: s.hub,
+    insight: s.fixture.runtime.insight,
+    choices: s.fixture.runtime.choices,
+  })
   return { ...s, handlers }
 }
 

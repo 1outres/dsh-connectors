@@ -6,6 +6,7 @@ import type {
   ConnectorReadiness,
   ConnectorScope,
   ConnectorSettingField,
+  ConnectorSettingValue,
   ConnectorSettingValues,
   ConnectorText,
   EntryBlock,
@@ -16,6 +17,7 @@ import type {
   ProcessConsentRequest,
   ResolvedSwitch,
   SessionClass,
+  SettingChoices,
   SourceItem,
   TargetOverride,
   TargetRef,
@@ -114,7 +116,7 @@ export type EntryEdit =
   | { readonly kind: "switch-reset" }
   | { readonly kind: "accounts"; readonly accounts: readonly string[] }
   | { readonly kind: "accounts-reset" }
-  | { readonly kind: "setting"; readonly key: string; readonly value: string | number | boolean }
+  | { readonly kind: "setting"; readonly key: string; readonly value: ConnectorSettingValue }
   | { readonly kind: "setting-reset"; readonly key: string }
   | {
       readonly kind: "permission"
@@ -168,3 +170,15 @@ export interface InquiriesSnapshot {
 
 export type InquiryReply =
   { readonly ok: true } | { readonly ok: false; readonly problem: ConnectorText }
+
+export type SettingChoicesAccount = {
+  readonly connectionId: string
+  readonly label: string
+} & (
+  | { readonly ok: true; readonly choices: SettingChoices }
+  | { readonly ok: false; readonly problem: ConnectorText }
+)
+
+export interface SettingChoicesView {
+  readonly accounts: readonly SettingChoicesAccount[]
+}

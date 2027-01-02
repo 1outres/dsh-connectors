@@ -1,8 +1,19 @@
-import type { ConnectorSettingField, ConnectorSettingValues } from "../contract"
+import {
+  type ConnectorSettingField,
+  type ConnectorSettingValue,
+  type ConnectorSettingValues,
+  type PicksSettingField,
+  SETTING_PICK_MODES,
+  type SettingPick,
+  type SettingPickMode,
+} from "../contract"
 
 export const MAX_SETTING_TEXT_LENGTH = 4096
 export const MAX_SETTING_CHOICES = 64
 export const MAX_SETTING_NOTE_LENGTH = 400
+export const MAX_SETTING_PICKS = 500
+export const MAX_PICK_ID_LENGTH = 512
+export const MAX_PICK_NAME_LENGTH = 200
 
 const SETTING_KEY = /^[a-z][a-zA-Z0-9]*$/
 const AGENT_CHANGES = ["free", "approve", "never"] as const
@@ -13,9 +24,10 @@ export type SettingIssue =
   | { readonly kind: "range"; readonly min: number; readonly max: number }
   | { readonly kind: "length"; readonly max: number }
   | { readonly kind: "format" }
+  | { readonly kind: "count"; readonly max: number }
 
 export type SettingCheck =
-  | { readonly ok: true; readonly value: string | number | boolean }
+  | { readonly ok: true; readonly value: ConnectorSettingValue }
   | { readonly ok: false; readonly issue: SettingIssue }
 
 export type SettingValuesCheck =
@@ -44,6 +56,51 @@ export function agentProblem(agent: unknown): string | undefined {
   return (AGENT_CHANGES as readonly unknown[]).includes(value.change)
     ? undefined
     : `agent.change must be one of ${AGENT_CHANGES.join(", ")}`
+}
+
+const PICKS_KEYS = ["mode", "level", "picks"]
+const PICK_KEYS = ["id", "level", "name"]
+
+function recordWithOnly(
+  value: unknown,
+  keys: readonly string[],
+): { readonly [key: string]: unknown } | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined
+  return Object.keys(value).every((key) => keys.includes(key))
+    ? (value as { readonly [key: string]: unknown })
+    : undefined
+}
+
+function checkPicks(field: PicksSettingField, value: unknown): SettingCheck {
+  const refused = (issue: SettingIssue): SettingCheck => ({ ok: false, issue })
+  const isLevel = (level: unknown): level is string =>
+    field.levels.some((known) => known.value === level)
+  const given = recordWithOnly(value, PICKS_KEYS)
+  if (
+    given === undefined ||
+    !(SETTING_PICK_MODES as readonly unknown[]).includes(given.mode) ||
+    !Array.isArray(given.picks)
+  ) {
+    return refused({ kind: "type" })
+  }
+  if (!isLevel(given.level)) return refused({ kind: "choice" })
+  if (given.picks.length > field.maxPicks) return refused({ kind: "count", max: field.maxPicks })
+  const pattern = wholeMatch(field.idPattern)
+  const picks: SettingPick[] = []
+  const ids = new Set<string>()
+  for (const item of given.picks) {
+    const pick = recordWithOnly(item, PICK_KEYS)
+    if (pick === undefined || typeof pick.id !== "string") return refused({ kind: "type" })
+    if (pick.name !== undefined && typeof pick.name !== "string") return refused({ kind: "type" })
+    if (!isLevel(pick.level)) return refused({ kind: "choice" })
+    if (pick.id.length > MAX_PICK_ID_LENGTH || !pattern.test(pick.id) || ids.has(pick.id)) {
+      return refused({ kind: "format" })
+    }
+    ids.add(pick.id)
+    const name = pick.name?.trim().slice(0, MAX_PICK_NAME_LENGTH) ?? ""
+    picks.push({ id: pick.id, level: pick.level, ...(name === "" ? {} : { name }) })
+  }
+  return { ok: true, value: { mode: given.mode as SettingPickMode, level: given.level, picks } }
 }
 
 export function checkSetting(field: ConnectorSettingField, value: unknown): SettingCheck {
@@ -77,6 +134,8 @@ export function checkSetting(field: ConnectorSettingField, value: unknown): Sett
       }
       return { ok: true, value: trimmed }
     }
+    case "picks":
+      return checkPicks(field, value)
   }
 }
 
@@ -92,7 +151,53 @@ export function settingIssueMessage(field: ConnectorSettingField, issue: Setting
       if (issue.kind === "length") return `${field.key} is longer than ${field.maxLength}`
       if (issue.kind === "format") return `${field.key} has an invalid format`
       return `${field.key} must be text`
+    case "picks":
+      if (issue.kind === "count") return `${field.key} can have at most ${issue.max} picks`
+      if (issue.kind === "choice") return `${field.key} has an unknown level`
+      if (issue.kind === "format") return `${field.key} has an invalid or repeated id`
+      return `${field.key} must be a mode, a level and a list of picks`
   }
+}
+
+function picksFieldProblem(field: PicksSettingField, what: string): string | undefined {
+  if ((field.agent.change as string) !== "never") return `${what}: agent.change must be never`
+  if (
+    !Array.isArray(field.levels) ||
+    field.levels.length === 0 ||
+    field.levels.length > MAX_SETTING_CHOICES
+  ) {
+    return `${what}: levels must list 1 to ${MAX_SETTING_CHOICES} values`
+  }
+  const levels = new Set<string>()
+  for (const level of field.levels) {
+    if (typeof level.value !== "string" || level.value === "") {
+      return `${what}: one of the levels has no value`
+    }
+    if (levels.has(level.value)) return `${what}: levels lists "${level.value}" twice`
+    levels.add(level.value)
+    const label = textProblem(level.label, `${what} level "${level.value}" label`)
+    if (label !== undefined) return label
+  }
+  if (
+    !Number.isSafeInteger(field.maxPicks) ||
+    field.maxPicks < 1 ||
+    field.maxPicks > MAX_SETTING_PICKS
+  ) {
+    return `${what}: maxPicks must be an integer from 1 to ${MAX_SETTING_PICKS}`
+  }
+  try {
+    wholeMatch(field.idPattern)
+  } catch (error) {
+    return `${what}: idPattern is not a valid regular expression: ${String(error)}`
+  }
+  for (const key of ["all", "picked", "add", "search", "none", "missing"] as const) {
+    const text = textProblem(field.texts?.[key], `${what} texts.${key}`)
+    if (text !== undefined) return text
+  }
+  const checked = checkPicks(field, field.default)
+  return checked.ok
+    ? undefined
+    : `${what}: default is invalid: ${settingIssueMessage(field, checked.issue)}`
 }
 
 function fieldProblem(field: ConnectorSettingField, what: string): string | undefined {
@@ -154,6 +259,8 @@ function fieldProblem(field: ConnectorSettingField, what: string): string | unde
         ? undefined
         : `${what}: default is invalid: ${settingIssueMessage(field, checked.issue)}`
     }
+    case "picks":
+      return picksFieldProblem(field, what)
     default:
       return `${what} has an unknown kind`
   }
@@ -180,6 +287,14 @@ export function settingsProblem(fields: unknown): string | undefined {
     if (agent !== undefined) return `${what}: ${agent}`
     const problem = fieldProblem(field, what)
     if (problem !== undefined) return problem
+    if (
+      field.onlyWhenPicked !== undefined &&
+      !(fields as ConnectorSettingField[]).some(
+        (other) => other.kind === "picks" && other.key === field.onlyWhenPicked,
+      )
+    ) {
+      return `${what}: onlyWhenPicked must name a picks field`
+    }
   }
   return undefined
 }
@@ -197,7 +312,7 @@ export function checkSettingValues(
   if (typeof values !== "object" || values === null || Array.isArray(values)) {
     return { ok: false, problem: "settings must be an object" }
   }
-  const checkedValues: Record<string, string | number | boolean> = {}
+  const checkedValues: Record<string, ConnectorSettingValue> = {}
   for (const [key, value] of Object.entries(values as Record<string, unknown>)) {
     const field = fields.find((candidate) => candidate.key === key)
     if (field === undefined) {

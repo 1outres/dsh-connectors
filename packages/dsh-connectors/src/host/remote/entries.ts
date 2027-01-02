@@ -9,8 +9,15 @@ import type {
 import { planEdit } from "../../shared/edits"
 import { sameTarget } from "../../shared/entries"
 import { entryRefusalText, switchRefusalText, type TextLabels } from "../../shared/hub-texts"
-import type { HubOverview, HubPage, HubResult } from "../../shared/hub-views"
+import type {
+  HubOverview,
+  HubPage,
+  HubResult,
+  PageSubject,
+  SettingChoicesView,
+} from "../../shared/hub-views"
 import { createWriteQueue } from "../queue"
+import type { SettingChoicesLoader } from "../setting-choices"
 import { type RemoteCaller, requireOwner } from "./caller"
 import { overviewOf, type PageDeps, pageOf } from "./pages"
 import {
@@ -21,11 +28,13 @@ import {
   newEntry,
   pageSubject,
   parsed,
+  settingKey,
   targetRef,
 } from "./schemas"
 
 export interface EntriesHandlerDeps extends PageDeps {
   readonly hub: PageDeps["hub"] & Pick<ConnectorHub, "entries">
+  readonly choices: SettingChoicesLoader
 }
 
 export interface EntriesHandlers {
@@ -41,6 +50,12 @@ export interface EntriesHandlers {
     entry: unknown,
     edit: unknown,
   ): Promise<HubResult>
+  settingChoices(
+    caller: RemoteCaller | undefined,
+    subject: unknown,
+    entry: unknown,
+    key: unknown,
+  ): Promise<SettingChoicesView>
   retry(caller: RemoteCaller | undefined, target: unknown, entry: unknown): Promise<HubResult>
   grantConsent(
     caller: RemoteCaller | undefined,
@@ -78,6 +93,13 @@ export function createEntriesHandlers(deps: EntriesHandlerDeps): EntriesHandlers
       : problem(entryRefusalText(change.refusal, labels))
   const overrideResult = (id: string, change: OverrideChange): HubResult =>
     change.ok ? { ok: true, entryId: id } : problem(switchRefusalText(change.refusal, labels))
+  const accountsOn = (subject: PageSubject, id: string): readonly string[] => {
+    if (subject.kind === "global") return hub.entries.get(id)?.base.accounts ?? []
+    return (
+      hub.entries.resolve(subject.target).entries.find((item) => item.entry.id === id)?.values
+        .accounts ?? []
+    )
+  }
   return {
     overview(caller) {
       requireOwner(caller, MANAGES)
@@ -145,6 +167,25 @@ export function createEntriesHandlers(deps: EntriesHandlerDeps): EntriesHandlers
             return overrideResult(id, await hub.entries.setOverride(plan.target, id, plan.override))
         }
       })
+    },
+    async settingChoices(caller, rawSubject, rawEntry, rawKey) {
+      requireOwner(caller, MANAGES)
+      const subject = parsed(pageSubject, rawSubject, "the page")
+      const id = parsed(entryId, rawEntry, "the entry")
+      const key = parsed(settingKey, rawKey, "the setting")
+      const entry = hub.entries.get(id)
+      if (entry === undefined) throw new Error(REMOVED.en)
+      const resolved = insight.resolve(entry)
+      const definition = resolved.state === "built" ? resolved.definition : undefined
+      const choices = definition?.settingChoices
+      const source = choices !== undefined && Object.hasOwn(choices, key) ? choices[key] : undefined
+      const rule = definition?.accounts
+      if (source === undefined || rule === undefined) {
+        throw new Error(`the setting "${key}" has no choices to load`)
+      }
+      return {
+        accounts: await deps.choices.load({ source, rule, accounts: accountsOn(subject, id) }),
+      }
     },
     async retry(caller, rawTarget, rawEntry) {
       requireOwner(caller, MANAGES)

@@ -62,7 +62,7 @@ describe("the Remote contract", () => {
       { name: "subject" },
       { name: "cursor", acceptsUndefined: true },
     ])
-    expect(HOST_REMOTE_CONTRIBUTION.invocations).toHaveLength(28)
+    expect(HOST_REMOTE_CONTRIBUTION.invocations).toHaveLength(29)
   })
 })
 

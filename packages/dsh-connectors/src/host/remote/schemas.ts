@@ -5,8 +5,10 @@ import {
   MAX_CONNECTION_LABEL,
   MAX_SIGN_IN_FIELD_LENGTH,
   PERMISSIONS,
+  SETTING_PICK_MODES,
 } from "../../contract"
 import { isConnectorJson } from "../../shared/json"
+import { MAX_PICK_ID_LENGTH, MAX_SETTING_PICKS } from "../../shared/settings"
 
 const MAX_ID = 256
 const MAX_TEXT = 8192
@@ -33,7 +35,17 @@ const scope = z.discriminatedUnion("kind", [
 ])
 
 const permission = z.enum(PERMISSIONS)
-const settingValue = z.union([text, z.number(), z.boolean()])
+const pick = z.strictObject({
+  id: z.string().min(1).max(MAX_PICK_ID_LENGTH),
+  level: id,
+  name: text.optional(),
+})
+const picks = z.strictObject({
+  mode: z.enum(SETTING_PICK_MODES),
+  level: id,
+  picks: z.array(pick).max(MAX_SETTING_PICKS),
+})
+const settingValue = z.union([text, z.number(), z.boolean(), picks])
 
 export const entryEdit = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("switch"), on: z.boolean() }),
@@ -61,6 +73,7 @@ export const newEntry = z.strictObject({
 })
 
 export const entryId = id
+export const settingKey = id
 export const digest = id
 
 const services = z.array(id).min(1).max(MAX_LIST)

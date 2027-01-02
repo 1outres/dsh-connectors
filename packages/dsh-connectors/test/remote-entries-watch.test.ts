@@ -10,7 +10,11 @@ const owner = { kind: "owner" }
 describe("the connector page Remote stream", () => {
   it("skips the page the client already has and sends a changed one", async () => {
     const s = entrySetup()
-    const handlers = createEntriesHandlers({ hub: s.hub, insight: s.fixture.runtime.insight })
+    const handlers = createEntriesHandlers({
+      hub: s.hub,
+      insight: s.fixture.runtime.insight,
+      choices: s.fixture.runtime.choices,
+    })
     const ctx = new Context()
     Object.assign(ctx, { invocation: { peer: { principal: owner } } })
     const service = new HubEntriesRemoteService(ctx, handlers)

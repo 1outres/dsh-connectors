@@ -89,7 +89,11 @@ describe("the MCP Remote", () => {
       s.hub,
       httpInput({ auth: { kind: "header", header: { kind: "bearer" } } }),
     )
-    const entries = createEntriesHandlers({ hub: s.hub, insight: s.runtime.insight })
+    const entries = createEntriesHandlers({
+      hub: s.hub,
+      insight: s.runtime.insight,
+      choices: s.runtime.choices,
+    })
     const result = await entries.editEntry(
       owner,
       { kind: "global", targetKind: "workspace" },

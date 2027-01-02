@@ -451,7 +451,11 @@ export async function apply(ctx: Context): Promise<void> {
     const remoteCtx = scoped as unknown as Context
     new HubEntriesRemoteService(
       remoteCtx,
-      createEntriesHandlers({ hub: runtime.hub, insight: runtime.insight }),
+      createEntriesHandlers({
+        hub: runtime.hub,
+        insight: runtime.insight,
+        choices: runtime.choices,
+      }),
     )
     new HubAccountsRemoteService(remoteCtx, createAccountsHandlers(runtime.hub.accounts))
     new HubAsksRemoteService(remoteCtx, createAsksHandlers(runtime.asks))

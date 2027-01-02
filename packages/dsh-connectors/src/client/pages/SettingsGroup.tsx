@@ -4,9 +4,10 @@ import type { SettingIssue } from "../../shared/settings"
 import type { Translate } from "../dsh"
 import { useFace } from "../face"
 import { IconRefresh } from "../icons"
-import { settingText, typedSetting } from "../models/settings"
+import { settingShown, settingText, typedSetting } from "../models/settings"
 import { settingChanged } from "../models/tools"
 import { Button, Group, NoteRow, Row, Select, Switch, TextFieldRow } from "../ui"
+import { PicksSetting } from "./PicksSetting"
 import { failureText } from "./texts"
 
 function issueText(t: Translate, issue: SettingIssue): string {
@@ -21,6 +22,8 @@ function issueText(t: Translate, issue: SettingIssue): string {
       return t("settings.issue.length", { max: issue.max })
     case "format":
       return t("settings.issue.format")
+    case "count":
+      return t("settings.issue.count", { max: issue.max })
   }
 }
 
@@ -38,9 +41,11 @@ export function SettingsGroup(props: SettingsGroupProps) {
   return (
     <Group title={t("settings.title")} marks={{ "data-dshc-settings": "" }}>
       {props.error !== null && <NoteRow text={props.error} tone="danger" />}
-      {props.fields.map((field) => (
-        <SettingRow key={field.key} {...props} field={field} />
-      ))}
+      {props.fields
+        .filter((field) => settingShown(field, props.entry.values.settings))
+        .map((field) => (
+          <SettingRow key={field.key} {...props} field={field} />
+        ))}
     </Group>
   )
 }
@@ -69,7 +74,7 @@ function SettingRow(props: SettingsGroupProps & { readonly field: ConnectorSetti
       return (
         <Row
           label={label}
-          {...(description === undefined ? {} : { meta: description })}
+          {...(description === undefined ? {} : { detail: description })}
           marks={marks}
           trailing={
             <>
@@ -89,7 +94,7 @@ function SettingRow(props: SettingsGroupProps & { readonly field: ConnectorSetti
       return (
         <Row
           label={label}
-          {...(description === undefined ? {} : { meta: description })}
+          {...(description === undefined ? {} : { detail: description })}
           marks={marks}
           trailing={
             <>
@@ -109,6 +114,17 @@ function SettingRow(props: SettingsGroupProps & { readonly field: ConnectorSetti
           }
         />
       )
+    case "picks":
+      return typeof value === "object" ? (
+        <PicksSetting
+          subject={subject}
+          entry={entry}
+          field={field}
+          stored={value}
+          reset={subject.kind === "target" && entry.scope.kind === "global" ? reset : undefined}
+          edit={props.edit}
+        />
+      ) : null
     case "integer":
     case "text":
       return (

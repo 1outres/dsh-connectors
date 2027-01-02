@@ -1,7 +1,7 @@
 import type { CapabilityKey } from "./capabilities"
 import type { ConnectorAccountRule, ConnectorConnection } from "./connections"
 import type { ConnectorJson, ConnectorText, Disposer } from "./json"
-import type { ConnectorSettingField, ConnectorSettingValues } from "./settings"
+import type { ConnectorSettingField, ConnectorSettingValues, SettingChoices } from "./settings"
 import type { TargetRef } from "./targets"
 import type { ConnectorContext, ConnectorTool } from "./tools"
 
@@ -68,6 +68,13 @@ export interface ConnectorEventSource<Access> {
   ): Promise<ConnectorPoll>
 }
 
+export interface ConnectorSettingChoiceSource<Access> {
+  load(source: {
+    readonly connection: ConnectorConnection<Access>
+    readonly signal: AbortSignal
+  }): Promise<SettingChoices>
+}
+
 export interface ConnectorStreamRun<Up, Attachment = unknown> extends ConnectorContext {
   readonly uplink: AsyncIterable<Up>
   readonly attachment: Attachment
@@ -112,6 +119,11 @@ export interface ConnectorDefinition<Access = unknown, Attachment = undefined> {
   readonly description: ConnectorText
   readonly icon: ConnectorIcon
   readonly settings?: readonly ConnectorSettingField[]
+  readonly settingChoices?: Readonly<Record<string, ConnectorSettingChoiceSource<Access>>>
+  upgradeSettings?(
+    settings: ConnectorSettingValues,
+    base?: ConnectorSettingValues,
+  ): ConnectorSettingValues
   readonly accounts?: ConnectorAccountRule
   readonly requires?: ConnectorRequirements
   readonly sessions?: Readonly<Record<string, string>>
