@@ -11,6 +11,7 @@ import {
   isEditEvent,
   MESSAGE_DIRECT,
   MESSAGE_MENTION,
+  MESSAGE_ROOM,
   MESSAGE_THREAD_REPLY,
   mentionsUser,
   messageKindOf,
@@ -205,7 +206,8 @@ describe("message events", () => {
   })
 
   it("selects one kind in the order mention, direct, thread reply", () => {
-    expect(messageKindOf(event({ msgtype: "m.text", body: "hi" }), options)).toBeUndefined()
+    expect(messageKindOf(event({ msgtype: "m.text", body: "hi" }), options)).toBe(MESSAGE_ROOM)
+    expect(messageKindOf(event({}), options)).toBeUndefined()
     expect(
       messageKindOf(
         event({
@@ -246,10 +248,10 @@ describe("message events", () => {
         }),
         options,
       ),
-    ).toBeUndefined()
+    ).toBe(MESSAGE_ROOM)
   })
 
-  it("does not make an event from an edit, a reaction or a rich reply", () => {
+  it("does not make an event from an edit or a reaction, and takes a rich reply as a room message", () => {
     expect(
       messageKindOf(
         event({
@@ -291,7 +293,7 @@ describe("message events", () => {
         }),
         options,
       ),
-    ).toBeUndefined()
+    ).toBe(MESSAGE_ROOM)
   })
 })
 

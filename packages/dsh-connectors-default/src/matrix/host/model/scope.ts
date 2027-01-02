@@ -1,5 +1,5 @@
 import type { ConnectorSettingValues } from "@loutres/dsh-connectors/contract"
-import { DIRECT_SETTING, INVITES_SETTING, ROOMS_SETTING } from "../settings"
+import { DIRECT_SETTING, INVITES_SETTING, MESSAGES_SETTING, ROOMS_SETTING } from "../settings"
 
 export type RoomScope =
   | { readonly kind: "all" }
@@ -27,6 +27,10 @@ export function roomScopeOf(settings: ConnectorSettingValues): RoomScope {
   const direct = toggleOf(settings, DIRECT_SETTING.key)
   const invites = toggleOf(settings, INVITES_SETTING.key)
   return rooms.length === 0 ? { kind: "all" } : { kind: "named", rooms, direct, invites }
+}
+
+export function sendsEveryMessage(settings: ConnectorSettingValues): boolean {
+  return toggleOf(settings, MESSAGES_SETTING.key)
 }
 
 export function coversRoom(scope: RoomScope, roomId: string, direct: boolean): boolean {

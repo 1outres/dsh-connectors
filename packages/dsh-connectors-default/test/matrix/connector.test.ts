@@ -99,6 +99,10 @@ describe("the Matrix connector", () => {
           kind: "matrix.message.thread_reply",
           label: { en: "Thread reply", ja: "スレッドの返信" },
         },
+        {
+          kind: "matrix.message.room",
+          label: { en: "Other message in a room", ja: "ルームのそのほかの発言" },
+        },
         { kind: "matrix.room.invite", label: { en: "Invited to a room", ja: "ルームへの招待" } },
       ],
     })

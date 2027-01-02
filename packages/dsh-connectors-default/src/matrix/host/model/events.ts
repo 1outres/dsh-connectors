@@ -5,6 +5,7 @@ import type { MatrixEvent } from "./event"
 export const MESSAGE_MENTION = "matrix.message.mention"
 export const MESSAGE_DIRECT = "matrix.message.direct"
 export const MESSAGE_THREAD_REPLY = "matrix.message.thread_reply"
+export const MESSAGE_ROOM = "matrix.message.room"
 export const ROOM_INVITE = "matrix.room.invite"
 
 export interface MatrixCursor {
@@ -90,7 +91,7 @@ export function messageKindOf(event: MatrixEvent, options: MessageKindOptions): 
   if (mentionsUser(event, options.me)) return MESSAGE_MENTION
   if (options.direct) return MESSAGE_DIRECT
   if (relation.relType === "m.thread" && options.threadRelevant) return MESSAGE_THREAD_REPLY
-  return undefined
+  return isRedactedEvent(event) ? undefined : MESSAGE_ROOM
 }
 
 function stringsOf(value: unknown): readonly string[] | undefined {

@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest"
 import { ANN, BOB, BOT } from "./support/fake-matrix"
 import { matrixSetup } from "./support/setup"
 
+const ROOM_MESSAGE = "matrix.message.room"
+
+const withoutRoomMessages = <E extends { readonly kind: string }>(events: readonly E[]) =>
+  events.filter((event) => event.kind !== ROOM_MESSAGE)
+
 async function source(setup: Awaited<ReturnType<typeof matrixSetup>>) {
   const record = setup.connectionStore.list()[0]
   if (record === undefined) throw new Error("no connection")
@@ -82,6 +87,7 @@ describe("polling Matrix events", () => {
         "matrix.message.mention",
         "matrix.message.direct",
         "matrix.message.direct",
+        "matrix.message.room",
         "matrix.room.invite",
       ].sort(),
     )
@@ -104,7 +110,11 @@ describe("polling Matrix events", () => {
       polled.events.find(
         (event) => event.ref && (event.ref as { event_id?: string }).event_id === plain.event_id,
       ),
-    ).toBeUndefined()
+    ).toMatchObject({
+      kind: ROOM_MESSAGE,
+      summary: `Message from ${ANN.id} in Team: nothing for you`,
+      ref: { room_id: team.id, direct: false, mentioned: false },
+    })
     expect(
       polled.events.find((event) => event.key === `matrix:${secret.id}:${secretMention.event_id}`),
     ).toBeUndefined()
@@ -196,8 +206,8 @@ describe("polling Matrix events", () => {
     const later = setup.fake.threadReply(room.id, ANN.id, mentionedRoot.event_id, "later")
     const otherLater = setup.fake.threadReply(room.id, ANN.id, otherRoot.event_id, "later")
     const first = await poll(setup, seed.cursor)
-    expect(first.events).toHaveLength(1)
-    expect(first.events[0]).toMatchObject({
+    expect(withoutRoomMessages(first.events)).toHaveLength(1)
+    expect(withoutRoomMessages(first.events)[0]).toMatchObject({
       kind: "matrix.message.thread_reply",
       key: `matrix:${room.id}:${later.event_id}`,
       ref: {
@@ -209,7 +219,7 @@ describe("polling Matrix events", () => {
     })
     expect(
       first.events.find((event) => event.key === `matrix:${room.id}:${otherLater.event_id}`),
-    ).toBeUndefined()
+    ).toMatchObject({ kind: ROOM_MESSAGE, ref: { thread_root_id: otherRoot.event_id } })
     const own = setup.fake.threadReply(room.id, BOT.id, otherRoot.event_id, "my reply")
     const second = await poll(setup, first.cursor)
     expect(second.events).toHaveLength(1)
@@ -237,7 +247,7 @@ describe("polling Matrix events", () => {
       "m.mentions": { user_ids: [BOT.id] },
     })
     const polled = await poll(setup, seed.cursor)
-    expect(polled.events).toEqual([])
+    expect(polled.events.map((event) => event.key)).toEqual([`matrix:${team.id}:${root.event_id}`])
   })
 
   it("reports a gap when a room returns more than 100 new messages", async () => {

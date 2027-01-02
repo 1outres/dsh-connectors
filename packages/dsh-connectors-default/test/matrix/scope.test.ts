@@ -8,7 +8,12 @@ import {
   coversRoom,
   roomScopeOf,
 } from "../../src/matrix/host/model/scope"
-import { DIRECT_SETTING, INVITES_SETTING, ROOMS_SETTING } from "../../src/matrix/host/settings"
+import {
+  DIRECT_SETTING,
+  INVITES_SETTING,
+  MESSAGES_SETTING,
+  ROOMS_SETTING,
+} from "../../src/matrix/host/settings"
 import { ANN, BOT } from "./support/fake-matrix"
 import {
   actionResult,
@@ -118,6 +123,38 @@ describe("Matrix events in the room scope", () => {
     expect(inScope(mention("!d:x", true), settings("!a:x", { directRooms: true }))).toBe(true)
     expect(inScope(invite, settings("!a:x", { directRooms: true }))).toBe(false)
     expect(inScope(invite, settings("!a:x", { invites: true }))).toBe(true)
+  })
+})
+
+describe("every message as an event", () => {
+  const message = (roomId: string, kind: string, direct = false): ConnectorEvent => ({
+    key: "k",
+    kind,
+    occurredAt: 1,
+    summary: "s",
+    ref: { room_id: roomId, direct },
+  })
+  const every = (value: ConnectorSettingValues): ConnectorSettingValues => ({
+    ...value,
+    allMessages: true,
+  })
+
+  it("passes other messages only when the setting is on, and only of rooms in scope", async () => {
+    const setup = await matrixSetup()
+    const inScope = setup.connector.events?.inScope
+    if (inScope === undefined) throw new Error("the events have no scope")
+    const other = (roomId: string) => message(roomId, "matrix.message.room")
+    expect(inScope(other("!a:x"), { ...settings(""), allMessages: false })).toBe(false)
+    expect(inScope(other("!a:x"), every(settings("")))).toBe(true)
+    expect(inScope(other("!a:x"), every(settings("!a:x")))).toBe(true)
+    expect(inScope(other("!d:x"), every(settings("!a:x")))).toBe(false)
+    const mention = message("!a:x", "matrix.message.mention")
+    expect(inScope(mention, { ...settings(""), allMessages: false })).toBe(true)
+  })
+
+  it("is off by default and never changed by the agent", () => {
+    expect(MESSAGES_SETTING.default).toBe(false)
+    expect(MESSAGES_SETTING.agent.change).toBe("never")
   })
 })
 

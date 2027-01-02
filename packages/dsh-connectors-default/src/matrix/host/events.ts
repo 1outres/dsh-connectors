@@ -16,6 +16,7 @@ import {
   type MatrixCursor,
   MESSAGE_DIRECT,
   MESSAGE_MENTION,
+  MESSAGE_ROOM,
   MESSAGE_THREAD_REPLY,
   mentionsUser,
   messageKindOf,
@@ -24,7 +25,7 @@ import {
 } from "./model/events"
 import { isRecord, recordField, stringField } from "./model/fields"
 import { parseInvite } from "./model/invite"
-import { coversInvite, coversRoom, roomScopeOf } from "./model/scope"
+import { coversInvite, coversRoom, roomScopeOf, sendsEveryMessage } from "./model/scope"
 import { snippetOf } from "./model/text"
 
 export const POLL_INTERVAL_MS = 30_000
@@ -180,12 +181,22 @@ function applyRoomEvents(
   }
 }
 
+function messageLabelOf(kind: string): string {
+  switch (kind) {
+    case MESSAGE_MENTION:
+      return "Mention"
+    case MESSAGE_THREAD_REPLY:
+      return "Thread reply"
+    default:
+      return "Message"
+  }
+}
+
 function eventSummary(kind: string, sender: string, roomName: string, body: string): string {
   if (kind === MESSAGE_DIRECT) {
     return snippetOf(`Direct message from ${sender}: ${body}`, SUMMARY_CHARS)
   }
-  const label = kind === MESSAGE_MENTION ? "Mention" : "Thread reply"
-  return snippetOf(`${label} from ${sender} in ${roomName}: ${body}`, SUMMARY_CHARS)
+  return snippetOf(`${messageLabelOf(kind)} from ${sender} in ${roomName}: ${body}`, SUMMARY_CHARS)
 }
 
 function messageEventOf(
@@ -278,6 +289,7 @@ async function baselinePoll(
 function eventInScope(event: ConnectorEvent, settings: ConnectorSettingValues): boolean {
   const roomId = isRecord(event.ref) ? stringField(event.ref, "room_id") : undefined
   if (roomId === undefined) throw new Error("a Matrix event has no room id")
+  if (event.kind === MESSAGE_ROOM && !sendsEveryMessage(settings)) return false
   const scope = roomScopeOf(settings)
   return event.kind === ROOM_INVITE
     ? coversInvite(scope, roomId)
@@ -302,6 +314,10 @@ export function matrixEvents(options: MatrixEventsOptions): ConnectorEventSource
       {
         kind: MESSAGE_THREAD_REPLY,
         label: { en: "Thread reply", ja: "スレッドの返信" },
+      },
+      {
+        kind: MESSAGE_ROOM,
+        label: { en: "Other message in a room", ja: "ルームのそのほかの発言" },
       },
       {
         kind: ROOM_INVITE,

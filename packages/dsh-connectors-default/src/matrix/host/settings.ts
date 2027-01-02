@@ -47,4 +47,24 @@ export const INVITES_SETTING: ToggleSettingField<"invites"> = {
   },
 }
 
-export const MATRIX_SETTINGS = [ROOMS_SETTING, DIRECT_SETTING, INVITES_SETTING] as const
+export const MESSAGES_SETTING: ToggleSettingField<"allMessages"> = {
+  key: "allMessages",
+  kind: "toggle",
+  label: { en: "Send every message as an event", ja: "すべての発言も届ける" },
+  description: {
+    en: "Send an event for every message in the rooms this connector may use, not only for mentions, direct messages and replies in your threads. Busy rooms send many events, and a bot that is told of each one uses its model more often.",
+    ja: "メンション、DM、関わっているスレッドの返信だけでなく、対象のルームのすべての発言をイベントで知らせます。発言の多いルームではイベントも多くなり、そのたびに知らせる設定のボットは、モデルを使う回数が増えます。",
+  },
+  default: false,
+  agent: {
+    note: "The owner decides if every message of the rooms is sent as an event.",
+    change: "never",
+  },
+}
+
+export const MATRIX_SETTINGS = [
+  ROOMS_SETTING,
+  DIRECT_SETTING,
+  INVITES_SETTING,
+  MESSAGES_SETTING,
+] as const

@@ -16,4 +16,10 @@ By default the connector uses every room of the account. To limit it, open the c
 
 The limit applies to the tools and to the events. When rooms are set, direct chats, invites, and joining or making other rooms are off. **Also use direct chats** and **Also use invites and new rooms** turn them on. The model cannot change these settings.
 
+## Choosing the events
+
+Events are sent for mentions, direct messages, replies in threads the account took part in, and invites. Turn on **Send every message as an event** to also get every other message of the rooms above. Edits, reactions and messages of encrypted rooms are never sent. Busy rooms send many events, so a bot that is told of each one uses its model more often.
+
+## Saving files
+
 To save a media file, the tool needs the message that has it, so the connector can check its room.
