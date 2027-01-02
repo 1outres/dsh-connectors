@@ -1,6 +1,7 @@
 import type {
   ConnectorAccountRule,
   ConnectorEntries,
+  ConnectorEvent,
   ConnectorEventFeed,
   ConnectorEventSource,
   ConnectorSettingValues,
@@ -50,6 +51,12 @@ interface EventContext {
   readonly rule: ConnectorAccountRule
   readonly source: ConnectorEventSource<unknown>
   readonly settings: ConnectorSettingValues
+}
+
+interface EventReceiver {
+  readonly subscription: EventSubscription
+  readonly target: TargetRef
+  readonly inScope: EventScope
 }
 
 function scopeOf(context: EventContext): EventScope {
@@ -112,8 +119,8 @@ export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
     return usable.includes(connectionId) ? context : undefined
   }
 
-  const deliver = (ref: EventStreamRef, records: readonly EventRecord[]): void => {
-    if (records.length === 0) return
+  const receiversOf = (ref: EventStreamRef): readonly EventReceiver[] => {
+    const found: EventReceiver[] = []
     for (const subscription of [...subscriptions]) {
       let interests: ReturnType<EventSubscription["interests"]>
       try {
@@ -124,28 +131,52 @@ export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
         )
         continue
       }
-      const receivers = new Map<string, { target: TargetRef; inScope: EventScope }>()
+      const receivers = new Map<string, EventReceiver>()
       for (const interest of interests) {
         if (interest.entryId !== ref.entryId) continue
         const key = `${interest.target.kind}\u0000${interest.target.id}`
         if (receivers.has(key)) continue
         const context = usableContextOf(interest.target, ref.entryId, ref.connectionId)
         if (context === undefined) continue
-        receivers.set(key, { target: interest.target, inScope: scopeOf(context) })
+        receivers.set(key, { subscription, target: interest.target, inScope: scopeOf(context) })
       }
-      for (const { target, inScope } of receivers.values()) {
-        try {
-          const batch: EventBatch = {
-            target,
-            stream: ref,
-            records: records.filter((record) => inScope(record.event)),
-          }
-          subscription.deliver(batch)
-        } catch (error) {
-          deps.warn(
-            `connector-hub: an event subscription failed to take a batch: ${messageOf(error)}`,
-          )
+      found.push(...receivers.values())
+    }
+    return found
+  }
+
+  const wants = (receiver: EventReceiver, event: ConnectorEvent): boolean => {
+    try {
+      return receiver.inScope(event)
+    } catch (error) {
+      deps.warn(`connector-hub: an event scope check failed: ${messageOf(error)}`)
+      return true
+    }
+  }
+
+  const wantedEvents = (
+    ref: EventStreamRef,
+    events: readonly ConnectorEvent[],
+  ): readonly ConnectorEvent[] => {
+    const receivers = receiversOf(ref)
+    if (receivers.length === 0) return events
+    return events.filter((event) => receivers.some((receiver) => wants(receiver, event)))
+  }
+
+  const deliver = (ref: EventStreamRef, records: readonly EventRecord[]): void => {
+    if (records.length === 0) return
+    for (const { subscription, target, inScope } of receiversOf(ref)) {
+      try {
+        const batch: EventBatch = {
+          target,
+          stream: ref,
+          records: records.filter((record) => inScope(record.event)),
         }
+        subscription.deliver(batch)
+      } catch (error) {
+        deps.warn(
+          `connector-hub: an event subscription failed to take a batch: ${messageOf(error)}`,
+        )
       }
     }
   }
@@ -157,6 +188,7 @@ export function createEventFeed(deps: EventFeedDeps): EventFeedRuntime {
     later: deps.later,
     warn: deps.warn,
     onChange: notifyHealth,
+    wanted: wantedEvents,
     delivered: deliver,
   })
 

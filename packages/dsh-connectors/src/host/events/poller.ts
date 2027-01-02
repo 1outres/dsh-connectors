@@ -1,5 +1,6 @@
 import type {
   ConnectorAccountRule,
+  ConnectorEvent,
   ConnectorEventSource,
   ConnectorPoll,
   ConnectorSettingValues,
@@ -34,6 +35,10 @@ export interface EventPollerDeps {
   readonly later: (ms: number, work: () => void) => () => void
   readonly warn: (message: string) => void
   readonly onChange: () => void
+  readonly wanted: (
+    stream: EventStreamRef,
+    events: readonly ConnectorEvent[],
+  ) => readonly ConnectorEvent[]
   readonly delivered: (stream: EventStreamRef, records: readonly EventRecord[]) => void
   readonly retryMs?: number
   readonly maxRetryMs?: number
@@ -140,7 +145,7 @@ export function createEventPoller(deps: EventPollerDeps): EventPoller {
         stream: ref,
         connector: loop.spec.connector,
         cursor: polled.cursor,
-        events: polled.events,
+        events: deps.wanted(ref, polled.events),
         ...(polled.gap === undefined ? {} : { gap: polled.gap }),
       })
       if (!current(loop)) return

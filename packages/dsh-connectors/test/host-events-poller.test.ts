@@ -93,6 +93,7 @@ function setup() {
     later: clock.later,
     warn: () => {},
     onChange: () => {},
+    wanted: (_stream, events) => events,
     delivered: () => {},
   })
   const spec = (

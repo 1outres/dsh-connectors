@@ -357,13 +357,29 @@ describe("the connector event feed", () => {
     await s.close()
   })
 
-  it("tells a target about a batch without events in its scope, so it can move its mark", async () => {
+  it("does not store events that no interested target has in its scope", async () => {
     const s = await feedSetup({ inScope: () => false })
     await s.clock.advance(60_000)
-    expect(s.batches).toEqual([
-      { target: { kind: "bot", id: "b1" }, stream: s.stream, records: [] },
+    expect(s.batches).toEqual([])
+    expect(storedRecords(s.fixture.feed)).toEqual([])
+    expect(s.hub.events.read(bot, s.stream, 0, 1)).toEqual({ records: [], next: 0, gap: false })
+    await s.close()
+  })
+
+  it("tells a target about a batch that only another target has in scope, so it can move its mark", async () => {
+    const s = await feedSetup({
+      targets: [bot, second],
+      fields: [projectField],
+      inScope: (item, settings) => settings.projects === item.key,
+    })
+    await s.hub.entries.setOverride(second, s.entry.id, { settings: { projects: "m2" } })
+    await s.clock.advance(60_000)
+    expect(storedRecords(s.fixture.feed).map((record) => record.event.key)).toEqual(["m2"])
+    expect(s.batches.map((batch) => [batch.target.id, batch.records.length])).toEqual([
+      ["b1", 0],
+      ["b2", 1],
     ])
-    expect(s.hub.events.read(bot, s.stream, 0, 1)).toEqual({ records: [], next: 2, gap: false })
+    expect(s.hub.events.read(bot, s.stream, 0, 1)).toEqual({ records: [], next: 1, gap: false })
     await s.close()
   })
 
